@@ -40,6 +40,15 @@ import { COLOR, pxBox } from '../lib/theme';
 import { useHomeWeather } from '../lib/use_home_weather';
 import { useToday } from '../lib/today_context';
 
+// 날씨 배지 아이콘: 배지 바탕 색(tone)에 맞춘 상태 아이콘
+// (GPT 원본 시트에서 자른 투명 PNG, dev/app/assets/weather/)
+const BADGE_IMAGE: Record<string, number> = {
+  normal: require('../../assets/weather/sun.png'),
+  warn: require('../../assets/weather/heat.png'),
+  storm: require('../../assets/weather/storm.png'),
+  grey: require('../../assets/weather/unknown.png'),
+};
+
 // 하단 탭 높이, 본문 최소 높이(여백 32 + 큰 버튼 68 + 빠른 버튼 64 + 간격 24 + 챙길 것 최소 150)
 const TAB_HEIGHT = 84;
 const BODY_MIN = 32 + 68 + 64 + 24 + 150;
@@ -216,7 +225,9 @@ export default function HomeScreen() {
           onPress={() => router.push('/weather')}
           style={[styles.badge, { ...pxBox(tone.bg, tone.shade), borderWidth: 2.5, left: 12 * k, top: badgeTop }]}
         >
-          <View style={[styles.badgeDot, { backgroundColor: tone.dot }]} />
+          <View style={styles.badgeIconSlot}>
+            <Image source={BADGE_IMAGE[s.tone]} style={styles.badgeIcon} resizeMode="contain" />
+          </View>
           <View>
             <Text style={styles.badgeMain}>{badgeMain}</Text>
             <Text style={styles.badgeSub}>{badgeSub}</Text>
@@ -442,7 +453,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     maxWidth: 250,
   },
-  badgeDot: { width: 11, height: 11, borderWidth: 2, borderColor: COLOR.ink },
+  // 날씨 아이콘 칸: 아이콘(22px)보다 넉넉한 칸 안 가운데에 둔다
+  badgeIconSlot: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  badgeIcon: { width: 24, height: 24 },
   badgeMain: { fontSize: 12, fontWeight: '700', color: COLOR.ink },
   badgeSub: { fontSize: 12, color: COLOR.muted },
 
