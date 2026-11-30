@@ -22,7 +22,7 @@
 - 배포 반영: `main`에 병합되면 Railway와 Vercel이 자동으로 다시 배포합니다. `dev → main`은 `.github/workflows/promote-dev-to-main.yml`이 매일 18:00(한국 시간)에 올립니다.
 - DB: Supabase PostgreSQL. 팀원마다 자기 프로젝트(무료 플랜)를 쓰는 안과 팀 공유 프로젝트 안 중 하나는 `[결정 필요]` (`dev/supabase/README.md`는 공유 프로젝트 전제).
 - Docker: `dev/server/Dockerfile`, `docker-compose.yml`로 서버를 컨테이너로 실행합니다 (PR #179). Docker는 선택이고, 서버는 `npm start`로도 돌아가야 합니다. CPU 가상화가 안 되는 PC가 있을 수 있어서 Docker를 필수로 만들지 않습니다. 앱은 컨테이너화하지 않습니다.
-- 환경변수: 앱(`dev/app/.env`, Vercel)은 `EXPO_PUBLIC_*` 3개만 둡니다. 서버 비밀 값은 Railway Variables와 `dev/server/.env`에만 둡니다. `CORS_ORIGIN`은 주소 하나를 글자 그대로 적습니다 (쉼표 목록은 지원하지 않음).
+- 환경변수: 앱(`dev/app/.env`, Vercel)은 `EXPO_PUBLIC_*` 3개만 둡니다. 서버 비밀 값은 Railway Variables와 `dev/server/.env`에만 둡니다. `CORS_ORIGIN`은 웹 주소를 글자 그대로 적고, 여러 개는 쉼표로 나눕니다 (`*`는 지원하지 않음).
 - 비용 0원 조건. 유료가 필요한 제안은 하지 말고, 필요하면 먼저 알린 뒤 대안을 냅니다. LLM API는 호출 비용이 생길 수 있으므로 제공자·무료 한도를 `[확인 필요]`로 먼저 알립니다.
 - AI 스택(서버에서만): LLM, LangChain, LangGraph, 하랑이 페르소나, tool calling. 아래 "AI(하랑이 대사)" 절을 따릅니다.
 
@@ -106,7 +106,7 @@
 - AI: LLM 제공자·모델(D-13), LangGraph 사용(D-14), LLM에 보낼 개인 정보 범위(D-17), 페르소나 확정(D-18), 시간 제한
 - 개발용과 배포용 Supabase 분리 여부, 폰 앱 인증 메일의 복귀 주소
 - Railway·Vercel 요금과 무료 한도 `[확인 필요]`
-- 로컬 웹 개발을 위한 서버의 CORS 다중 주소 허용
+- 배포 서버(Railway)의 `CORS_ORIGIN`에 로컬 웹 주소를 넣을지 (서버의 다중 주소 허용은 2026-11-30 구현, 팀 확인 전)
 
 ## 출처
 

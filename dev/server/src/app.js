@@ -63,11 +63,14 @@ function requestLogger(req, res, next) {
   // 다음 단계로 넘긴다. 이걸 빼먹으면 요청이 멈춘다.
   next();
 }
-// 개발용 CORS: CORS_ORIGIN에 적어 둔 주소(예: 웹 개발 서버)만 허용한다. 비어 있으면 아무것도 열지 않는다.
+// CORS: CORS_ORIGIN에 적어 둔 주소(배포 웹, 웹 개발 서버)만 허용한다. 비어 있으면 아무것도 열지 않는다.
+// 여러 주소는 쉼표로 나눠 적는다. 글자 그대로 같아야 하고, *(모두 허용)는 지원하지 않는다.
 function devCors(req, res, next) {
-  const allowed = process.env.CORS_ORIGIN;
-  if (allowed && req.headers.origin === allowed) {
-    res.setHeader('Access-Control-Allow-Origin', allowed);
+  const allowed = (process.env.CORS_ORIGIN ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+  const { origin } = req.headers;
+  res.vary('Origin'); // 답이 요청 주소에 따라 달라지므로, 중간 캐시가 다른 주소에 돌려쓰지 않게 알린다
+  if (origin && allowed.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
   }
