@@ -34,7 +34,7 @@ export default function PouchScreen() {
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title="주머니" sub="내가 받은 물건" backLabel="‹ 홈" onBack={goHome} />
+      <ScreenHead title="주머니" sub="내가 받은 물건" backLabel="‹ 뒤로" onBack={goHome} />
       <ScrollView contentContainerStyle={[CONTENT, styles.scroll]}>
         {filled ? (
           ITEMS.map((it) => {
@@ -64,7 +64,7 @@ export default function PouchScreen() {
             );
           })
         ) : (
-          <EmptyState title="아직 받은 물건이 없어요" sub="[승인 대사 대기 · 주머니 비어 있음]" />
+          <EmptyState title="아직 받은 물건이 없어요" sub="[승인 대사 대기 · 주머니 비어 있음]" action={{ label: '길 걸으러 가기', onPress: () => router.push('/today') }} />
         )}
       </ScrollView>
     </View>

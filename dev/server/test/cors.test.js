@@ -62,3 +62,37 @@ test('사전 확인(OPTIONS)은 204로 답하고 허용 메서드·헤더를 알
     assert.match(res.headers.get('access-control-allow-headers'), /Content-Type/);
   });
 });
+
+const DEPLOYED = 'https://web.example.test';
+const LIST = `${DEPLOYED}, ${WEB} ,`; // 공백과 끝 쉼표는 무시한다
+
+test('쉼표로 여러 주소를 적으면 각각 허용하고, 요청한 주소 하나만 돌려준다', async () => {
+  await withServer(LIST, async (base) => {
+    for (const origin of [DEPLOYED, WEB]) {
+      const res = await fetch(`${base}/health`, { headers: { Origin: origin } });
+      assert.equal(res.headers.get('access-control-allow-origin'), origin);
+      assert.match(res.headers.get('vary'), /Origin/);
+    }
+  });
+});
+
+test('목록에 있는 주소의 일부이거나 목록에 없는 주소는 허용하지 않는다', async () => {
+  await withServer(LIST, async (base) => {
+    for (const origin of ['http://localhost:808', 'http://localhost:80811', `${DEPLOYED}.evil.example`, LIST]) {
+      const res = await fetch(`${base}/health`, { headers: { Origin: origin.trim() } });
+      assert.equal(res.headers.get('access-control-allow-origin'), null, origin);
+    }
+  });
+});
+
+test('두 번째 주소의 사전 확인도 Authorization 헤더를 허용한다', async () => {
+  await withServer(LIST, async (base) => {
+    const res = await fetch(`${base}/profile`, {
+      method: 'OPTIONS',
+      headers: { Origin: WEB, 'Access-Control-Request-Method': 'GET' },
+    });
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get('access-control-allow-origin'), WEB);
+    assert.match(res.headers.get('access-control-allow-headers'), /Authorization/);
+  });
+});

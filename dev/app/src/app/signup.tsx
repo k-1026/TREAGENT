@@ -2,99 +2,177 @@
  * [signup.tsx] 회원가입 화면 (주소: /signup)
  *
  * 역할
- *  - 이메일과 비밀번호로 새 계정을 만든다. (supabase.auth.signUp)
+ *  - 아이디, 이메일, 비밀번호로 새 계정을 만들고, 메일로 받은 코드로 이메일을 확인한다.
  *  - 모양은 목업(storyboard/app_login_region_mockup_v1.html ③)을 따른다. (auth_ui.tsx 부품 사용)
+ *  - Supabase의 Confirm signup 메일 템플릿에 {{ .Token }}(코드)이 있어야 한다 (dev/account_recovery_design_v3.md).
  *
  * 상태
- *  - email, password, confirm : 입력값 (confirm은 비밀번호 확인)
- *  - submitting               : 요청 중이면 true
- *  - message                  : 오류 또는 안내 문구
+ *  - step       : 'form'(정보 입력) | 'code'(코드 입력)
+ *  - submitting : 요청 중이면 true
+ *  - notice     : 오류 또는 안내 문구
  *
  * 동작 순서
- *  1) 비밀번호 길이와 확인값 일치를 먼저 검사한다. (서버에 보내기 전)
- *  2) signUp()을 호출한다.
- *  3) 오류가 있으면 문구를 보여 준다.
- *  4) 세션이 바로 생기면(이메일 확인이 꺼진 경우) _layout.tsx가 홈으로 보낸다.
- *  5) 세션이 없으면(이메일 확인이 켜진 경우) "메일을 확인해 달라"고 안내한다.
+ *  1) 아이디 규칙, 비밀번호 길이, 확인값 일치를 먼저 검사하고, 서버에 아이디가 비어 있는지 묻는다.
+ *  2) signUp()을 호출한다. 아이디는 계정 정보(username)에 담고, 코드 확인 뒤 account_context.tsx가 저장한다.
+ *  3) identities가 빈 배열이면 이미 가입한 주소이므로 로그인을 안내한다.
+ *     (Supabase는 인증이 끝난 주소의 재가입에 오류 없이 응답하고 메일을 보내지 않는다.)
+ *  4) 세션이 없으면 코드 입력 단계로 간다. verifyOtp()가 성공하면 세션이 생기고 _layout.tsx가 다음 화면으로 보낸다.
+ *  5) 세션이 바로 생기면(이메일 확인이 꺼진 경우) _layout.tsx가 보낸다.
  *
  * 주의
- *  - 비밀번호와 입력값은 console.log로 출력하지 않는다.
+ *  - 비밀번호, 코드, 입력값은 console.log로 출력하지 않는다.
  */
 import { useState } from 'react';
 import { Link } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
+import { useCaptcha } from '../components/use_captcha';
+import { CAPTCHA_FAILED } from '../lib/captcha';
+import { ERROR_LABEL } from '../lib/labels';
+import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
+import { MIN_PASSWORD } from '../lib/password';
+import { checkUsernameAvailable } from '../lib/server_api';
+import { readUsername, USERNAME_HINT, USERNAME_MAX } from '../lib/username';
 
-const MIN_PASSWORD = 8; // 우리 앱의 최소 길이 규칙
+type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
 export default function SignupScreen() {
+  const [step, setStep] = useState<'form' | 'code'>('form');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState<Notice>(null);
+  const captcha = useCaptcha();
+
+  const fail = (text: string) => {
+    setNotice({ tone: 'error', text });
+    setSubmitting(false);
+  };
+
+  const mailError = (error: { code?: string; status?: number }, otherwise: string) => {
+    if (error.code === 'captcha_failed') return CAPTCHA_FAILED;
+    return error.status === 429 ? TOO_MANY_MAIL : otherwise;
+  };
 
   const onSignup = async () => {
-    if (password.length < MIN_PASSWORD) {
-      setMessage(`비밀번호는 ${MIN_PASSWORD}자 이상으로 입력해 주세요.`);
-      return;
-    }
-    if (password !== confirm) {
-      setMessage('비밀번호가 서로 달라요.');
-      return;
-    }
+    const name = readUsername(username);
+    if (!name) return fail(USERNAME_HINT);
+    if (password.length < MIN_PASSWORD) return fail(`비밀번호는 ${MIN_PASSWORD}자 이상으로 입력해 주세요.`);
+    if (password !== confirm) return fail('비밀번호가 서로 달라요.');
 
     setSubmitting(true);
-    setMessage('');
+    setNotice(null);
 
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const check = await checkUsernameAvailable(name);
+    if (!check.ok) return fail(check.error === 'RATE_LIMIT' ? '확인을 너무 자주 했어요. 잠시 뒤 다시 해 주세요.' : (ERROR_LABEL[check.error] ?? ERROR_LABEL.SERVER));
+    if (!check.data.available) return fail(ERROR_LABEL.USERNAME_TAKEN);
 
-    if (error) {
-      setMessage('가입하지 못했어요. 입력한 내용을 확인해 주세요.');
-    } else if (!data.session) {
-      setMessage('가입 메일을 보냈어요. 메일의 확인 링크를 누른 뒤 로그인해 주세요.');
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { username: name }, captchaToken: captcha.token },
+    });
+    captcha.reset();
+
+    if (error) return fail(mailError(error, '가입하지 못했어요. 입력한 내용을 확인해 주세요.'));
+    if (!data.session && data.user?.identities?.length === 0) return fail('이미 가입한 주소예요. 로그인해 주세요.');
+    if (!data.session) {
+      setStep('code');
+      setCode('');
+      setNotice({ tone: 'ok', text: '인증 코드를 메일로 보냈어요. 메일을 확인해 주세요.' });
     }
     setSubmitting(false);
   };
 
-  const disabled = submitting || email.length === 0 || password.length === 0 || confirm.length === 0;
+  const verifyCode = async () => {
+    setSubmitting(true);
+    setNotice(null);
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+    if (error) return fail(CODE_WRONG);
+    setSubmitting(false);
+  };
 
-  // 메일 안내(세션 없음)는 연두색 안내 상자, 나머지 오류는 분홍 상자
-  const isMailNotice = message.startsWith('가입 메일을 보냈어요');
+  const resendCode = async () => {
+    setSubmitting(true);
+    setNotice(null);
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { captchaToken: captcha.token } });
+    captcha.reset();
+    if (error) return fail(mailError(error, '코드를 보내지 못했어요. 잠시 뒤 다시 해 주세요.'));
+    setCode('');
+    setNotice({ tone: 'ok', text: '인증 코드를 다시 보냈어요.' });
+    setSubmitting(false);
+  };
+
+  const formStep = step === 'form';
+  const disabled = submitting || (formStep
+    ? !captcha.ready || [username, email, password, confirm].some((v) => v.length === 0)
+    : code.trim().length === 0);
 
   return (
     <AuthFrame title="처음이에요" subtitle="가입">
-      <Text style={styles.lead}>하랑이와 걷기 전에 이메일과 비밀번호를 정해요</Text>
+      {formStep ? (
+        <>
+          <PxInput
+            placeholder="아이디 (영문 소문자·숫자 4~20자)"
+            value={username}
+            onChangeText={setUsername}
+            maxLength={USERNAME_MAX}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <PxInput
+            placeholder="이메일"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoCorrect={false}
+          />
+          <PxInput
+            placeholder={`비밀번호 (${MIN_PASSWORD}자 이상)`}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+          <PxInput
+            placeholder="비밀번호 확인"
+            value={confirm}
+            onChangeText={setConfirm}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+        </>
+      ) : (
+        <PxInput
+          placeholder={CODE_PLACEHOLDER}
+          value={code}
+          onChangeText={setCode}
+          keyboardType="number-pad"
+          maxLength={CODE_MAX}
+          autoCorrect={false}
+        />
+      )}
 
-      <PxInput
-        placeholder="이메일"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        autoCorrect={false}
+      {notice && <PxMessage tone={notice.tone}>{notice.text}</PxMessage>}
+      {captcha.box}
+
+      <PxButton
+        label={submitting ? '확인하는 중...' : formStep ? '가입하기' : '인증하기'}
+        onPress={formStep ? onSignup : verifyCode}
+        disabled={disabled}
       />
-      <PxInput
-        placeholder={`비밀번호 (${MIN_PASSWORD}자 이상)`}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-      />
-      <PxInput
-        placeholder="비밀번호 확인"
-        value={confirm}
-        onChangeText={setConfirm}
-        secureTextEntry
-        autoCapitalize="none"
-      />
 
-      {message !== '' && <PxMessage tone={isMailNotice ? 'ok' : 'error'}>{message}</PxMessage>}
-
-      <PxButton label={submitting ? '가입 중...' : '가입하기'} onPress={onSignup} disabled={disabled} />
-
+      {!formStep && (
+        <Pressable onPress={resendCode} disabled={submitting || !captcha.ready}>
+          <Text style={styles.link}>코드 다시 받기</Text>
+        </Pressable>
+      )}
       <Link href="/login" style={styles.link}>
         이미 계정이 있어요
       </Link>
@@ -103,6 +181,5 @@ export default function SignupScreen() {
 }
 
 const styles = StyleSheet.create({
-  lead: { fontSize: 12, color: COLOR.ink, lineHeight: 18 },
   link: { color: COLOR.redDark, fontWeight: '700', fontSize: 13, textAlign: 'center', padding: 8 },
 });

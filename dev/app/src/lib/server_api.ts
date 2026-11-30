@@ -7,12 +7,12 @@ const TIMEOUT_MS = 10000;
 
 export type ApiError =
   | 'NO_SERVER_URL' | 'NETWORK' | 'TIMEOUT' | 'UNAVAILABLE' | 'NOT_FOUND' | 'INVALID' | 'RATE_LIMIT' | 'SERVER'
-  | 'UNAUTHORIZED' | 'NICKNAME_TAKEN' | 'NICKNAME_LOCKED'
+  | 'UNAUTHORIZED' | 'NICKNAME_TAKEN' | 'NICKNAME_LOCKED' | 'USERNAME_TAKEN' | 'USERNAME_LOCKED' | 'CAPTCHA_FAILED'
   | 'NOT_HOST' | 'PARTY_EXPIRED' | 'ALREADY_STARTED' | 'PARTY_FULL' | 'STALE_CANDIDATES' | 'STALE_ROUTE' | 'REFRESH_LIMIT' | 'NO_CANDIDATES';
 
 // 서버가 409로 돌려주는 오류 이름 중 앱이 구분해서 안내하는 것들
 const CONFLICT_ERRORS = [
-  'NICKNAME_TAKEN', 'NICKNAME_LOCKED', 'ALREADY_STARTED', 'PARTY_FULL',
+  'NICKNAME_TAKEN', 'NICKNAME_LOCKED', 'USERNAME_TAKEN', 'USERNAME_LOCKED', 'ALREADY_STARTED', 'PARTY_FULL',
   'STALE_CANDIDATES', 'STALE_ROUTE', 'REFRESH_LIMIT', 'NO_CANDIDATES',
 ] as const;
   export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
@@ -75,7 +75,10 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs: number = 
     const res = await fetch(`${SERVER_URL}${path}`, { ...(await withLoginToken(init)), signal: controller.signal });
     if (res.ok) return { ok: true, data: (await res.json()) as T };
     if (res.status === 404) return { ok: false, error: 'NOT_FOUND' };
-    if (res.status === 400) return { ok: false, error: 'INVALID' };
+    if (res.status === 400) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      return { ok: false, error: body?.error === 'CAPTCHA_FAILED' ? 'CAPTCHA_FAILED' : 'INVALID' };
+    }
     if (res.status === 401) return { ok: false, error: 'UNAUTHORIZED' };
     if (res.status === 403) return { ok: false, error: 'NOT_HOST' };
     if (res.status === 410) return { ok: false, error: 'PARTY_EXPIRED' };
@@ -94,6 +97,14 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs: number = 
   }
 }
 
+// 여행 중인 장소의 운영 상태 (GET /place-status?ids=…). 운영자가 관리자 화면에서 바꾼 값이다.
+// open 운영 · paused 일시 중단 · unknown 미확인. 서버는 장소 목록을 잠깐(최대 5분) 기억하므로 바뀐 값은 다음 확인 때 반영된다.
+export type PlaceStatus = 'open' | 'paused' | 'unknown';
+export async function getPlaceStatus(ids: string[]): Promise<ApiResult<{ id: string; status: PlaceStatus }[]>> {
+  const r = await request<{ places: { id: string; status: PlaceStatus }[] }>(`/place-status?ids=${ids.map(encodeURIComponent).join(',')}`);
+  return r.ok ? { ok: true, data: r.data.places } : r;
+}
+
 export async function getCourses(): Promise<ApiResult<CourseCard[]>> {
   const r = await request<{ courses: CourseCard[] }>('/courses');
   return r.ok ? { ok: true, data: r.data.courses } : r;
@@ -104,6 +115,16 @@ export async function getCourses(): Promise<ApiResult<CourseCard[]>> {
 export type WeatherNow =
   | { status: 'ok'; temperatureC: number; apparentTemperatureC: number | null; hour: number; baseTime: string | null }
   | { status: 'unavailable' };
+
+// 여행 중 날씨 재평가 (POST /weather/mode). 모드는 길 추천과 같은 규칙으로 서버가 정한다. 못 읽으면 UNKNOWN.
+export type WeatherMode = { mode: string; reason: string; hour: number | null; baseTime: string | null };
+export function getWeatherMode(latitude: number, longitude: number, previousMode?: string) {
+  return request<WeatherMode>('/weather/mode', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ latitude, longitude, ...(previousMode ? { previousMode } : {}) }),
+  });
+}
 
 export function getWeatherNow(latitude: number, longitude: number) {
   return request<WeatherNow>('/weather', {
@@ -134,6 +155,7 @@ export type TodayPlace = {
   zone: string | null;
   hoursText: string | null;
   caution: string | null;
+  address?: string | null; // 장소 주소. 지도가 안 될 때 안내용 (서버가 아직 안 보내면 없음)
 };
 
 export type TodayRoute = {
@@ -206,6 +228,37 @@ export function getProfile(accessToken: string) {
 // 프로필 저장. 닉네임이 겹치면 NICKNAME_TAKEN, 이미 정한 닉네임을 바꾸려 하면 NICKNAME_LOCKED
 export function saveProfile(accessToken: string, p: { nickname: string | null; ageGroup: AgeGroup }) {
   return request<ProfileData>('/profile', { method: 'PUT', headers: authHeaders(accessToken), body: JSON.stringify(p) });
+}
+
+// 회원 탈퇴 (POST /account/delete). 지울 계정은 서버가 로그인 토큰에서 정한다.
+export function deleteAccount() {
+  return request<{ deleted: boolean }>('/account/delete', { method: 'POST' });
+}
+
+// 로그인 아이디 (dev/account_recovery_design_v3.md). 비밀번호와 아이디는 본문으로만 보낸다.
+const jsonPost = (body: unknown, headers: Record<string, string> = {}): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+});
+
+// 로그인 전에도 쓴다.
+export function checkUsernameAvailable(username: string) {
+  return request<{ available: boolean }>('/account/username/check', jsonPost({ username }));
+}
+
+// 아이디 로그인. 서버가 이메일을 찾아 로그인하고 토큰만 돌려준다. 틀리면 UNAUTHORIZED.
+export function loginWithUsername(username: string, password: string, captchaToken?: string) {
+  return request<{ accessToken: string; refreshToken: string }>('/account/login', jsonPost({ username, password, captchaToken }));
+}
+
+// 내 아이디. 아직 없으면 username이 null. accessToken이 없으면 지금 세션의 토큰을 쓴다.
+export function getMyUsername(accessToken?: string) {
+  return request<{ username: string | null }>('/account/username', accessToken ? { headers: authHeaders(accessToken) } : undefined);
+}
+
+export function saveMyUsername(accessToken: string, username: string) {
+  return request<{ username: string }>('/account/username', { method: 'POST', headers: authHeaders(accessToken), body: JSON.stringify({ username }) });
 }
 
 // 닉네임이 비어 있는지 미리 확인한다. 저장할 때 서버가 한 번 더 막으므로 참고용이다.
@@ -325,17 +378,21 @@ export type WalkResult = {
   legEnds: number[]; // 각 구간이 끝나는 path 위치
   steps: WalkStep[]; // 길 안내 지점
   startIncluded: boolean;
+  mode?: 'walk' | 'transit';
+  fare?: number; // 대중교통 요금 합계(원). 대중교통 모드에서만 온다
+  // 대중교통 모드: 구간마다 걸었는지(walk) 탔는지(transit)와 탄 노선 정보
+  segments?: { type: 'walk' | 'transit'; time: number; distance: number; fare: number | null; transfers: number; legs: { mode: string; route: string | null; time: number; distance: number; from: string | null; to: string | null; stops: number | null }[] }[];
 };
 
 // 장소 순서대로 도보 경로를 받는다. start(내 위치)를 주면 내 위치부터 잡는다. 좌표는 본문으로만 보낸다.
-export function getWalk(placeIds: string[], start?: { latitude: number; longitude: number }) {
+export function getWalk(placeIds: string[], start?: { latitude: number; longitude: number }, mode: 'walk' | 'transit' = 'walk') {
   return request<WalkResult>(
     '/walk',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ placeIds, ...(start ?? {}) }),
+      body: JSON.stringify({ placeIds, ...(start ?? {}), ...(mode === 'transit' ? { mode } : {}) }),
     },
-    20000, // 좌표가 없는 장소는 TMAP 검색이 먼저 일어나서 시간 제한을 넉넉히 둔다
+    mode === 'transit' ? 30000 : 20000, // 좌표가 없는 장소는 TMAP 검색이 먼저 일어나고, 대중교통은 구간마다 부른다
   );
 }

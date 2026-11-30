@@ -1,30 +1,48 @@
 // 여행 지도 (주소: /travel) — 목업 "여행 지도 (S-05)" + 길 안내.
 // 내 위치는 처음 경로를 받을 때와 "새 경로 보기"를 누를 때만 서버로 보낸다. 걷는 동안의 위치는 기기 안에서만 쓴다.
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Linking, Pressable, Text, Vibration, View } from 'react-native';
 import { CoursePlacesCard } from '../components/course_places_card';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { TmapView } from '../components/tmap_view';
-import { DoneSheet, MissionSheet, StampSheet } from '../components/travel_sheets';
+import { ArrivedSheet, ArriveFailKind, ArriveFailSheet, CutSheet } from '../components/travel_sheets';
+import { getStamps } from '../lib/agents_api';
 import { getCurrentLocation } from '../lib/location';
-import { getWalk, WalkPlace, WalkResult } from '../lib/server_api';
+import { MODE_LABEL } from '../lib/labels';
+import { usePlace } from '../lib/place_context';
+import { getPlaceStatus, getWalk, getWeatherMode, PlaceStatus, WalkPlace, WalkResult } from '../lib/server_api';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import type { MapState } from '../lib/tmap_html';
 import { useToday } from '../lib/today_context';
 import { useLiveLocation } from '../lib/use_live_location';
-import { buildTrack, distM, LatLng, nextStep, pointAt, project, remainingPath, turnMark } from '../lib/walk_nav';
+import { buildTrack, distM, LatLng, nextStep, passedPath, pointAt, project, remainingPath, turnMark } from '../lib/walk_nav';
 
 const APP_KEY = process.env.EXPO_PUBLIC_TMAP_APP_KEY ?? '';
-const STAMP = require('../../assets/stamp_nungeum.webp');
 
 // 아래 기준값은 팀이 정하기 전의 임시 값이다 (dev/CLAUDE.md "결정 필요": 이탈 기준 N미터·M초, 도착 판정).
 const OFF_ROUTE_M = 40; // 경로에서 이만큼 벗어나면 이탈 후보
 const OFF_ROUTE_SEC = 10; // 이 시간 동안 계속 벗어나 있으면 새 경로를 제안한다
 const SNOOZE_SEC = 60; // "그대로 가기"를 누르면 이 시간 동안 다시 묻지 않는다
-const ARRIVE_M = 30; // 장소에서 이 거리 안이면 도착으로 본다
+const ARRIVE_M = 50; // 장소에서 이 거리 안이면 도착으로 본다 (서버 미션 반경 100m보다 좁게)
 const SIM_STEP_M = 15; // 시뮬레이션에서 1초마다 걷는 거리
+// 날씨 변경 띠·알림창 (목업 travel_map_mockup_v1.html "날씨 변경 · 경로 변경 알림 띠", "코스 변경 알림창")
+// 길을 받을 때의 모드보다 지금 모드가 더 조심해야 하는 쪽이면 알린다. UNKNOWN(날씨 확인 불가)은 추측하지 않고 알리지 않는다.
+// [결정 필요] 다시 확인하는 간격과 "더 조심해야 하는 쪽"의 순서는 팀이 정하기 전의 임시 값이다.
+const WEATHER_CHECK_MS = 5 * 60_000;
+const MODE_RANK: Record<string, number> = { EXPLORE: 0, SHADE: 1, INDOOR: 2, SAFETY: 3, HOLD: 4 };
+const worseMode = (from: string | undefined, to: string) =>
+  from !== undefined && MODE_RANK[from] !== undefined && MODE_RANK[to] !== undefined && MODE_RANK[to] > MODE_RANK[from];
+// 경로 변경 화면(/reroute)의 사유: 폭염특보 → heat, 위험(호우 등) → storm, 그 밖의 날씨 변화 → wind
+const rerouteSit = (mode: string) => (mode === 'SAFETY' ? 'heat' : mode === 'HOLD' ? 'storm' : 'wind');
+const STATUS_CHECK_MS = 60_000; // 여행 중 장소 운영 상태를 다시 묻는 간격 (서버도 장소 목록을 최대 5분 기억한다)
+// 다음 장소 이름 옆 표시 (목업 travel_map_mockup_v1.html .tag.run '운영 중', .tag.stop '일시 중단'). 상태를 아직 모르면 표시하지 않는다
+const NEXT_TAG: Record<string, { label: string; tone: 'sage' | 'red' | 'yellow' } | undefined> = {
+  open: { label: '다음 · 운영 중', tone: 'sage' },
+  paused: { label: '다음 · 일시 중단', tone: 'red' },
+  unknown: { label: '다음 · 운영 미확인', tone: 'yellow' },
+};
 
 type Phase =
   | { name: 'loading' }
@@ -34,23 +52,37 @@ type Phase =
 
 type Focus = { n: number; index: number | null }; // n은 누를 때마다 늘어난다. null이면 경로 전체
 
+// 첫 완주 컷씬 ②를 이미 띄웠는가 (목업 cutShown). 완주 기록이 서버에 저장되기 전이라 앱을 켜 둔 동안만 기억한다
+// [확인 필요: 첫 완주 판정과 앨범 해금은 서버 기록으로 바꾼다 — 재생 시점도 팀 결정 전]
+let firstCutShown = false;
+
+const nowMs = () => Date.now(); // 이벤트 처리 안에서만 부른다
 const distText = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m)}m`);
 const minText = (sec: number) => `${Math.max(1, Math.round(sec / 60))}분`;
 
 export default function TravelScreen() {
   const today = useToday();
   const route = today.chosen !== null ? today.result?.routes?.[today.chosen] : undefined;
+  // 개발 중 미리보기: ?paused=1 이면 다음 장소를 일시 중단으로 본다 (운영자 웹에서 바꾸지 않고 화면만 확인)
+  const params = useLocalSearchParams<{ paused?: string; wx?: string }>();
+  const devPaused = __DEV__ && params.paused === '1';
+  // 개발 중 미리보기: ?wx=SAFETY 처럼 지금 날씨 모드를 정해 날씨 변경 띠·알림창을 본다 (서버를 부르지 않음)
+  const devWx = __DEV__ && typeof params.wx === 'string' && MODE_RANK[params.wx] !== undefined ? params.wx : null;
+  const { place } = usePlace();
   const [phase, setPhase] = useState<Phase>({ name: 'loading' });
   const [attempt, setAttempt] = useState(0); // "다시 시도"를 누르면 늘어난다
   const [full, setFull] = useState(false); // 확대(전체 화면) 모드
+  const [mode, setMode] = useState<'walk' | 'transit'>('walk'); // 이동 방법: 도보 | 대중교통(버스·지하철, 가까운 구간은 걷기)
   const [focus, setFocus] = useState<Focus | null>(null);
   const [follow, setFollow] = useState(true); // 걸을 때 지도가 내 위치를 따라간다
-  const [reached, setReached] = useState(0); // 도착을 확인한 장소 수 (TODO(PR F): 서버의 방문 기록·도장으로 바꾼다)
-  const [arrived, setArrived] = useState(false); // 다음 장소 도착을 확인했는가
+  const [stamped, setStamped] = useState<ReadonlySet<string>>(new Set()); // 서버 도장 장부에서 읽은 장소 id
+  const [arrivedAt, setArrivedAt] = useState<number | null>(null); // 방금 도착한 장소 번호 (도착 창)
+  const [onScreen, setOnScreen] = useState(true); // 지금 이 화면을 보고 있는가
   const [offRoute, setOffRoute] = useState(false); // 새 경로를 제안 중인가
   const [rerouting, setRerouting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'stamps' | 'mission' | 'done' | null>(null); // 겹쳐 뜨는 창 (travel_sheets.tsx)
+  const [sheet, setSheet] = useState<'cut' | null>(null); // 겹쳐 뜨는 창 (travel_sheets.tsx)
+  const [arriveFail, setArriveFail] = useState<{ kind: ArriveFailKind; meters?: number } | null>(null); // 도착 확인 실패 카드 (S-06)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 개발용 시뮬레이션 (컴퓨터에서 걸어 볼 수 없어서)
   const [sim, setSim] = useState(false);
@@ -64,19 +96,111 @@ export default function TravelScreen() {
   };
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
+  // 도착과 도장은 따로 센다. 도착하면 다음 장소로 넘어가고, 도장은 미션을 마쳐야 받는다 (TODO(PR F): 도착도 서버 방문 기록으로 바꾼다).
+  const routeIds = route?.places.map((p) => p.id).join('|') ?? '';
+  const { markReached } = today;
+  const reached = today.visit?.key === routeIds ? today.visit.count : 0; // 도착한 장소 수
+
+  // 다음 장소 일시 중단 (목업 travel_map_mockup_v1.html "다음 장소 일시 중단"): 운영자가 장소를 paused로 바꾸면
+  // 안내 띠와 [대체 길 보기]를 띄우고, 그 장소의 도착 확인을 막는다. 화면을 보는 동안 STATUS_CHECK_MS마다 다시 묻는다.
+  // 서버를 못 읽으면 직전 값을 그대로 둔다 (추측해서 막지 않는다).
+  const nextId = route && reached < route.places.length ? route.places[reached].id : null;
+  // 다음 장소 운영 상태 (목업 "다음 장소 · N번 [운영 중]"): 받은 값만 보여 주고, 아직 모르면 표시하지 않는다
+  const [statusById, setStatusById] = useState<Readonly<Record<string, PlaceStatus>>>({});
+  useFocusEffect(
+    useCallback(() => {
+      if (!nextId) return;
+      let alive = true;
+      const check = () => getPlaceStatus([nextId]).then((r) => {
+        if (!alive || !r.ok) return;
+        setStatusById((prev) => ({ ...prev, ...Object.fromEntries(r.data.map((p) => [p.id, p.status])) }));
+      });
+      check();
+      const timer = setInterval(check, STATUS_CHECK_MS);
+      return () => { alive = false; clearInterval(timer); };
+    }, [nextId]),
+  );
+  const nextStatus: PlaceStatus | null = !nextId ? null : devPaused ? 'paused' : (statusById[nextId] ?? null);
+  const nextPaused = nextStatus === 'paused';
+
+  // 날씨 재평가: 화면을 보는 동안 WEATHER_CHECK_MS마다 서버에 지금 모드를 묻는다. 서버를 못 읽으면 직전 값을 둔다.
+  // [나중에 하기]를 누르면 알림창만 닫고 띠는 남긴다. 다음 재평가 때 여전히 나쁘면 알림창을 다시 띄운다 (목업 "다음 재평가 때 다시 알려 드려요").
+  const routeMode = today.result?.mode;
+  const [wxNow, setWxNow] = useState<{ mode: string; hour: number | null } | null>(null);
+  const [wxPopup, setWxPopup] = useState(false);
+  const lat = place?.latitude;
+  const lng = place?.longitude;
+  useFocusEffect(
+    useCallback(() => {
+      if (!routeMode || lat === undefined || lng === undefined) return;
+      let alive = true;
+      const check = () => {
+        if (devWx) {
+          setWxNow({ mode: devWx, hour: null });
+          if (worseMode(routeMode, devWx)) setWxPopup(true);
+          return;
+        }
+        getWeatherMode(lat, lng, routeMode).then((r) => {
+          if (!alive || !r.ok) return;
+          setWxNow({ mode: r.data.mode, hour: r.data.hour });
+          if (worseMode(routeMode, r.data.mode)) setWxPopup(true);
+        });
+      };
+      check();
+      const timer = setInterval(check, WEATHER_CHECK_MS);
+      return () => { alive = false; clearInterval(timer); };
+    }, [routeMode, lat, lng, devWx]),
+  );
+  const wxWorse = !!wxNow && worseMode(routeMode, wxNow.mode);
+  const wxBasis = wxNow ? `${wxNow.hour !== null ? `${wxNow.hour}시 기준 ` : ''}${MODE_LABEL[wxNow.mode] ?? wxNow.mode}` : '';
+  const openWxReroute = () => {
+    setWxPopup(false);
+    if (wxNow) router.push({ pathname: '/reroute', params: { sit: rerouteSit(wxNow.mode) } });
+  };
+  const holdWx = () => {
+    setWxPopup(false);
+    showToast('보류했어요. 다음 재평가 때 다시 알려 드려요.');
+  };
+  // 화면에 돌아올 때마다 서버 도장 장부를 읽는다. 앞에서부터 도장이 이어진 만큼은 도착한 것으로도 센다. 서버를 못 읽으면 그대로 둔다.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      setOnScreen(true);
+      if (routeIds) {
+        getStamps().then((r) => {
+          if (!alive || !r.ok) return;
+          const have = new Set(r.data.stamps.map((s) => s.placeId));
+          setStamped(have);
+          let n = 0;
+          for (const id of routeIds.split('|')) {
+            if (!have.has(id)) break;
+            n += 1;
+          }
+          if (n > 0) markReached(routeIds, n);
+        });
+      }
+      return () => {
+        alive = false;
+        setOnScreen(false);
+      };
+    }, [routeIds, markReached]),
+  );
+
   // 처음 경로 받기: 내 위치를 한 번 읽어 서버에 보낸다. 위치를 못 읽으면 첫 장소부터 경로를 잡는다.
   useEffect(() => {
     if (!route) return;
     let alive = true; // 화면을 떠난 뒤 늦게 온 응답은 버린다
     setPhase({ name: 'loading' });
-    setFocus(null); setReached(0); setArrived(false); setOffRoute(false); setSim(false); setFollow(true);
+    setFocus(null); setArrivedAt(null); setOffRoute(false); setSim(false); setFollow(true);
     (async () => {
       const loc = await getCurrentLocation();
       const r = await getWalk(
         route.places.map((p) => p.id),
         loc.status === 'ok' ? { latitude: loc.latitude, longitude: loc.longitude } : undefined,
+        'walk',
       );
       if (!alive) return;
+      setMode('walk');
       setPhase(r.ok ? { name: 'ready', all: r.data.places, walk: r.data, offset: 0 } : { name: 'error' });
       if (r.ok) setFocus({ n: 1, index: null }); // 경로 전체가 보이게 한 번 맞춘다
     })();
@@ -135,14 +259,14 @@ export default function TravelScreen() {
   const keepRoute = () => {
     setOffRoute(false);
     offSince.current = null;
-    snoozeUntil.current = Date.now() + SNOOZE_SEC * 1000;
+    snoozeUntil.current = nowMs() + SNOOZE_SEC * 1000;
   };
   const acceptReroute = async () => {
     if (!all || !me) return;
     setOffRoute(false);
     setRerouting(true);
     // 아직 도착하지 않은 장소들로, 지금 내 위치에서 새 경로를 받는다
-    const r = await getWalk(all.slice(reached).map((p) => p.id), { latitude: me.lat, longitude: me.lng });
+    const r = await getWalk(all.slice(reached).map((p) => p.id), { latitude: me.lat, longitude: me.lng }, mode);
     setRerouting(false);
     if (!r.ok) {
       showToast('새 경로를 못 찾았어요. 지금 경로를 유지해요');
@@ -156,27 +280,60 @@ export default function TravelScreen() {
     offSince.current = null;
   };
 
-  // 도착 확인: 기기에서 내 위치와 장소의 거리를 잰다. 이미 확인했으면 다음 단계(미션 자리)로 넘어간다.
-  const onArrive = () => {
-    if (!all || reached >= all.length) return;
-    if (arrived) {
-      // TODO(PR F): 미션을 마치고 서버에 방문을 기록해 도장을 받는다. 지금은 화면 상태만 바꾸고 저장하지 않는다.
-      setReached((n) => n + 1);
-      setArrived(false);
-      showToast('임시: 다음 장소로 넘어가요 (도장 저장은 PR F)');
+  // 도착 처리: 진동을 울리고 "도착했어요" 창을 띄운 뒤 다음 장소로 넘어간다. 위치가 다시 흔들려도 되돌리지 않는다.
+  const arrive = useCallback((i: number) => {
+    Vibration.vibrate(400);
+    setArrivedAt(i);
+    setArriveFail(null);
+    markReached(routeIds, i + 1);
+  }, [routeIds, markReached]);
+
+  // 도착 자동 감지: 이 화면을 보는 중에 다음 장소에서 ARRIVE_M 안으로 들어오면 도착으로 본다. 창이 떠 있으면 닫힌 뒤에 본다.
+  const nearNext = !!me && !!all && reached < all.length && all[reached].id === route?.places[reached]?.id && distM(me, all[reached]) <= ARRIVE_M;
+  useEffect(() => {
+    if (nearNext && !nextPaused && onScreen && arrivedAt === null && !sheet) arrive(reached);
+  }, [nearNext, nextPaused, onScreen, arrivedAt, sheet, reached, arrive]);
+
+  // 길 안내를 시작할 때 내 위치를 아직 못 읽었다면(첫 장소부터 잡힌 경로), 위치가 잡힌 뒤 한 번 내 위치에서 다시 잡는다.
+  const lateTried = useRef(false);
+  useEffect(() => { lateTried.current = false; }, [route, attempt]);
+  useEffect(() => {
+    if (!ready || !all || !me || walk?.startIncluded || lateTried.current) return;
+    lateTried.current = true;
+    (async () => {
+      const r = await getWalk(all.slice(reached).map((p) => p.id), { latitude: me.lat, longitude: me.lng }, mode);
+      if (r.ok) setPhase({ name: 'ready', all, walk: r.data, offset: reached });
+    })();
+  }, [ready, all, me, walk, reached, mode]);
+
+  // 이동 방법 바꾸기: 지금 내 위치(없으면 지금 경로의 시작)에서 남은 장소들까지 새로 받는다. 진행 상황(도착한 장소 수)은 그대로 둔다.
+  const switchMode = async (next: 'walk' | 'transit') => {
+    if (next === mode || !all || rerouting) return;
+    setRerouting(true);
+    const r = await getWalk(all.slice(reached).map((p) => p.id), me ? { latitude: me.lat, longitude: me.lng } : undefined, next);
+    setRerouting(false);
+    if (!r.ok) {
+      showToast(next === 'transit' ? '대중교통 경로를 못 찾았어요. 도보로 유지해요' : '도보 경로를 못 찾았어요');
       return;
     }
+    setMode(next);
+    setPhase({ name: 'ready', all, walk: r.data, offset: reached });
+    setFocus((f) => ({ n: (f?.n ?? 0) + 1, index: null }));
+    setSimOff(false);
+    setSimAlong(0);
+    offSince.current = null;
+  };
+
+  // [도착 확인하기]: 자동으로 안 잡힐 때 직접 누른다. 기기에서 내 위치와 장소의 거리를 잰다.
+  const onArrive = () => {
+    if (!all || reached >= all.length || nextPaused) return; // 일시 중단된 장소는 도착 확인을 하지 않는다
     if (!me) {
-      showToast('내 위치를 아직 못 읽었어요');
+      setArriveFail({ kind: denied ? 'denied' : 'fail' });
       return;
     }
     const d = distM(me, all[reached]);
-    if (d <= ARRIVE_M) {
-      setArrived(true);
-      showToast('도착 확인됨 · 이제 미션을 할 수 있어요');
-    } else {
-      showToast(`아직 ${Math.round(d)}m 남았어요`);
-    }
+    if (d <= ARRIVE_M) arrive(reached);
+    else setArriveFail({ kind: 'far', meters: d });
   };
 
   // 지도에 그릴 경로선: 걸으면서 지나온 부분은 뺀다. 경로에서 많이 벗어났으면 마지막 위치 기준으로 둔다.
@@ -184,6 +341,9 @@ export default function TravelScreen() {
     () => (track ? remainingPath(track, prog && prog.off <= OFF_ROUTE_M ? prog.along : lastAlong.current) : []),
     [track, prog],
   );
+  // 지나온 경로는 점선(점점점)으로 남긴다. 경로에서 벗어났으면 경로에서 가장 가까운 지점까지만 지나온 것으로 본다.
+  const alongNow = prog ? prog.along : 0;
+  const passedLine = useMemo(() => (track ? passedPath(track, alongNow) : []), [track, alongNow]);
   // 걸을 때 지도가 내 위치를 따라간다. 위치 정확도가 낮으면(컴퓨터 브라우저 등) 따라가지 않는다.
   const followOn = follow && !!me && (sim || (gps?.accuracy ?? Infinity) <= 100);
 
@@ -197,11 +357,15 @@ export default function TravelScreen() {
         status: i < reached ? ('done' as const) : i === reached ? ('next' as const) : ('todo' as const),
       })),
       path: shownPath,
+      passed: passedLine,
+      full: walk.path,
+      along: alongNow,
+      steps: walk.steps.map((st) => ({ lat: st.lat, lng: st.lng, turn: st.turn })),
       me,
       follow: followOn,
       focus: focus ? { n: focus.n, target: target ? { lat: target.lat, lng: target.lng } : null, points: walk.path } : undefined,
     };
-  }, [all, walk, me, focus, reached, shownPath, followOn]);
+  }, [all, walk, me, focus, reached, shownPath, passedLine, alongNow, followOn]);
 
   if (!route) {
     return (
@@ -210,7 +374,7 @@ export default function TravelScreen() {
         <ScreenHead
           title="여행 지도"
           sub="고른 길이 있어야 지도를 볼 수 있어요"
-          backLabel="‹ 홈"
+          backLabel="‹ 뒤로"
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
         />
         <View style={[CONTENT, { padding: 18, gap: 14 }]}>
@@ -236,10 +400,6 @@ export default function TravelScreen() {
     setFollow(false); // 장소를 크게 볼 때는 내 위치를 따라가지 않는다
     setFocus((f) => ({ n: (f?.n ?? 0) + 1, index: i }));
   };
-  const showAll = () => {
-    setFollow(false);
-    setFocus((f) => ({ n: (f?.n ?? 0) + 1, index: null }));
-  };
   const toggleFollow = () => {
     if (!follow && !(sim || (gps?.accuracy ?? Infinity) <= 100)) {
       showToast('위치 정확도가 낮아서 따라가기를 쓸 수 없어요');
@@ -253,10 +413,12 @@ export default function TravelScreen() {
     walk
       ? route.places.map((_, i) => {
           if (i < reached) return '도착했어요';
+          if (i === reached && nextPaused) return '대체 길을 먼저 봐 주세요';
           const j = i - offset;
           const leg = walk.startIncluded ? walk.legs[j] : walk.legs[j - 1];
           if (j < 0 || !leg) return undefined;
-          return `${j === 0 && walk.startIncluded ? '내 위치에서' : '앞 장소에서'} 도보 약 ${minText(leg.time)}`;
+          const seg = walk.segments?.[walk.startIncluded ? j : j - 1];
+          return `${j === 0 && walk.startIncluded ? '내 위치에서' : '앞 장소에서'} ${seg ? (seg.type === 'transit' ? '대중교통' : '도보') : '도보'} 약 ${minText(leg.time)}`;
         })
       : [];
 
@@ -268,18 +430,95 @@ export default function TravelScreen() {
   // 작은 버튼: 목업의 칸 모양 (모서리 6, 잉크 1.5px)
   const smallBtn = { backgroundColor: COLOR.paper, borderWidth: 1.5, borderColor: COLOR.ink, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 10 };
   const placeNames = route.places.map((p) => p.name);
+  const nextPlace = route.places[Math.min(reached, route.places.length - 1)]; // 지도 실패 안내에 쓸 다음 장소
+  // 완주 한 장(/trip_card?done=1)에 넘길 값: 길 이름과 장소 이름·id만 (좌표는 넘기지 않는다)
+  // got: 장소별 도장 여부 (1 받음, 0 없음)
+  const doneParams = () => ({ done: '1', title: route.title, names: placeNames.join('|'), ids: route.places.map((p) => p.id).join('|'), got: route.places.map((p) => (stamped.has(p.id) ? '1' : '0')).join('') });
+  const openMission = (i: number) => {
+    setArrivedAt(null);
+    router.push({ pathname: '/mission', params: { placeId: route.places[i]?.id ?? '', placeName: route.places[i]?.name ?? '' } });
+  };
+  const openDone = () => router.push({ pathname: '/trip_card', params: doneParams() });
+  // [완주 한 장 보기]: 첫 완주면 컷씬 ② 안내를 먼저 한 번 띄운다 (목업 #act → #cut → openDone)
+  const onFinish = () => (firstCutShown ? openDone() : setSheet('cut'));
 
   return (
     <View style={{ flex: 1, backgroundColor: COLOR.cream }}>
       {/* 머리글: 다른 화면과 같은 모양 (목업: 뒤로 · 제목+설명 · 홈). 확대 중이면 [‹ 줄이기] */}
       <ScreenHead
         title="여행 지도"
-        sub={`${route.title} · 도장 ${reached}/${total}`}
         backLabel={full ? '‹ 줄이기' : '‹ 뒤로'}
         onBack={goBack}
-        rightLabel="⌂ 홈"
+        rightIcon={require('../../assets/tab_home.png')}
         onRight={() => router.dismissTo('/')}
       />
+
+      {/* 경로 이탈 팝업: 화면 전체의 가운데에 띄운다 (지도 밖). 바깥 칸은 터치를 막지 않아서 뒤의 버튼은 그대로 누를 수 있다 */}
+      {offRoute ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 300, minHeight: 300, borderRadius: 28, borderWidth: 4, borderColor: COLOR.redDark, backgroundColor: '#ffe1d6', padding: 20, gap: 6, alignItems: 'center', justifyContent: 'center' }}>
+            {/* 하랑이 얼굴: 팝업 위쪽 */}
+            <Image source={require('../../assets/harangi_face_alert_v1.webp')} style={{ width: 96, height: 96, marginBottom: -8 }} resizeMode="contain" />
+            <Text style={{ color: COLOR.redDark, fontWeight: '800', fontSize: 16, lineHeight: 24, textAlign: 'center' }}>
+              경로에서 벗어났어요.{'\n'}지금 위치에서 대체 길을 볼까요?
+            </Text>
+            <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 10 }}>
+              <Pressable onPress={() => router.push({ pathname: '/reroute', params: { sit: 'off' } })} style={[smallBtn, { alignSelf: 'stretch', alignItems: 'center', backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 10 }]}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>대체 길 보기</Text>
+              </Pressable>
+              <Pressable onPress={keepRoute} style={[smallBtn, { alignSelf: 'stretch', alignItems: 'center', backgroundColor: COLOR.paper, paddingVertical: 10 }]}>
+                <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>그대로 가기</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {/* 다음 장소 일시 중단 띠 (목업 travel_map_mockup_v1.html 288행 문구). [대체 길 보기]는 경로 변경 화면(휴관)으로 간다 */}
+      {nextPaused && !full ? (
+        <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
+            {`${reached + 1}번 장소는 일시 중단 중이에요. 여행을 이어 가려면 대체 길을 확인해요.`}
+          </Text>
+          <Pressable onPress={() => router.push({ pathname: '/reroute', params: { sit: 'closed' } })} accessibilityRole="button"
+            style={[smallBtn, { backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 7, paddingHorizontal: 10 }]}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>대체 길 보기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* 날씨 변경 알림창 (목업 "코스 변경 알림창"): 처음 알아챘을 때와 재평가 때 띄운다. 목업의 "하랑이가 대체 길을 준비했어요"는
+          대체 길 서버 기능이 아직 없어서 쓰지 않고, [경로 변경 보기]로 경로 변경 화면(S-07)에 보낸다 [임시 문구] */}
+      {wxPopup && wxWorse && !offRoute ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(43,24,20,0.35)' }}>
+          <View style={{ width: 310, ...pxBox(COLOR.paper, COLOR.ink), padding: 18, gap: 8 }}>
+            <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 17 }}>날씨가 바뀌었어요</Text>
+            <Text style={{ color: COLOR.ink, fontSize: 14, lineHeight: 21 }}>날씨가 바뀌어서 길을 다시 고를 수 있어요. 길을 바꾸기 전까지 지금 길은 그대로예요.</Text>
+            <Text style={{ color: COLOR.muted, fontSize: 12 }}>{`사유: 날씨 변경 · ${wxBasis}`}</Text>
+            <View style={{ gap: 8, marginTop: 6 }}>
+              <Pressable onPress={openWxReroute} accessibilityRole="button" style={[smallBtn, { alignItems: 'center', backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 11 }]}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>경로 변경 보기</Text>
+              </Pressable>
+              <Pressable onPress={holdWx} accessibilityRole="button" style={[smallBtn, { alignItems: 'center', paddingVertical: 11 }]}>
+                <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>나중에 하기 (보류)</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {/* 날씨 변경 띠 (목업 "날씨 변경 · 경로 변경 알림 띠"): 지금 모드가 길을 받을 때보다 나쁘면 계속 보인다 */}
+      {wxWorse && !full ? (
+        <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
+            {`날씨가 바뀌어서 길을 다시 고를 수 있어요. (${wxBasis})`}
+          </Text>
+          <Pressable onPress={openWxReroute} accessibilityRole="button"
+            style={[smallBtn, { backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 7, paddingHorizontal: 10 }]}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>경로 변경 보기</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {/* 지도 영역 (확대하면 남는 공간을 모두 쓴다) */}
       <View
@@ -287,7 +526,7 @@ export default function TravelScreen() {
           { overflow: 'hidden', backgroundColor: COLOR.cream2 },
           full
             ? { flex: 1 }
-            : { height: 290, marginHorizontal: 16, marginTop: 12, borderWidth: 3, borderColor: COLOR.ink },
+            : { height: 270, marginHorizontal: 16, marginTop: 10, ...pxBox(COLOR.cream2) },
         ]}
       >
         {phase.name === 'loading' ? (
@@ -298,7 +537,26 @@ export default function TravelScreen() {
         ) : null}
         {phase.name === 'error' ? (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 20 }}>
-            <Text style={{ color: COLOR.ink }}>도보 경로를 불러오지 못했어요.</Text>
+            <Text style={{ color: COLOR.ink }}>경로를 불러오지 못했어요.</Text>
+            {/* 지도 실패 안내 (목업 travel_map_mockup_v1 #fallback, 명세 F-07 수용 기준): 지도 없이도 다음 장소를 찾아가게 주소와 인증 지점을 보여 준다.
+                인증 지점 설명은 저장할 곳이 아직 없어 목업 자리표시 그대로다 [확인 필요: 명세 9장 verification_points] */}
+            {nextPlace ? (
+              <View style={{ alignSelf: 'stretch', backgroundColor: '#fff0b8', borderWidth: 1.5, borderColor: COLOR.ink, padding: 10, gap: 4 }}>
+                <Text style={{ color: COLOR.ink, fontSize: 13, lineHeight: 19 }}>지도를 열 수 없어요. 대신 아래 정보로 찾아가 주세요.</Text>
+                <Text style={{ color: COLOR.ink, fontSize: 13, lineHeight: 19 }}>
+                  <Text style={{ fontWeight: '800' }}>{`${reached + 1}번 장소`}</Text>
+                  {`: ${nextPlace.name}`}
+                </Text>
+                <Text style={{ color: COLOR.ink, fontSize: 13, lineHeight: 19 }}>
+                  <Text style={{ fontWeight: '800' }}>주소</Text>
+                  {`: ${nextPlace.address ?? '주소 정보가 아직 없어요'}`}
+                </Text>
+                <Text style={{ color: COLOR.ink, fontSize: 13, lineHeight: 19 }}>
+                  <Text style={{ fontWeight: '800' }}>인증 지점</Text>
+                  {': [인증 지점 설명 자리]'}
+                </Text>
+              </View>
+            ) : null}
             <Pressable
               onPress={() => setAttempt((n) => n + 1)}
               style={[pxBox(BTN_RED, COLOR.redDark), { paddingVertical: 10, paddingHorizontal: 20 }]}
@@ -310,12 +568,13 @@ export default function TravelScreen() {
         {ready && state && all ? (
           <>
             <TmapView appKey={APP_KEY} center={all[0]} state={state} />
+            {/* 경로 이탈: 지도 위에서 바로 보이게 한다. 자동으로 바꾸지 않고 [다시 길 찾기]를 누르면 지금 위치에서 새 경로를 받는다 */}
             {/* 길 안내 한 줄: 다음 안내 지점까지 남은 거리와 문장 */}
-            {step ? (
+            {step && !offRoute ? (
               <View
                 style={{
                   position: 'absolute', top: 8, left: 8, right: 8, zIndex: 5, backgroundColor: COLOR.paper,
-                  borderWidth: 2, borderColor: COLOR.ink, paddingVertical: 6, paddingHorizontal: 10,
+                  paddingVertical: 6, paddingHorizontal: 10,
                 }}
                 pointerEvents="none"
               >
@@ -327,11 +586,18 @@ export default function TravelScreen() {
             ) : null}
             <Pressable
               onPress={toggleFollow}
-              style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 5, backgroundColor: followOn ? COLOR.red : COLOR.paper, borderWidth: 2, borderColor: COLOR.ink, paddingVertical: 5, paddingHorizontal: 8 }}
+              style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 5, ...pxBox(followOn ? COLOR.red : COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
             >
               <Text style={{ color: followOn ? '#fff' : COLOR.ink, fontWeight: '800', fontSize: 12 }}>
                 {followOn ? '내 위치 따라가는 중' : '내 위치 따라가기'}
               </Text>
+            </Pressable>
+            <Pressable
+              onPress={acceptReroute}
+              accessibilityLabel="지금 위치에서 다시 길 찾기"
+              style={{ position: 'absolute', left: 10, bottom: 46, zIndex: 5, ...pxBox(COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
+            >
+              <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 12 }}>{rerouting ? '찾는 중…' : '다시 길 찾기'}</Text>
             </Pressable>
             <Pressable
               onPress={() => setFull((v) => !v)}
@@ -341,30 +607,8 @@ export default function TravelScreen() {
             </Pressable>
           </>
         ) : null}
-      </View>
-
-      {/* 안내 영역 (기본 화면만) */}
-      {!full ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingTop: 14, gap: 10 }}>
-          {offRoute ? (
-            <View style={{ backgroundColor: '#ffe1d6', padding: 10, gap: 6 }}>
-              <Text style={{ color: COLOR.redDark, fontWeight: '700', fontSize: 13 }}>
-                경로에서 벗어났어요. 지금 위치에서 새 경로를 찾을까요?
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Pressable onPress={acceptReroute} style={smallBtn}>
-                  <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 13 }}>새 경로 보기</Text>
-                </Pressable>
-                <Pressable onPress={keepRoute} style={smallBtn}>
-                  <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 13 }}>그대로 가기</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-          {rerouting ? <ActivityIndicator color={COLOR.red} /> : null}
-
-          {ready && __DEV__ ? (
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        {ready && __DEV__ ? (
+            <View style={{ position: 'absolute', left: 10, top: 10, zIndex: 6, flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Pressable onPress={() => { setSimAlong(prog?.along ?? 0); setSimOff(false); setFollow(true); setSim((v) => !v); }} style={smallBtn}>
                 <Text style={{ color: COLOR.ink, fontSize: 12, fontWeight: '800' }}>{sim ? '■ 시뮬레이션 끄기' : '▶ 걷기 시뮬레이션 (개발용)'}</Text>
               </Pressable>
@@ -375,68 +619,70 @@ export default function TravelScreen() {
               ) : null}
             </View>
           ) : null}
+      </View>
 
-          {ready && walk ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: 13, color: COLOR.muted, flexShrink: 1 }}>
-                {remain !== null && remainSec !== null
-                  ? `남은 ${distText(remain)} · 도보 약 ${minText(remainSec)}`
-                  : `전체 ${distText(walk.distance)} · 도보 약 ${minText(walk.time)}`}
-              </Text>
-              <Pressable onPress={showAll}>
-                <Text style={{ fontSize: 13, color: COLOR.red, fontWeight: '800' }}>전체 경로 보기</Text>
-              </Pressable>
+      {/* 안내 영역 (기본 화면만) */}
+      {!full ? (
+        <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 0, gap: 8, overflow: 'hidden' }}>
+          {rerouting ? <ActivityIndicator color={COLOR.red} /> : null}
+
+          {ready ? (
+            <View style={{ gap: 6 }}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <Text style={{ fontSize: 13, fontWeight: '800', color: COLOR.ink }}>이동 방법</Text>
+                {(['walk', 'transit'] as const).map((m) => (
+                  <Pressable key={m} onPress={() => switchMode(m)} accessibilityRole="button" accessibilityState={{ selected: mode === m }}
+                    style={[smallBtn, mode === m && { backgroundColor: COLOR.red, borderColor: COLOR.redDark }]}>
+                    <Text style={{ color: mode === m ? '#fff' : COLOR.ink, fontWeight: '800', fontSize: 13 }}>{m === 'walk' ? '도보' : '대중교통'}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           ) : null}
+
           <CoursePlacesCard
+            fill={!!ready}
+            tags={route.places.map((_, i) => (i === reached ? NEXT_TAG[nextStatus ?? ''] : undefined))}
+            reached={reached}
+            stamped={stamped}
+            onMission={openMission}
+            summary={ready && walk ? (
+              <Text style={{ fontSize: 12, color: COLOR.muted, fontWeight: '700' }}>
+                {`${distText(walk.distance)} · ${mode === 'transit' ? `대중교통 ${minText(walk.time)}${walk.fare ? ` · ${walk.fare.toLocaleString('ko-KR')}원` : ''}` : `도보 ${minText(walk.time)}`}`}
+              </Text>
+            ) : undefined}
             route={route}
             selected={focus && typeof focus.index === 'number' ? focus.index : null}
             notes={notes}
             onPlacePress={ready ? pressPlace : undefined}
           />
-          {ready ? (
-            <Text style={{ fontSize: 12, color: COLOR.muted }}>장소를 누르면 지도에서 그 장소를 크게 볼 수 있어요.</Text>
-          ) : null}
-        </ScrollView>
+        </View>
       ) : null}
 
-      {/* 하단 도크: 코스 현황 + 도장 확인 + 도착 확인 (기본·확대 공통) */}
+      {/* 하단 도크: 도착 확인 (기본·확대 공통) */}
       {ready ? (
-        <View style={{ backgroundColor: COLOR.cream, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: COLOR.ink, marginRight: 2 }}>코스</Text>
-            {route.places.map((p, i) => (
-              <Image key={p.id} source={STAMP} style={{ width: 34, height: 34, opacity: i < reached ? 1 : 0.35 }} resizeMode="contain" />
-            ))}
-            <Text numberOfLines={1} style={{ marginLeft: 'auto', fontSize: 13, color: COLOR.redDark, fontWeight: '800', flexShrink: 1 }}>
-              {reached >= total ? '모두 완료' : `지금 ${reached + 1}번 장소`}
-            </Text>
-          </View>
+        <View style={{ backgroundColor: COLOR.cream, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
+            {/* 큰 버튼: 도착 확인 → (모두 도착하면) 완주 한 장 */}
             <Pressable
-              onPress={() => setSheet('stamps')}
-              style={[pxBox(), { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }]}
-            >
-              <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>도장 확인</Text>
-            </Pressable>
-            {/* 큰 버튼: 도착 확인 → (도착하면) 미션 창 → (모두 걸으면) 완주 한 장 */}
-            <Pressable
-              onPress={reached >= total ? () => setSheet('done') : arrived ? () => setSheet('mission') : onArrive}
-              style={[pxBox(BTN_RED, COLOR.redDark), { flex: 1.4, height: 52, alignItems: 'center', justifyContent: 'center' }]}
+              onPress={reached >= total ? onFinish : onArrive}
+              disabled={nextPaused}
+              accessibilityState={{ disabled: nextPaused }}
+              style={[pxBox(BTN_RED, COLOR.redDark), { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }, nextPaused && { opacity: 0.45 }]}
             >
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>
-                {reached >= total ? '완주 한 장 보기' : arrived ? `미션 확인하기 · ${reached + 1}번 장소` : '도착 확인하기'}
+                {reached >= total ? '완주 한 장 보기' : `도착 확인하기 · ${reached + 1}번 장소`}
               </Text>
             </Pressable>
           </View>
           <Text style={{ fontSize: 12, color: COLOR.muted, marginTop: 6, minHeight: 16 }}>
-            {denied
+            {nextPaused
+              ? '일시 중단된 장소는 도착 확인을 할 수 없어요. 대체 길을 먼저 봐 주세요.'
+              : denied
               ? '위치 권한이 없어서 길 안내를 쓸 수 없어요.'
               : reached >= total
                 ? ''
-                : arrived
-                  ? '도착이 확인됐어요. 이 자리에서 미션을 할 수 있어요.'
-                  : toNext !== null
+                : toNext !== null
                     ? `${reached + 1}번 장소까지 ${distText(toNext)}`
                     : me
                       ? ''
@@ -445,20 +691,30 @@ export default function TravelScreen() {
         </View>
       ) : null}
 
-      {/* 겹쳐 뜨는 창: 도장 확인 · 미션 · 완주 한 장 (모양만. 도장 저장은 서버 기능 전) */}
-      {sheet === 'stamps' ? <StampSheet title={route.title} names={placeNames} reached={reached} onClose={() => setSheet(null)} /> : null}
-      {sheet === 'mission' ? (
-        <MissionSheet
-          placeNo={reached + 1}
-          placeName={placeNames[reached] ?? ''}
-          onStart={() => { setSheet(null); router.push('/mission'); }}
-          // 개발 중에만: 도장 저장 기능이 생기기 전에 다음 장소로 넘어가 보는 임시 버튼 (기존 동작 그대로)
-          onTemp={__DEV__ ? () => { setSheet(null); onArrive(); } : undefined}
-          onLater={() => setSheet(null)}
+      {/* 겹쳐 뜨는 창: 컷씬 안내 · 도착 · 도착 확인 실패. 완주 한 장은 9:16 카드 화면(/trip_card?done=1)으로 연다 */}
+      {sheet === 'cut' ? (
+        <CutSheet
+          onPlay={() => { firstCutShown = true; setSheet(null); router.push({ pathname: '/cutscene', params: { cut: 'c2', mode: 'first', ...doneParams() } }); }}
+          onSkip={() => { firstCutShown = true; setSheet(null); openDone(); }}
         />
       ) : null}
-      {sheet === 'done' ? (
-        <DoneSheet title={route.title} names={placeNames} reached={reached} onClose={() => setSheet(null)} onHome={() => { setSheet(null); router.dismissTo('/'); }} />
+      {arrivedAt !== null ? (
+        <ArrivedSheet
+          placeNo={arrivedAt + 1}
+          placeName={placeNames[arrivedAt] ?? ''}
+          last={arrivedAt + 1 >= total}
+          onStart={() => openMission(arrivedAt)}
+          onLater={() => setArrivedAt(null)}
+        />
+      ) : null}
+      {arriveFail ? (
+        <ArriveFailSheet
+          kind={arriveFail.kind}
+          meters={arriveFail.meters}
+          onRetry={() => { setArriveFail(null); onArrive(); }}
+          onSettings={() => { Linking.openSettings(); }}
+          onClose={() => setArriveFail(null)}
+        />
       ) : null}
 
       {/* 토스트 */}

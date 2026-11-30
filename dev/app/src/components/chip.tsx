@@ -1,4 +1,4 @@
-import { Pressable, Text, ViewStyle } from 'react-native';
+import { Pressable, Text, TextStyle, ViewStyle } from 'react-native';
 import { COLOR } from '../lib/theme';
 
 export function Chip({
@@ -6,11 +6,13 @@ export function Chip({
   selected,
   onPress,
   style,
+  textStyle,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   style?: ViewStyle;
+  textStyle?: TextStyle; // 글자 크기 등을 칸마다 바꿀 때 (기본 12)
 }) {
   return (
     <Pressable
@@ -27,21 +29,22 @@ export function Chip({
         ...style,
       }}
     >
-      <Text style={{ color: selected ? '#fff' : COLOR.muted, fontWeight: '700', fontSize: 12 }}>{label}</Text>
+      <Text style={[{ color: selected ? '#fff' : COLOR.muted, fontWeight: '700', fontSize: 12 }, textStyle]}>{label}</Text>
     </Pressable>
   );
 }
 
-export function Tag({ label, tone = 'sage' }: { label: string; tone?: 'sage' | 'blue' | 'yellow' }) {
-  const bg = tone === 'blue' ? COLOR.blue : tone === 'yellow' ? COLOR.yellow : COLOR.sage;
-  const fg = tone === 'blue' ? COLOR.blueInk : tone === 'yellow' ? COLOR.ink : COLOR.sageInk;
+// red: 여행 지도 '일시 중단' 표시 (목업 travel_map_mockup_v1.html .tag.stop: 연분홍 바탕, 진한 빨강 글자)
+export function Tag({ label, tone = 'sage' }: { label: string; tone?: 'sage' | 'blue' | 'yellow' | 'red' }) {
+  const bg = tone === 'blue' ? COLOR.blue : tone === 'yellow' ? COLOR.yellow : tone === 'red' ? '#ffe1d6' : COLOR.sage;
+  const fg = tone === 'blue' ? COLOR.blueInk : tone === 'yellow' ? COLOR.ink : tone === 'red' ? COLOR.redDark : COLOR.sageInk;
   return (
     <Text
       style={{
         alignSelf: 'flex-start',
         backgroundColor: bg,
         color: fg,
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: '700',
         paddingVertical: 1,
         paddingHorizontal: 5,

@@ -16,13 +16,15 @@
  *
  * 규칙: 좌표는 다루지 않는다. 선택값은 저장하지 않는다 (앱을 다시 켜면 사라진다).
  */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DISTRICTS } from '../lib/districts';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import { CONTENT } from '../components/phone_column';
 
 export default function DistrictScreen() {
+  // mode=setting이면 설정 위치 화면(/location_setting)으로, 아니면 최초 위치 화면(/location)으로 돌아간다
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
   return (
     <View style={styles.safe}>
       {/* 위쪽 주황 헤더 (목업 .head2) */}
@@ -43,7 +45,7 @@ export default function DistrictScreen() {
               <Pressable
                 key={d.code}
                 disabled={!open}
-                onPress={() => router.dismissTo({ pathname: '/location', params: { district: d.code } })}
+                onPress={() => router.dismissTo({ pathname: mode === 'setting' ? '/location_setting' : '/location', params: { district: d.code } })}
                 style={({ pressed }) => [
                   styles.tile,
                   open ? pxBox(BTN_RED, COLOR.redDark) : pxBox(COLOR.paper, COLOR.shade),
@@ -58,7 +60,7 @@ export default function DistrictScreen() {
           })}
         </View>
 
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={styles.close}>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={({ pressed }) => [styles.close, pxBox(COLOR.paper, COLOR.shade), pressed && styles.pressed]}>
           <Text style={styles.closeText}>닫기</Text>
         </Pressable>
       </ScrollView>
@@ -95,9 +97,10 @@ const styles = StyleSheet.create({
   tile: { width: '48%', paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
   tileOff: { opacity: 0.5 },
   pressed: { opacity: 0.85 },
-  tileName: { fontSize: 15, fontWeight: '800' },
-  tileSmall: { fontSize: 10, marginTop: 3 },
+  tileName: { fontSize: 18, fontWeight: '800' },
+  tileSmall: { fontSize: 12, marginTop: 4 },
 
-  close: { alignItems: 'center', padding: 12 },
-  closeText: { color: COLOR.redDark, fontWeight: '700', fontSize: 13 },
+  // 닫기: 버튼 모양 (종이색 칸, 잉크 테두리)
+  close: { alignItems: 'center', paddingVertical: 14 },
+  closeText: { color: COLOR.ink, fontWeight: '800', fontSize: 17 },
 });

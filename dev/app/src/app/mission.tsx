@@ -17,8 +17,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
+import { LiveMission } from '../components/live_mission';
 import { WxButton, WxCard, wxText } from '../components/weather_ui';
-import { COLOR } from '../lib/theme';
+import { COLOR, pxBox } from '../lib/theme';
 
 type Step = 'g' | 'r' | 'q' | 'd';
 type Result = 'ok' | 'store' | 'date' | 'read' | 'retake';
@@ -53,13 +54,19 @@ function Tag({ label }: { label: string }) {
   );
 }
 
+// 하랑이 얼굴 그림 (미션 화면 말풍선 옆)
+const HARA_FACE = require('../../assets/harangi_face_mission_v1.webp');
+
 function Hara({ text }: { text: string }) {
   return (
-    <View style={styles.hara}>
-      <Text style={styles.haraText}>
-        <Text style={styles.haraName}>하랑이 </Text>
-        {text}
-      </Text>
+    <View style={styles.haraRow}>
+      <Image source={HARA_FACE} style={styles.haraFace} resizeMode="contain" />
+      <View style={[styles.hara, { flex: 1 }]}>
+        <Text style={styles.haraText}>
+          <Text style={styles.haraName}>하랑이 </Text>
+          {text}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -82,7 +89,8 @@ function Half({ label, primary, onPress }: { label: string; primary?: boolean; o
 }
 
 export default function MissionScreen() {
-  const params = useLocalSearchParams<{ kind?: string; result?: string; scr?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; result?: string; scr?: string; placeId?: string; placeName?: string }>();
+  const live = typeof params.placeId === 'string' && params.placeId.length > 0; // 장소 id가 있으면 서버 미션 에이전트와 이어진 화면
   const kind = params.kind === 'quiz' ? 'quiz' : 'receipt';
   const preview = __DEV__;
   const previewResult: Result = preview && isResult(params.result) ? params.result : 'ok';
@@ -95,6 +103,7 @@ export default function MissionScreen() {
   const [picked, setPicked] = useState<{ i: number; right: boolean } | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [info, setInfo] = useState(false); // 미션 내용 보기 펼침
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [stamp] = useState(() => new Animated.Value(0));
 
@@ -182,9 +191,10 @@ export default function MissionScreen() {
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title={TITLE[step]} backLabel="‹ 뒤로" onBack={back} rightLabel="⌂ 홈" onRight={() => router.replace('/')} />
+      <ScreenHead title={live ? '미션' : TITLE[step]} backLabel="‹ 뒤로" onBack={back} rightIcon={require('../../assets/tab_home.png')} onRight={() => router.replace('/')} />
       <ScrollView contentContainerStyle={[CONTENT, styles.scroll]}>
-        {step === 'g' ? (
+        {live ? <LiveMission placeId={params.placeId as string} placeName={params.placeName} /> : null}
+        {!live && step === 'g' ? (
           <>
             <Frame>{'[장소 사진 자리]\n인증 지점 설명은 S-06과 같음'}</Frame>
             <Tag label={kind === 'receipt' ? '영수증형' : '퀴즈형'} />
@@ -195,7 +205,7 @@ export default function MissionScreen() {
             <Hara text="[승인 대사 대기 · S-15]" />
             <WxButton label="미션 시작" primary onPress={() => (kind === 'receipt' ? setStep('r') : startQuiz(false))} />
             <View style={styles.row2}>
-              <Half label="미션 내용 보기" onPress={() => router.push({ pathname: '/soon', params: { what: '미션 내용 보기' } })} />
+              <Half label={info ? '내용 닫기' : '미션 내용 보기'} onPress={() => setInfo((v) => !v)} />
               <Half
                 label="나중에 하기"
                 onPress={() => {
@@ -204,10 +214,28 @@ export default function MissionScreen() {
                 }}
               />
             </View>
+            {info ? (
+              <View style={styles.info}>
+                <Text style={styles.infoTitle}>미션 내용</Text>
+                {kind === 'receipt' ? (
+                  <>
+                    <Text style={styles.infoLine}>1. 가게에서 결제한 영수증을 찍어 올려요. 가게 이름이 글자로 보여야 인증돼요.</Text>
+                    <Text style={styles.infoLine}>2. 영수증 인증이 3번 실패하면 쉬운 퀴즈로 바꿔 드려요.</Text>
+                    <Text style={styles.infoLine}>3. 영수증이 없으면 [영수증 없이 하기]로 기본 퀴즈를 풀 수 있어요.</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.infoLine}>1. 이 장소에 대한 퀴즈를 풀어요. 3문제예요.</Text>
+                    <Text style={styles.infoLine}>2. 어려우면 쉬운 퀴즈로 바꿀 수 있어요.</Text>
+                  </>
+                )}
+                <Text style={styles.infoNote}>문구와 문제 내용은 팀 확정 전 자리표시입니다 [확인 필요]</Text>
+              </View>
+            ) : null}
           </>
         ) : null}
 
-        {step === 'r' ? (
+        {!live && step === 'r' ? (
           <>
             <View style={[styles.banner, { backgroundColor: '#e6e1da' }]}>
               <Text style={[styles.bannerText, { color: COLOR.ink }]}>카드 번호와 금액은 가리면 더 좋아요. 가리지 않아도 인증할 수 있어요.</Text>
@@ -233,7 +261,7 @@ export default function MissionScreen() {
           </>
         ) : null}
 
-        {step === 'q' ? (
+        {!live && step === 'q' ? (
           <>
             <Tag label={easy ? '쉬움' : '기본'} />
             <WxCard>
@@ -274,7 +302,7 @@ export default function MissionScreen() {
           </>
         ) : null}
 
-        {step === 'd' ? (
+        {!live && step === 'd' ? (
           <>
             <Animated.View
               style={[
@@ -311,14 +339,20 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
   scroll: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 28, gap: 14 },
 
-  frame: { height: 200, backgroundColor: COLOR.cream2, borderWidth: 2, borderColor: COLOR.ink, alignItems: 'center', justifyContent: 'center', padding: 10 },
+  frame: { height: 200, ...pxBox(COLOR.cream2), alignItems: 'center', justifyContent: 'center', padding: 10 },
   frameText: { fontSize: 14, lineHeight: 21, color: COLOR.muted, textAlign: 'center' },
-  tag: { alignSelf: 'flex-start', backgroundColor: COLOR.cream2, borderWidth: 2, borderColor: COLOR.ink, paddingVertical: 4, paddingHorizontal: 10 },
+  tag: { alignSelf: 'flex-start', ...pxBox(COLOR.cream2), paddingVertical: 4, paddingHorizontal: 10 },
   tagText: { fontSize: 13, fontWeight: '800', color: COLOR.ink },
-  hara: { backgroundColor: COLOR.paper, borderWidth: 2, borderColor: COLOR.ink, paddingVertical: 12, paddingHorizontal: 14 },
+  haraRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  haraFace: { width: 64, height: 64 },
+  hara: { ...pxBox(COLOR.paper), paddingVertical: 12, paddingHorizontal: 14 },
+  info: { ...pxBox(COLOR.paper), padding: 14, gap: 8 },
+  infoTitle: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
+  infoLine: { fontSize: 14, lineHeight: 21, color: COLOR.ink },
+  infoNote: { fontSize: 12, lineHeight: 18, color: COLOR.muted },
   haraText: { fontSize: 15, lineHeight: 22, color: COLOR.ink },
   haraName: { fontWeight: '800', color: COLOR.beam },
-  banner: { paddingVertical: 14, paddingHorizontal: 16, borderWidth: 2, borderColor: COLOR.ink },
+  banner: { paddingVertical: 14, paddingHorizontal: 16, ...pxBox() },
   bannerText: { fontSize: 16, lineHeight: 24, fontWeight: '700' },
 
   row2: { flexDirection: 'row', gap: 12 },
@@ -328,7 +362,7 @@ const styles = StyleSheet.create({
   foot: { fontSize: 13, lineHeight: 20, color: COLOR.muted },
 
   // 퀴즈 보기 (목업 .opt)
-  opt: { minHeight: 52, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 14, backgroundColor: COLOR.paper, borderWidth: 2, borderColor: COLOR.ink },
+  opt: { minHeight: 52, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 14, ...pxBox(COLOR.paper) },
   optRight: { backgroundColor: '#e4ecd9' },
   optWrong: { backgroundColor: '#ffe1d6' },
   optText: { fontSize: 16, fontWeight: '700', color: COLOR.ink },

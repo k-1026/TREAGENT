@@ -30,7 +30,7 @@ export default function WeatherScreen() {
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title="오늘 날씨" sub={`날씨 기준 시각 · ${baseText}`} backLabel="‹ 홈" onBack={goHome} />
+      <ScreenHead title="오늘 날씨" sub={`날씨 기준 시각 · ${baseText}`} backLabel="‹ 뒤로" onBack={goHome} />
       <ScrollView contentContainerStyle={[CONTENT, styles.scroll]}>
         <WxBanner kind={kind} />
 
@@ -62,7 +62,7 @@ export default function WeatherScreen() {
           </View>
         </WxCard>
 
-        <WxButton label="지역 바꾸기" primary onPress={() => router.push('/location')} />
+        <WxButton label="지역 바꾸기" primary onPress={() => router.push('/location_setting')} />
       </ScrollView>
     </View>
   );
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
   scroll: { paddingTop: 16, paddingHorizontal: 18, paddingBottom: 28, gap: 14 },
   now: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  swatch: { width: 22, height: 22, borderWidth: 2, borderColor: COLOR.ink },
+  swatch: { width: 22, height: 22 },
   doRow: {
     flexDirection: 'row',
     gap: 10,

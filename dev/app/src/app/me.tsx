@@ -2,6 +2,8 @@
  * [me.tsx] 내 정보 S-10 (주소: /me) — 하단 탭 [내 정보]로 연다. 목업 storyboard/app_home_mockup_v1.html의 #v-me
  *
  * 순서 (목업): 호칭 → 지역 → 위치 안내 → 알림 → 로그아웃
+ *  - 비밀번호: 로그아웃 위의 한 줄. 누르면 팝업(components/password_form.tsx)에서 바꾼다 (앱 기능, 목업에 없음)
+ *  - 회원 탈퇴: 로그아웃 아래의 작은 글자. 누르면 팝업(components/delete_account_form.tsx) (앱 기능, 목업·기획서에 없음 [팀 확인 필요])
  *  - 호칭: 닉네임을 정했으면 "잠김" 한 줄 (한 번 정하면 바꿀 수 없음). 아직이면 입력칸과 [중복 확인] (앱 기능, 목업에 없음)
  *  - 나이대와 [저장]: 추천에 쓰는 앱 기능이라 목업에는 없지만 남겨 둔다
  *  - 지역: 지금 위치(기본 중구)와 [변경] → 위치 확인 화면(/location). MVP는 중구만 [결정 필요: 변경 화면을 남길지]
@@ -14,6 +16,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BottomTab } from '../components/bottom_tab';
 import { Chip } from '../components/chip';
+import { DeleteAccountForm } from '../components/delete_account_form';
+import { PasswordForm } from '../components/password_form';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { findDistrict } from '../lib/districts';
@@ -35,8 +39,10 @@ export default function MeScreen() {
   const [saving, setSaving] = useState(false);
   const [nickNote, setNickNote] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false); // 로그아웃 확인 상자
+  const [popup, setPopup] = useState<'nick' | 'age' | 'password' | 'delete' | null>(null); // 호칭·나이대·비밀번호·탈퇴 팝업
 
   const areaName = !place ? '중구' : place.kind === 'district' ? (findDistrict(place.code)?.name ?? '선택한 동네') : '현재 위치';
+  const ageLabel = AGE_OPTIONS.find((o) => o.value === profile?.ageGroup)?.label;
 
   const checkName = async () => {
     const nick = checkNickname(nickname);
@@ -76,6 +82,7 @@ export default function MeScreen() {
     const r = await save({ nickname: value, ageGroup });
     setSaving(false);
     setMessage(r.ok ? '저장했어요' : (ERROR_LABEL[r.error] ?? ERROR_LABEL.SERVER));
+    if (r.ok) setPopup(null);
   };
 
   return (
@@ -83,52 +90,24 @@ export default function MeScreen() {
       {/* 하단 탭 화면이라 뒤로 버튼은 없다 (목업 #v-me) */}
       <ScreenHead title="내 정보" sub="계정과 안내" />
       <ScrollView contentContainerStyle={[CONTENT, styles.scroll]}>
-        {/* 호칭 */}
+        {/* 호칭: 한 줄. 누르면 팝업에서 확인한다 (정했으면 잠김) */}
         <Text style={styles.h3}>호칭</Text>
-        {locked ? (
-          <View style={[pxBox(), styles.row]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>{profile?.nickname}</Text>
-              <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요 [임시 문구]</Text>
-            </View>
-            <Text style={styles.lock}>잠김</Text>
+        <Pressable onPress={() => setPopup('nick')} style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{locked ? profile?.nickname : '아직 정하지 않았어요'}</Text>
+            <Text style={styles.rowSmall}>{locked ? '한 번 정하면 바꿀 수 없어요' : '눌러서 정해 주세요'}</Text>
           </View>
-        ) : (
-          <>
-            <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요 [임시 문구]</Text>
-            <TextInput
-              value={nickname}
-              onChangeText={(t) => {
-                setNickname(t);
-                setNickNote(null);
-              }}
-              placeholder={`건너뛰면 "${DEFAULT_NICKNAME}"로 불러요`}
-              placeholderTextColor={COLOR.muted}
-              style={[pxBox(), styles.input]}
-            />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable onPress={checkName} style={[pxBox(), { paddingVertical: 8, paddingHorizontal: 12 }]}>
-                <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 12 }}>중복 확인</Text>
-              </Pressable>
-              {nickNote && <Text style={{ flex: 1, color: COLOR.ink, fontSize: 12 }}>{nickNote}</Text>}
-            </View>
-          </>
-        )}
+          <Text style={locked ? styles.lock : styles.change}>{locked ? '잠김' : '정하기'}</Text>
+        </Pressable>
 
-        {/* 나이대 (앱 기능: 추천에 쓴다) */}
+        {/* 나이대: 한 줄. 누르면 팝업에서 고른다 (추천에 쓰는 앱 기능) */}
         <Text style={styles.h3}>나이대</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {AGE_OPTIONS.map((o) => (
-            <Chip key={o.value} label={o.label} selected={ageGroup === o.value} onPress={() => setAgeGroup(o.value)} />
-          ))}
-        </View>
-        {message && <Text style={{ color: COLOR.ink }}>{message}</Text>}
-        <Pressable
-          onPress={submit}
-          disabled={saving}
-          style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, { opacity: saving ? 0.6 : pressed ? 0.85 : 1 }]}
-        >
-          <Text style={[styles.btnText, { color: '#fff' }]}>저장</Text>
+        <Pressable onPress={() => setPopup('age')} style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>{ageLabel ?? '아직 정하지 않았어요'}</Text>
+            <Text style={styles.rowSmall}>추천에 쓰는 정보예요</Text>
+          </View>
+          <Text style={styles.change}>변경</Text>
         </Pressable>
 
         {/* 지역 */}
@@ -140,7 +119,7 @@ export default function MeScreen() {
             <Text style={styles.rowTitle}>{areaName}</Text>
             <Text style={styles.rowSmall}>지금 이용할 수 있는 곳 (F-23)</Text>
           </View>
-          <Pressable onPress={() => router.push('/location')} style={[pxBox(COLOR.cream), { paddingVertical: 8, paddingHorizontal: 12 }]}>
+          <Pressable onPress={() => router.push('/location_setting')} style={[pxBox(COLOR.cream), { paddingVertical: 8, paddingHorizontal: 12 }]}>
             <Text style={{ color: COLOR.ink, fontWeight: '700', fontSize: 13 }}>변경</Text>
           </Pressable>
         </View>
@@ -158,6 +137,16 @@ export default function MeScreen() {
         <View style={[pxBox(), styles.row]}>
           <Text style={styles.rowText}>알림 방식은 아직 정하지 않았어요 [결정 D-21]</Text>
         </View>
+
+        {/* 비밀번호: 한 줄. 누르면 팝업에서 바꾼다 (앱 기능, 목업에 없음) */}
+        <Text style={styles.h3}>비밀번호</Text>
+        <Pressable onPress={() => setPopup('password')} style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>비밀번호 변경</Text>
+            <Text style={styles.rowSmall}>현재 비밀번호를 확인한 뒤 바꿔요</Text>
+          </View>
+          <Text style={styles.change}>변경</Text>
+        </Pressable>
 
         {/* 로그아웃: 확인 상자를 한 번 거친다 (목업) */}
         {!confirmOut ? (
@@ -183,7 +172,93 @@ export default function MeScreen() {
             </Pressable>
           </>
         )}
+
+        {/* 회원 탈퇴: 로그아웃과 헷갈리지 않게 작은 글자로 둔다 (앱 기능, 목업에 없음) */}
+        <Pressable onPress={() => setPopup('delete')} style={styles.leave}>
+          <Text style={styles.leaveText}>회원 탈퇴</Text>
+        </Pressable>
       </ScrollView>
+      {/* 팝업: 호칭 또는 나이대를 확인하고 고른다. 모달을 쓰지 않고 폰 화면 안(이 View 안)에만 덮는다 */}
+      {popup !== null && (
+        <View style={styles.dim}>
+          <View style={[pxBox(COLOR.paper), styles.popup]}>
+            {popup === 'nick' && (
+              <>
+                <Text style={styles.popupTitle}>호칭</Text>
+                {locked ? (
+                  <>
+                    <Text style={styles.rowTitle}>{profile?.nickname}</Text>
+                    <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요 [임시 문구]</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요 [임시 문구]</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
+                    <TextInput
+                      value={nickname}
+                      onChangeText={(t) => {
+                        setNickname(t);
+                        setNickNote(null);
+                      }}
+                      placeholder={`${NICKNAME_MIN}~${NICKNAME_MAX}자`}
+                      placeholderTextColor={COLOR.muted}
+                      style={[pxBox(), styles.input, { flex: 1 }]}
+                    />
+                    <Pressable onPress={checkName} style={[pxBox(), { paddingHorizontal: 12, justifyContent: 'center' }]}>
+                      <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 12 }}>중복 확인</Text>
+                    </Pressable>
+                  </View>
+                    {nickNote && <Text style={{ color: COLOR.ink, fontSize: 12 }}>{nickNote}</Text>}
+                  </>
+                )}
+              </>
+            )}
+
+            {popup === 'age' && (
+              <>
+                <Text style={styles.popupTitle}>나이대</Text>
+                <View style={styles.ageGrid}>
+                  <View style={styles.ageRow}>
+                    {AGE_OPTIONS.slice(0, 3).map((o) => (
+                      <Chip key={o.value} label={o.label} selected={ageGroup === o.value} onPress={() => setAgeGroup(o.value)} style={styles.ageChip} textStyle={styles.ageChipText} />
+                    ))}
+                  </View>
+                  <View style={styles.ageRow}>
+                    {AGE_OPTIONS.slice(3).map((o) => (
+                      <Chip key={o.value} label={o.label} selected={ageGroup === o.value} onPress={() => setAgeGroup(o.value)} style={styles.ageChip} textStyle={styles.ageChipText} />
+                    ))}
+                  </View>
+                </View>
+              </>
+            )}
+
+            {popup === 'password' ? (
+              <PasswordForm onClose={() => setPopup(null)} />
+            ) : popup === 'delete' ? (
+              <DeleteAccountForm onClose={() => setPopup(null)} />
+            ) : (
+              <>
+                {message && <Text style={{ color: COLOR.ink }}>{message}</Text>}
+                <View style={styles.popupBtns}>
+                  {(popup === 'age' || (popup === 'nick' && !locked)) && (
+                    <Pressable
+                      onPress={submit}
+                      disabled={saving}
+                      style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.popupBtn, { opacity: saving ? 0.6 : pressed ? 0.85 : 1 }]}
+                    >
+                      <Text style={[styles.popupBtnText, { color: '#fff' }]}>저장</Text>
+                    </Pressable>
+                  )}
+                  <Pressable onPress={() => setPopup(null)} style={({ pressed }) => [pxBox(), styles.popupBtn, pressed && { opacity: 0.85 }]}>
+                    <Text style={styles.popupBtnText}>닫기</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      )}
+
       <BottomTab current="me" />
     </View>
   );
@@ -202,4 +277,20 @@ const styles = StyleSheet.create({
   input: { padding: 12, color: COLOR.ink, fontSize: 15 },
   btn: { height: 52, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontSize: 16, fontWeight: '800', color: COLOR.ink },
+  leave: { alignSelf: 'center', padding: 8 },
+  leaveText: { fontSize: 12, color: COLOR.muted, textDecorationLine: 'underline' },
+  change: { fontSize: 13, fontWeight: '800', color: COLOR.ink },
+  // 팝업 덮개: 폰 화면(부모 View)만큼만 덮는다. 좌우 여백 20으로 카드가 폰 폭 안에 든다
+  dim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 10, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 20 },
+  popup: { padding: 16, gap: 12, backgroundColor: COLOR.paper },
+  // 나이대 2줄: 10·20·30대 / 40·50·60대 이상 (한 줄에 3칸)
+  ageGrid: { gap: 6 }, // 나이대 두 줄 사이 간격
+  ageRow: { flexDirection: 'row', gap: 4 }, // 한 줄 안 칸 사이 간격 (8 → 4)
+  ageChip: { flex: 1 },
+  ageChipText: { fontSize: 15 }, // 나이대 버튼 글자 (12 → 15)
+  popupTitle: { fontSize: 17, fontWeight: '800', color: COLOR.ink }, // 팝업 제목 (나이대·호칭)
+  // 팝업 버튼: 화면을 꽉 채우지 않도록 가운데에 좁게 둔다
+  popupBtns: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  popupBtn: { width: 110, height: 42, alignItems: 'center', justifyContent: 'center' },
+  popupBtnText: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
 });

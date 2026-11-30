@@ -3,6 +3,9 @@
 - 앱·서버·DB 개발 폴더입니다. 작업 규칙은 [CLAUDE.md](CLAUDE.md)를 따릅니다.
 - 서버는 Railway, 웹은 Vercel에 배포돼 있습니다. **앱만 개발한다면 서버를 직접 띄울 필요가 없습니다.**
 - 새 컴퓨터나 새 팀원은 [team_setup_guide_v1.md](team_setup_guide_v1.md)의 순서대로 세팅합니다 (패키지를 새로 설치했을 때 전달 방법 포함).
+- 지금까지의 작업 기록: [dev_log_v1.md](dev_log_v1.md) (PR별 내용은 [dev_log_detail_v1.md](dev_log_detail_v1.md))
+- 가입·아이디 로그인·아이디와 비밀번호 찾기 설계: [account_recovery_design_v3.md](account_recovery_design_v3.md) (이전: [v2](account_recovery_design_v2.md), [v1](account_recovery_design_v1.md))
+- 회원 탈퇴 설계: [account_delete_design_v1.md](account_delete_design_v1.md)
 
 ## 한눈에 보기
 
@@ -65,12 +68,13 @@ npx expo start -c
 | 위치 | 넣는 값 | 비고 |
 |---|---|---|
 | `dev/app/.env` (내 PC) | `EXPO_PUBLIC_*` 3개 | 폰·로컬 웹용 |
-| Vercel Environment Variables | `EXPO_PUBLIC_*` 3개 | 웹 빌드 때 번들에 들어가므로 바꾸면 다시 배포 |
-| Railway Variables | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_API_KEY`, `GEMINI_MODEL`, `WEATHER_SOURCE`, `KMA_SERVICE_KEY`, `CORS_ORIGIN` | `PORT`는 Railway가 넣으므로 쓰지 않음 |
+| Vercel Environment Variables | `EXPO_PUBLIC_*` 3개 (CAPTCHA를 쓰면 `EXPO_PUBLIC_TURNSTILE_SITE_KEY` 추가) | 웹 빌드 때 번들에 들어가므로 바꾸면 다시 배포 |
+| Railway Variables | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`(아이디 로그인), `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_API_KEY`, `GEMINI_MODEL`, `WEATHER_SOURCE`, `KMA_SERVICE_KEY`, `CORS_ORIGIN` | `PORT`는 Railway가 넣으므로 쓰지 않음 |
 | `dev/server/.env` (내 PC) | 위 서버 값 | 서버를 로컬에서 돌릴 때만 |
 
 - 비밀 값은 채팅, GitHub, 스크린샷에 올리지 않고 안전한 방법으로 전달합니다. 노출된 적이 있으면 새로 발급합니다.
-- `CORS_ORIGIN`은 **주소 하나**를 글자 그대로 적습니다 (예: `https://treagent-web.vercel.app`). 쉼표로 여러 개를 적으면 어느 주소도 허용되지 않습니다 (`dev/server/src/app.js`).
+- `CORS_ORIGIN`은 웹 주소를 글자 그대로 적습니다. 여러 개는 쉼표로 나눕니다 (예: `https://treagent-web.vercel.app,http://localhost:8081`). `*`는 지원하지 않습니다 (`dev/server/src/app.js`).
+- 쉼표 목록은 이 기능이 들어간 서버를 Railway에 **배포한 뒤에** 넣습니다. 예전 서버는 쉼표 목록을 주소 하나로 읽어서 배포 웹까지 막힙니다.
 
 ## 서버를 직접 띄울 때 (선택)
 
@@ -93,26 +97,27 @@ npx expo start -c
 
 ## PC 브라우저로 개발 (선택)
 
-- 배포된 서버는 `https://treagent-web.vercel.app`만 허용해서, `http://localhost:8081`에서 접속하면 CORS로 막힙니다.
-- 코드를 고치며 PC 브라우저에서 바로 보려면 **서버도 로컬에서** 띄웁니다.
+- 배포된 서버는 Railway `CORS_ORIGIN`에 적힌 주소만 허용합니다. `http://localhost:8081`이 없으면 CORS로 막혀, 로그인한 뒤 "내 정보를 불러오지 못했어요"가 나옵니다 (2026-11-30 확인: `https://treagent-web.vercel.app`만 허용).
+- 배포 서버를 그대로 쓰려면 `CORS_ORIGIN`에 `http://localhost:8081`을 더합니다 `[결정 필요]`.
+- 더하지 않았거나 서버 코드를 고치며 보려면 **서버도 로컬에서** 띄웁니다.
 1. `dev/server/.env`에 `CORS_ORIGIN=http://localhost:8081`을 적고 서버를 실행합니다 (위 "서버를 직접 띄울 때").
 2. `dev/app/.env`에 `EXPO_PUBLIC_SERVER_URL=http://localhost:3000`을 적습니다.
 3. `dev/app`에서 `npx expo start -c --web`을 실행합니다.
 - 폰은 CORS와 무관하므로 Railway 서버를 그대로 써도 됩니다. 다 쓴 뒤에는 `EXPO_PUBLIC_SERVER_URL`을 Railway 주소로 되돌립니다.
-- `[확인 필요]` 배포 웹과 로컬 웹을 한 서버로 같이 쓰려면 서버가 여러 주소를 허용하도록 코드를 고쳐야 합니다 (별도 PR).
 
 ## Supabase 로그인 메일 주소
 
 - 가입 인증 메일의 링크는 Supabase **Site URL**로 돌아옵니다. 대시보드 Authentication → URL Configuration에서 Site URL을 `https://treagent-web.vercel.app`으로, Redirect URLs에 `https://treagent-web.vercel.app/**`를 둡니다.
 - Site URL이 `localhost`이면 폰에서 링크를 눌렀을 때 연결되지 않습니다.
 - `[확인 필요]` 폰 앱(Expo Go)에서 가입했을 때 앱으로 돌아오는 주소(`treagent://`)는 아직 정하지 않았습니다.
+- 가입 확인, 아이디 찾기, 비밀번호 찾기는 메일의 코드를 씁니다. 외부 메일 서버(SMTP) 연결과 메일 템플릿 수정이 먼저 필요합니다 ([account_recovery_design_v3.md](account_recovery_design_v3.md)).
 
 ## 막혔을 때
 
 | 증상 | 확인 |
 |---|---|
 | 앱에 "서버에 연결하지 못했어요" | `dev/app/.env`의 서버 주소가 Railway 주소인지, 저장 후 `npx expo start -c`로 다시 시작했는지 |
-| 웹에서만 서버 오류 | Railway `CORS_ORIGIN`이 웹 주소와 글자 그대로 같은지 (`/`, 공백, 쉼표 없음) |
+| 웹에서만 서버 오류 | Railway `CORS_ORIGIN`에 웹 주소가 글자 그대로 있는지 (끝에 `/` 없음, 여러 개는 쉼표) |
 | 폰에서 Expo가 안 열림 | 같은 Wi-Fi인지, Windows 방화벽에서 Node.js 허용, 안 되면 `--tunnel` |
 | Vercel 웹에서 `/login`이 404 | `dev/app/vercel.json`이 `main`에 있는지 |
 | Docker가 안 켜짐 | CPU 가상화(BIOS)와 WSL2. 안 되면 `npm start`로 대신 |
@@ -125,7 +130,7 @@ npx expo start -c
 - Node 팀 기준 버전 (권장 22)
 - 폰 앱 인증 메일의 복귀 주소(`treagent://`)
 - Railway·Vercel 요금과 무료 한도 `[확인 필요]`
-- 로컬 웹 개발을 위한 서버의 다중 주소 허용 (별도 PR)
+- 배포 서버(Railway)의 `CORS_ORIGIN`에 로컬 웹 주소를 넣을지 (서버는 여러 주소를 받음)
 
 ## 출처
 - `dev/server/package.json`, `dev/server/Dockerfile`, `dev/server/docker-compose.yml`, `dev/server/src/app.js`, `dev/server/.env.example`

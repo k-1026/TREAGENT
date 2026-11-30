@@ -115,3 +115,32 @@ test('어떤 경우에도 좌표는 로그에 남지 않는다 (예외 메시지
   assert.ok(!all.includes('35.1234567'), '위도가 로그에 있다');
   assert.ok(!all.includes('128.7654321'), '경도가 로그에 있다');
 });
+// 여행 중 날씨 재평가: POST /weather/mode (여행 지도 "날씨 변경 띠")
+const postMode = (base, body) =>
+  fetch(`${base}/weather/mode`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...AUTH }, body: JSON.stringify(body) });
+
+test('POST /weather/mode: 길 추천과 같은 규칙으로 모드를 돌려준다 (좌표는 되돌려 주지 않음)', async () => {
+  await withServer(mockApp('ok'), async (base) => {
+    const res = await postMode(base, { latitude: 35.87, longitude: 128.6 });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.mode, 'EXPLORE');
+    assert.equal(body.reason, 'TEMPERATURE');
+    assert.equal('latitude' in body, false);
+  });
+  await withServer(mockApp('very_hot'), async (base) => {
+    assert.equal((await (await postMode(base, { latitude: 35.87, longitude: 128.6 })).json()).mode, 'INDOOR');
+  });
+});
+
+test('POST /weather/mode: 날씨를 못 읽으면 UNKNOWN, 잘못된 입력은 400', async () => {
+  await withServer(mockApp('http_error'), async (base) => {
+    const body = await (await postMode(base, { latitude: 35.87, longitude: 128.6 })).json();
+    assert.equal(body.mode, 'UNKNOWN');
+    assert.equal(body.hour, null);
+  });
+  await withServer(mockApp('ok'), async (base) => {
+    assert.equal((await postMode(base, { latitude: '35.87', longitude: 128.6 })).status, 400);
+    assert.equal((await postMode(base, { latitude: 35.87, longitude: 128.6, previousMode: 'HOT' })).status, 400);
+  });
+});

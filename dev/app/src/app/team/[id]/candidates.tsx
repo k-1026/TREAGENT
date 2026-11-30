@@ -1,7 +1,7 @@
 // 팀 후보 길 (주소: /team/ID/candidates, 방장만) — 후보 3개 중 하나를 골라 팀의 길로 정한다
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, Text } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { RouteCard } from '../../../components/route_card';
 import { ScreenHead } from '../../../components/screen_head';
 import { useAuth } from '../../../lib/auth_context';
@@ -85,7 +85,7 @@ export default function TeamCandidatesScreen() {
   const loading = data === null && error === null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLOR.cream }}>
+    <View style={{ flex: 1, backgroundColor: COLOR.cream }}>
       <ScreenHead
         title="팀 후보 길"
         sub={data ? `후보 ${data.routes.length}개 · ${data.setNo}번째 묶음` : '후보를 불러오는 중이에요'}
@@ -95,7 +95,7 @@ export default function TeamCandidatesScreen() {
       <ScrollView contentContainerStyle={[{ padding: 16, gap: 12 }, CONTENT]}>
         {!place && <Text style={{ color: COLOR.ink }}>위치를 먼저 정해 주세요.</Text>}
         {(loading || busy) && <ActivityIndicator color={COLOR.red} />}
-        {loading && <Text style={{ color: COLOR.muted, fontSize: 11 }}>하랑이가 후보 길을 고르는 중이에요. 조금 걸릴 수 있어요.</Text>}
+        {loading && <Text style={{ color: COLOR.muted, fontSize: 12 }}>하랑이가 후보 길을 고르는 중이에요. 조금 걸릴 수 있어요.</Text>}
         {error && <Text style={{ color: COLOR.ink }}>{ERROR_LABEL[error] ?? ERROR_LABEL.SERVER}</Text>}
         {notice && <Text style={{ color: COLOR.muted, fontSize: 12 }}>{notice}</Text>}
 
@@ -113,6 +113,6 @@ export default function TeamCandidatesScreen() {
           </Pressable>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

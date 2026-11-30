@@ -127,6 +127,103 @@ NO text, NO letters, NO numbers, NO logos, NO other characters, NO shadows on th
 | 1 | 2026-11-17 | P1 기본본 | 평상시·낮 (1:1 요청) | 채택 후보 | 결과는 3:2(1536x1024)로 나옴, 요청 비율을 따르지 않음. 글자·캐릭터 없음, 하랑이 자리 비어 있음, 장부 빈 페이지. 바닥·벽이 주황 계열이라 하랑이 빨강과 겹칠 수 있어 합성 확인 필요 |
 | 2 | 2026-11-17 | 옆모습 걷기 (5-2) | 4프레임 한 줄 시트 | 채택 | 팀 제작본. 프레임 사이 꼬리 조각 제거, 640x660 / 바닥선 y=652로 분할 |
 
+## 7-2. UI 에셋 시트 (C2, 창작 초안, 2026-11-30)
+
+- 왜 굳이: React Native는 CSS 틀을 쓸 수 없어서 카드·버튼·말풍선 틀과 아이콘을 이미지로 받아야 합니다 (todo_des_con_v1 C2, 명세 부록 A-09·A-10).
+- 없으면 깨지는 것: 화면마다 틀과 아이콘 모양이 달라지고, 도트 스타일이 홈 배경과 따로 놉니다.
+- 글자는 넣지 않습니다. 탭·배지 글자는 앱이 얹습니다 (1절과 같은 이유).
+- 포인트 빨강(능금)은 틀에 쓰지 않습니다. 장부와 능금 소품에만 씁니다 (2절).
+
+공통 화풍 블록 (모든 UI 시트 앞에 붙임):
+
+```
+Simple cute pixel art in the same style as the attached reference sheet: chunky visible pixels, crisp hard edges, flat colors with very little dithering, dark brown outlines, warm limited palette (cream #fbefdc, warm brown #b9825a, dark brown outline #5b2a22, sage green #9fb58a, sky #bfdcec). Flat front view, no perspective, no shadows, no 3D, no gradients, no glow. Plain solid light magenta background (#ff00ff) for easy cut-out. NO text, NO letters, NO numbers, NO logos, NO brand names, NO people, NO characters.
+```
+
+한국어 참고: 첨부한 시트와 같은 단순하고 귀여운 도트. 굵은 픽셀, 또렷한 가장자리, 디더링 거의 없는 평면 색, 짙은 갈색 윤곽선, 따뜻하고 제한된 팔레트(2절 색 기준). 정면 평면, 원근·그림자·3D·그라데이션·빛 번짐 없음. 배경은 잘라내기 쉬운 단색 마젠타. 글자·숫자·로고·사람·캐릭터 없음.
+
+**S1 · 탭 아이콘 (생성하지 않음)**: 홈·장부·내 정보 탭 아이콘은 [dev/app/src/components/pixel_icons.tsx](dev/app/src/components/pixel_icons.tsx)에 코드로 이미 있어서 이 시트에서 만들지 않습니다.
+
+**S2 · 장소·날씨 아이콘 (옮김)**: 실내·야외·쉼터는 글자 칩으로 쓰고 아이콘을 만들지 않습니다 (사용자 결정, 2026-11-30). 날씨 아이콘은 7-3절 시트로 옮겼습니다. 흐림·걷기는 명세에 없어서 뺍니다.
+
+**S3 · 날씨 배지와 카드·버튼 틀 (A-10·A-11 바탕), 가로로 긴 틀**
+
+```
+[공통 화풍 블록]
+
+Flat pixel frames on a plain solid magenta background (#ff00ff). Canvas 1024 x 1024 pixels. Three plain rounded rectangles stacked vertically and centered horizontally, each with a thick dark brown outline (about 12 pixels) and an empty inside, no text, no decoration inside. Top: a pill-shaped badge frame, cream fill, 360 x 120 pixels, top edge at y=150. Middle: a card frame, cream paper fill with a thin inner line, 760 x 260 pixels, top edge at y=380. Bottom: a button frame, sage green fill, 760 x 140 pixels, top edge at y=760. Corner radius: fully round for the badge, 24 pixels for the card and button. Keep the inside completely empty and flat so text can be placed on top. Clean corners and straight edges.
+```
+
+한국어 참고: 1024 x 1024 마젠타 배경에 틀 세 개를 세로로 놓고 가로 가운데 맞춤. 위: 알약 모양 배지 틀 360 x 120 (y 150부터, 크림). 가운데: 얇은 안쪽 선이 있는 카드 틀 760 x 260 (y 380부터, 크림 종이). 아래: 버튼 틀 760 x 140 (y 760부터, 세이지 초록). 테두리는 약 12px 굵은 진한 갈색. 배지는 완전한 둥근 끝, 카드·버튼 모서리는 반지름 24px. 안은 비움.
+
+**S4 · 하랑이 말풍선 틀 (A-10), 꼬리는 아래쪽**
+
+```
+[공통 화풍 블록]
+
+One pixel speech bubble frame on a plain solid magenta background (#ff00ff). Canvas 1024 x 1024 pixels. A rounded cream rectangle, 640 x 260 pixels, top-left corner at (192, 200), corner radius 40 pixels, with a dark brown outline about 12 pixels thick. A small triangular tail, 60 pixels tall, points down from the bottom center of the rectangle. Inside is empty and flat, no text. Clean corners and straight edges so the bubble can be stretched horizontally and grown upward.
+```
+
+한국어 참고: 1024 x 1024 마젠타 배경에 크림 말풍선 틀 하나. 640 x 260, 왼쪽 위 모서리 (192, 200), 모서리 반지름 40px, 테두리 약 12px 진한 갈색. 아래 가운데에서 높이 60px 꼬리가 내려옴. 안은 비움.
+
+- 생성 뒤 확인: 말풍선 꼬리가 하랑이 머리 방향에 맞는지는 앱에서 확인합니다 (storyboard/app_home_screen_v1.md 장면 절).
+
+**S5 · 생성 뒤 점검 (UI 시트)**
+
+- [ ] 글자, 숫자, 로고가 없는가
+- [ ] 크기와 위치가 지정대로인가 (S3 배지·카드·버튼 y 150·380·760, S4 말풍선 (192, 200))
+- [ ] 배경이 단색 마젠타로 깨끗하게 분리되는가 (잘라내기 후 가장자리 흰 띠 없음)
+- [ ] 틀 안쪽이 비어 있어 글자를 얹을 수 있는가
+- [ ] 아이콘 선 굵기와 크기가 한 시트 안에서 같은가
+- [ ] 홈 배경 시트(2절 색 기준)와 색이 같은가
+- [ ] 줄여서 보았을 때 아이콘이 구분되는가 (`[확인 필요]` 실제 기기 크기)
+
+## 7-3. 날씨 상태 아이콘 시트 (GPT, 5개 한 장, 2026-11-30)
+
+- 왜 굳이: 날씨 배지의 상태 아이콘 5개를 한 장에서 같은 화풍으로 받아 크기와 색을 맞추기 위해서입니다. 코드로 한 칸씩 그리는 방식은 번개 모양을 잡는 데 여러 번 고쳐야 해서, GPT로 먼저 만들고 기존 픽셀 아이콘과 나란히 비교합니다.
+- 없으면 깨지는 것: 아이콘마다 화풍과 선 굵기가 달라지고, 배지 안에서 상태를 한눈에 구분하기 어려워집니다.
+- 범위: 맑음, 약한 비, 폭염, 호우·낙뢰, 확인 불가 5개입니다. 흐림, 강풍, 우박, 눈, 쉼터는 넣지 않습니다 (명세 기준, 쉼터는 MVP 제외).
+- 글자 없음, 단색 진한 갈색.
+- 배경: 투명 (사용자 결정, 2026-11-30). 첫 요청에 투명을 적고, 결과가 투명이 아니면 아래 "후속 요청" 문장을 보냅니다. 흰 띠나 찌꺼기가 남으면 마젠타 잘라내기(7-2절)로 바꿉니다. 7-2절의 마젠타 결정은 UI 시트에만 적용합니다.
+- 크기와 배치 (지정함): 캔버스 1536 x 1024 가로형 (GPT의 가로 기본 비율). 아이콘 하나는 11 x 11 칸, 칸 크기는 모든 아이콘이 같습니다. 아이콘 사이 간격은 2칸입니다. 다섯 개는 한 줄로 가로·세로 가운데에 놓습니다. 가로 전체는 5 x 11칸 + 4 x 2칸 = 63칸입니다.
+- 첨부 참고 자료 (2개, 순서대로):
+  1. `brand/images/characters/sprites/harangi_fullbody_pixel.webp`: 픽셀 화풍 기준 (홈 배경 프롬프트와 같은 자료)
+  2. `brand/images/items/key_sprite_v1.png`: 픽셀 한 칸 크기와 선 굵기 기준
+  - 첨부할 때 "첫 번째는 화풍만, 두 번째는 칸 크기와 선 굵기만 참고하고 내용은 베끼지 마라"고 프롬프트에 적습니다 (아래 공통 블록의 첫 두 문장).
+- 후속 요청 (배경이 투명이 아닐 때 그대로 보냄): `Make the background fully transparent (alpha 0 outside the icons). Keep all icons exactly the same, do not redraw them.`
+- 후처리: 생성한 시트에서 아이콘 다섯 개를 잘라 11 x 11 칸 격자에 맞춰 줄였다가 정수 배로 키웁니다. 담당은 `[결정 필요]`.
+
+공통 화풍 블록 (영문, 모든 날씨 시트 앞에 붙임):
+
+```
+Pixel art icon sheet in the same pixel style as the first attached reference image: chunky visible square pixels, crisp hard edges, no anti-aliasing, no gradients, no shadows, no glow, flat front view. Use the second attached image only for pixel size and line weight; do not copy its content. Use a single dark brown color (#5b2a22) for all icon pixels and nothing else. Transparent background: alpha 0 everywhere except the icons, no fill, no white box. Landscape canvas 1536 x 1024 pixels. Each icon fits an 11 x 11 pixel-cell grid, and every cell is the same size for all icons. Keep 2 empty cells between neighboring icons. The five icons form one horizontal row, centered horizontally and vertically on the canvas, with equal gaps. NO text, NO letters, NO numbers, NO logos, NO characters.
+```
+
+한국어 참고: 첫 번째 첨부 화풍(굵고 보이는 정사각 픽셀, 선명한 가장자리, 안티앨리어싱·그라데이션·그림자·빛 번짐 없음, 정면 평면)을 따름. 두 번째 첨부는 픽셀 크기와 선 굵기만 참고하고 내용은 베끼지 않음. 모든 아이콘 픽셀은 진한 갈색(#5b2a22) 하나. 배경은 알파 0인 투명. 캔버스는 1536 x 1024 가로형. 아이콘 하나는 11 x 11 칸 격자이고 칸 크기는 모두 같음. 이웃한 아이콘 사이는 빈 칸 2개. 다섯 개는 한 줄로 가로·세로 가운데에 두고 간격은 같게. 글자·숫자·로고·캐릭터 없음.
+
+날씨 시트 (한 줄 5칸, 왼쪽부터 순서대로):
+
+```
+[공통 화풍 블록]
+
+A horizontal row of five pixel icons, equal size and equal spacing, left to right:
+1. Clear weather: a round sun with eight short rays.
+2. Light rain: a small cloud with two short slanted raindrops below it.
+3. Heat wave: a sun on the left with a thermometer on its right side, the thermometer filled to the top.
+4. Heavy rain and thunder: a full dark cloud, heavy vertical rain lines below it, and one clear zigzag lightning bolt under the cloud, about two pixels wide.
+5. Unknown weather: a single large pixel question mark, centered, no cloud.
+```
+
+한국어 참고: 한 줄에 아이콘 5개, 같은 크기·간격, 왼쪽부터.
+1. 맑음: 짧은 광선 8개가 있는 둥근 해.
+2. 약한 비: 작은 구름 아래 짧고 비스듬한 빗방울 2개.
+3. 폭염: 왼쪽에 해, 오른쪽에 온도계(위까지 채워진 것).
+4. 호우·낙뢰: 진한 구름 한 덩이, 아래 굵은 빗줄기, 구름 아래 뚜렷한 지그재그 번개 하나(두 픽셀 굵기).
+5. 확인 불가: 가운데 큰 물음표 하나, 구름 없음.
+
+- 주의: 번개와 호우 모양은 생성 결과를 직접 보고 한 번 더 다듬습니다. 여러 번 생성할 때는 같은 문장을 그대로 쓰고 번호만 기록합니다.
+- 점검: 글자가 없는가, 다섯 개 크기가 같은가, 색이 한 가지인가, 번개가 구름과 붙지 않고 독립적으로 읽히는가, 맑음과 폭염의 해가 잘리지 않는가.
+
 ## 8. 결정 필요
 
 - [ ] 도트 후처리(줄였다 키우기) 담당과 도구
@@ -134,6 +231,8 @@ NO text, NO letters, NO numbers, NO logos, NO other characters, NO shadows on th
 - [ ] 색 기준(2절)의 확정
 - [ ] 장부 책상을 탭 가능한 요소로 만들지 (지금은 장식)
 - [ ] 하랑이 스프라이트 사용 파일
+- [x] UI 시트 투명 배경 처리: **마젠타(#ff00ff) 단색 배경으로 생성하고 잘라냄** (사용자 결정, 2026-11-30). GPT 투명 배경은 쓰지 않음
+- [ ] 아이콘 세트 범위: 쉼터·날씨 아이콘을 A-09 전체로 볼지, 지금 8개만 볼지
 
 ## 출처
 

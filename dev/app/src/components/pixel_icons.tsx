@@ -21,6 +21,16 @@ const ICONS = {
   book: ['KKKKK.KKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKK.KKKKK', '.....K.....'],
   // 내 정보: 사람
   me: ['...KKKKK...', '..KKKKKKK..', '..KKKKKKK..', '...KKKKK...', '....KKK....', '.KKKKKKKKK.', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK', 'KKKKKKKKKKK'],
+  // 날씨: 맑음 (해, 광선 8개)
+  sun: ['...........', '.K...K...K.', '...........', '....KKK....', '...KKKKK...', '.K.KKKKK.K.', '...KKKKK...', '....KKK....', '...........', '.K...K...K.', '...........'],
+  // 날씨: 약한 비 (구름 + 빗방울 2개)
+  rain: ['...........', '....KKKK...', '...KKKKK...', '.KKKKKKKKK.', 'KKKKKKKKKKK', 'KKKKKKKKKKK', '.KKKKKKKKK.', '.......K...', '...K..K....', '..K..KK....', '...........'],
+  // 날씨: 폭염 (해 + 온도계)
+  heat: ['...K....KKK', '........K.K', '..KKK...K.K', 'K.KKK.K.K.K', '..KKK...K.K', '........K.K', '...K....K.K', '........K.K', '........KKK', '........KKK', '...........'],
+  // 날씨: 호우·낙뢰 (어두운 구름 + 빗줄기 + 번개)
+  storm: ['....KKK....', '....KKKK...', '.KKKKKKKKK.', 'KKKKKKKKKK.', 'KKKKKKKKKKK', '.KKKKKKKKK.', '......KK...', '.K...KK..K.', '...KKKKKK..', '......KK...', '.....KK....'],
+  // 날씨: 확인 불가 (물음표)
+  unknown: ['...........', '...KKKKK...', '..KK...KK..', '.......KK..', '......KK...', '.....KK....', '.....KK....', '...........', '.....KK....', '.....KK....', '...........'],
 } as const;
 
 export type PixelIconName = keyof typeof ICONS;
