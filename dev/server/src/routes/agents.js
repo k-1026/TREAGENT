@@ -1,5 +1,6 @@
 import express from 'express';
 import { MISSION_KINDS } from '../agents/mission/rules.js';
+import { GAME_RULES } from '../agents/chat/game_rules.js';
 
 // 에이전트 API: 미션, 이야기하기, 일기, 카드, 도장. 모두 로그인이 필요하다 (app.js에서 requireLogin을 앞에 끼운다).
 // 사용자 위치(position)는 서버 안에서 도착·판정 계산에만 쓰고 저장·기록하지 않는다 (절대 규칙 1). 좌표는 body로만 받는다.
@@ -70,7 +71,7 @@ export function createAgentsRouter({ agents, stores, placeLoader }) {
     if (placeIds !== undefined && !(Array.isArray(placeIds) && placeIds.length <= 5 && placeIds.every((i) => typeof i === 'string' && ID.test(i)))) return bad(res);
     const loaded = await placeLoader();
     const places = loaded.ok ? loaded.places.filter((p) => (placeIds ?? []).includes(p.id)) : [];
-    const r = await agents.chat({ question, places });
+    const r = await agents.chat({ question, places, rulesText: GAME_RULES });
     res.json({ reply: r.reply, kind: r.kind });
   });
 

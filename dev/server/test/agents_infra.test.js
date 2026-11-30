@@ -159,6 +159,18 @@ test('API: 이야기하기, 일기(도장 장부로 사실을 정함), 카드(�
   } finally { s.close(); }
 });
 
+test('API: 게임 규칙 질문에는 규칙 근거를 붙여 답한다', async () => {
+  const llms = {};
+  const scripts = { ...SCRIPT, classify: [{ category: 'rule', placeId: '' }], answer: ['음, 미션을 마치면 도장을 받아요!'] };
+  const llmsFor = (defs) => Object.fromEntries(Object.keys(defs).map((k) => [k, (llms[k] = createFakeLlm(scripts[k] ?? [{}]))]));
+  const s = await serve({ llmsFor });
+  try {
+    const r = await s.call('/chat', { question: '스탬프는 어떻게 받아요?' });
+    assert.equal(r.body.kind, 'answer');
+    assert.ok(llms.answer.calls[0].input.user.includes('미션을 마치면'));
+  } finally { s.close(); }
+});
+
 test('API: 키가 없어 에이전트가 꺼져 있으면 503', async () => {
   const s = await serve({});
   try {
