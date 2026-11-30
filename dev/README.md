@@ -68,7 +68,7 @@ npx expo start -c
 | 위치 | 넣는 값 | 비고 |
 |---|---|---|
 | `dev/app/.env` (내 PC) | `EXPO_PUBLIC_*` 3개 | 폰·로컬 웹용 |
-| Vercel Environment Variables | `EXPO_PUBLIC_*` 3개 | 웹 빌드 때 번들에 들어가므로 바꾸면 다시 배포 |
+| Vercel Environment Variables | `EXPO_PUBLIC_*` 3개 (CAPTCHA를 쓰면 `EXPO_PUBLIC_TURNSTILE_SITE_KEY` 추가) | 웹 빌드 때 번들에 들어가므로 바꾸면 다시 배포 |
 | Railway Variables | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`(아이디 로그인), `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_API_KEY`, `GEMINI_MODEL`, `WEATHER_SOURCE`, `KMA_SERVICE_KEY`, `CORS_ORIGIN` | `PORT`는 Railway가 넣으므로 쓰지 않음 |
 | `dev/server/.env` (내 PC) | 위 서버 값 | 서버를 로컬에서 돌릴 때만 |
 

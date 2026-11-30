@@ -24,6 +24,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
+import { useCaptcha } from '../components/use_captcha';
+import { CAPTCHA_FAILED } from '../lib/captcha';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
 import { checkNewPassword, MIN_PASSWORD, passwordSaveError } from '../lib/password';
 import { supabase } from '../lib/supabase';
@@ -40,16 +42,16 @@ export default function ForgotPasswordScreen() {
   const [verified, setVerified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const captcha = useCaptcha();
 
   const sendCode = async () => {
     setSubmitting(true);
     setNotice(null);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { captchaToken: captcha.token });
+    captcha.reset();
     if (error) {
-      setNotice({
-        tone: 'error',
-        text: error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.',
-      });
+      const other = error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.';
+      setNotice({ tone: 'error', text: error.code === 'captcha_failed' ? CAPTCHA_FAILED : other });
     } else {
       setStep('code');
       setCode('');
@@ -91,7 +93,7 @@ export default function ForgotPasswordScreen() {
 
   const emailStep = step === 'email';
   const disabled = submitting || (emailStep
-    ? email.trim().length === 0
+    ? !captcha.ready || email.trim().length === 0
     : (!verified && code.trim().length === 0) || password.length === 0 || confirm.length === 0);
 
   return (
@@ -135,6 +137,7 @@ export default function ForgotPasswordScreen() {
       )}
 
       {notice && <PxMessage tone={notice.tone}>{notice.text}</PxMessage>}
+      {!verified && captcha.box}
 
       <PxButton
         label={submitting ? '확인하는 중...' : emailStep ? '코드 받기' : '바꾸기'}
@@ -143,7 +146,7 @@ export default function ForgotPasswordScreen() {
       />
 
       {!emailStep && !verified && (
-        <Pressable onPress={sendCode} disabled={submitting}>
+        <Pressable onPress={sendCode} disabled={submitting || !captcha.ready}>
           <Text style={styles.link}>코드 다시 받기</Text>
         </Pressable>
       )}

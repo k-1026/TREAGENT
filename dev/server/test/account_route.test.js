@@ -124,21 +124,21 @@ test('Supabase가 막거나 응답하지 않으면 429·503으로 알린다', as
 const loginFrom = (call, i, password = PASSWORD, username = 'harang01') =>
   call('/login', { body: { username, password }, headers: { 'X-Forwarded-For': `198.51.${Math.floor(i / 250)}.${i % 250}` } });
 
-test('같은 아이디는 접속 위치를 바꿔도 실패가 50번이 넘으면 429', async () => {
+test('같은 아이디는 접속 위치를 바꿔도 실패가 10번이 넘으면 429', async () => {
   await withServer(async (call) => {
-    for (let i = 0; i < 50; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
-    assert.equal((await loginFrom(call, 50)).status, 429);
+    for (let i = 0; i < 10; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
+    assert.equal((await loginFrom(call, 10)).status, 429);
     // 다른 아이디는 막히지 않는다
-    assert.equal((await loginFrom(call, 51, 'wrong', 'nobody99')).status, 401);
+    assert.equal((await loginFrom(call, 11, 'wrong', 'nobody99')).status, 401);
   });
 });
 
 test('성공한 로그인은 아이디별 실패 횟수에 세지 않는다', async () => {
   await withServer(async (call) => {
-    for (let i = 0; i < 49; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
-    for (let i = 49; i < 60; i += 1) assert.equal((await loginFrom(call, i)).status, 200);
-    assert.equal((await loginFrom(call, 60, 'wrong')).status, 401); // 50번째 실패
-    assert.equal((await loginFrom(call, 61)).status, 429);
+    for (let i = 0; i < 9; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
+    for (let i = 9; i < 30; i += 1) assert.equal((await loginFrom(call, i)).status, 200);
+    assert.equal((await loginFrom(call, 30, 'wrong')).status, 401); // 10번째 실패
+    assert.equal((await loginFrom(call, 31)).status, 429);
   });
 });
 
@@ -255,6 +255,55 @@ test('SUPABASE_URL이나 SUPABASE_ANON_KEY가 없으면 아이디 로그인을 �
   assert.equal(createPasswordLoginFromEnv({ SUPABASE_URL: 'https://abc.supabase.test' }), null);
   assert.equal(createPasswordLoginFromEnv({ SUPABASE_URL: 'https://YOUR_PROJECT_REF.supabase.co', SUPABASE_ANON_KEY: 'k' }), null);
   assert.equal(typeof createPasswordLoginFromEnv({ SUPABASE_URL: 'https://abc.supabase.test', SUPABASE_ANON_KEY: 'k' }), 'function');
+});
+
+// ---------- CAPTCHA: 검사는 Supabase가 하고, 서버는 앱이 받은 값을 그대로 넘긴다 ----------
+test('아이디 로그인은 CAPTCHA 값을 Supabase 호출에 넘긴다 (긴 값도 받는다)', async () => {
+  const seen = [];
+  const passwordLogin = async (input) => { seen.push(input); return fakeLogin(input); };
+  await withServer(async (call) => {
+    const captchaToken = 't'.repeat(2048);
+    assert.equal((await call('/login', { body: { username: 'harang01', password: PASSWORD, captchaToken } })).status, 200);
+    assert.equal(seen[0].captchaToken, captchaToken);
+    assert.equal((await call('/login', { body: { username: 'harang01', password: PASSWORD } })).status, 200);
+    assert.equal(seen[1].captchaToken, null);
+    for (const bad of [123, '', 'x'.repeat(4097)]) {
+      await call('/login', { body: { username: 'harang01', password: PASSWORD, captchaToken: bad } });
+      assert.equal(seen.at(-1).captchaToken, null);
+    }
+  }, { passwordLogin });
+});
+
+test('CAPTCHA가 틀리면 400 CAPTCHA_FAILED이고, 아이디별 실패 횟수에 세지 않는다', async () => {
+  let rejected = true;
+  await withServer(async (call) => {
+    for (let i = 0; i < 20; i += 1) assert.deepEqual(await loginFrom(call, i), { status: 400, body: { error: 'CAPTCHA_FAILED' } });
+    rejected = false;
+    assert.equal((await loginFrom(call, 20)).status, 200);
+  }, { passwordLogin: async (input) => (rejected ? { ok: false, reason: 'CAPTCHA' } : fakeLogin(input)) });
+});
+
+test('아이디 로그인 말고는 본문 크기 제한이 그대로다', async () => {
+  await withServer(async (call) => {
+    const r = await call('/username/check', { body: { username: 'newname1', extra: 'x'.repeat(2000) } });
+    assert.notEqual(r.status, 200);
+  });
+});
+
+test('비밀번호 로그인은 CAPTCHA 값이 있을 때만 gotrue_meta_security로 보내고, 거절은 CAPTCHA로 알린다', async () => {
+  const bodies = [];
+  const login = createPasswordLogin({
+    supabaseUrl: 'https://abc.supabase.test',
+    anonKey: 'k',
+    fetchImpl: async (url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return { ok: false, status: 400, json: async () => ({ error_code: 'captcha_failed' }) };
+    },
+  });
+  assert.deepEqual(await login({ email: EMAIL, password: PASSWORD, captchaToken: 'tok' }), { ok: false, reason: 'CAPTCHA' });
+  assert.deepEqual(bodies[0].gotrue_meta_security, { captcha_token: 'tok' });
+  await login({ email: EMAIL, password: PASSWORD, captchaToken: null });
+  assert.equal('gotrue_meta_security' in bodies[1], false);
 });
 
 // ---------- 회원 탈퇴: 로그인한 본인 계정만 지운다 ----------

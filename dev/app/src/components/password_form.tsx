@@ -3,12 +3,15 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../lib/auth_context';
+import { CAPTCHA_FAILED } from '../lib/captcha';
 import { checkNewPassword, MIN_PASSWORD, passwordSaveError } from '../lib/password';
 import { supabase } from '../lib/supabase';
 import { COLOR, pxBox } from '../lib/theme';
+import { useCaptcha } from './use_captcha';
 
 export function PasswordForm({ onClose }: { onClose: () => void }) {
   const { session } = useAuth();
+  const captcha = useCaptcha();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -34,11 +37,11 @@ export function PasswordForm({ onClose }: { onClose: () => void }) {
     setSaving(true);
     setMessage(null);
     // 현재 비밀번호 확인: 같은 계정으로 다시 로그인해 본다. 계정이 같아서 화면은 바뀌지 않는다.
-    const check = await supabase.auth.signInWithPassword({ email, password: current });
+    const check = await supabase.auth.signInWithPassword({ email, password: current, options: { captchaToken: captcha.token } });
+    captcha.reset();
     if (check.error) {
-      setMessage(
-        check.error.code === 'invalid_credentials' ? '현재 비밀번호가 맞지 않아요.' : '비밀번호를 확인하지 못했어요. 잠시 뒤 다시 해 주세요.',
-      );
+      const other = check.error.code === 'invalid_credentials' ? '현재 비밀번호가 맞지 않아요.' : '비밀번호를 확인하지 못했어요. 잠시 뒤 다시 해 주세요.';
+      setMessage(check.error.code === 'captcha_failed' ? CAPTCHA_FAILED : other);
       setSaving(false);
       return;
     }
@@ -83,11 +86,12 @@ export function PasswordForm({ onClose }: { onClose: () => void }) {
         </>
       )}
       {message && <Text style={{ color: COLOR.ink }}>{message}</Text>}
+      {!done && captcha.box}
       <View style={styles.buttons}>
         {!done && (
           <Pressable
             onPress={submit}
-            disabled={saving}
+            disabled={saving || !captcha.ready}
             style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.button, { opacity: saving ? 0.6 : pressed ? 0.85 : 1 }]}
           >
             <Text style={[styles.buttonText, { color: '#fff' }]}>바꾸기</Text>

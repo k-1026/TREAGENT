@@ -22,6 +22,8 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
+import { useCaptcha } from '../components/use_captcha';
+import { CAPTCHA_FAILED } from '../lib/captcha';
 import { ERROR_LABEL } from '../lib/labels';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
 import { getMyUsername } from '../lib/server_api';
@@ -36,14 +38,20 @@ export default function FindIdScreen() {
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const captcha = useCaptcha();
 
   const sendCode = async () => {
     setSubmitting(true);
     setNotice(null);
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { shouldCreateUser: false, captchaToken: captcha.token },
+    });
+    captcha.reset();
     // 가입하지 않은 주소는 'otp_disabled'(422)로 온다. 가입한 주소와 같은 안내를 보여 준다.
     if (error && error.code !== 'otp_disabled') {
-      setNotice({ tone: 'error', text: error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.' });
+      const other = error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.';
+      setNotice({ tone: 'error', text: error.code === 'captcha_failed' ? CAPTCHA_FAILED : other });
     } else {
       setStep('code');
       setCode('');
@@ -102,14 +110,15 @@ export default function FindIdScreen() {
       )}
 
       {notice && <PxMessage tone={notice.tone}>{notice.text}</PxMessage>}
+      {step !== 'done' && captcha.box}
 
       {step === 'email' && (
-        <PxButton label={submitting ? '보내는 중...' : '코드 받기'} onPress={sendCode} disabled={submitting || email.trim().length === 0} />
+        <PxButton label={submitting ? '보내는 중...' : '코드 받기'} onPress={sendCode} disabled={submitting || !captcha.ready || email.trim().length === 0} />
       )}
       {step === 'code' && (
         <>
           <PxButton label={submitting ? '확인하는 중...' : '아이디 확인'} onPress={showId} disabled={submitting || code.trim().length === 0} />
-          <Pressable onPress={sendCode} disabled={submitting}>
+          <Pressable onPress={sendCode} disabled={submitting || !captcha.ready}>
             <Text style={styles.link}>코드 다시 받기</Text>
           </Pressable>
         </>

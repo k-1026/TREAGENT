@@ -7,7 +7,7 @@ const TIMEOUT_MS = 10000;
 
 export type ApiError =
   | 'NO_SERVER_URL' | 'NETWORK' | 'TIMEOUT' | 'UNAVAILABLE' | 'NOT_FOUND' | 'INVALID' | 'RATE_LIMIT' | 'SERVER'
-  | 'UNAUTHORIZED' | 'NICKNAME_TAKEN' | 'NICKNAME_LOCKED' | 'USERNAME_TAKEN' | 'USERNAME_LOCKED'
+  | 'UNAUTHORIZED' | 'NICKNAME_TAKEN' | 'NICKNAME_LOCKED' | 'USERNAME_TAKEN' | 'USERNAME_LOCKED' | 'CAPTCHA_FAILED'
   | 'NOT_HOST' | 'PARTY_EXPIRED' | 'ALREADY_STARTED' | 'PARTY_FULL' | 'STALE_CANDIDATES' | 'STALE_ROUTE' | 'REFRESH_LIMIT' | 'NO_CANDIDATES';
 
 // 서버가 409로 돌려주는 오류 이름 중 앱이 구분해서 안내하는 것들
@@ -75,7 +75,10 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs: number = 
     const res = await fetch(`${SERVER_URL}${path}`, { ...(await withLoginToken(init)), signal: controller.signal });
     if (res.ok) return { ok: true, data: (await res.json()) as T };
     if (res.status === 404) return { ok: false, error: 'NOT_FOUND' };
-    if (res.status === 400) return { ok: false, error: 'INVALID' };
+    if (res.status === 400) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      return { ok: false, error: body?.error === 'CAPTCHA_FAILED' ? 'CAPTCHA_FAILED' : 'INVALID' };
+    }
     if (res.status === 401) return { ok: false, error: 'UNAUTHORIZED' };
     if (res.status === 403) return { ok: false, error: 'NOT_HOST' };
     if (res.status === 410) return { ok: false, error: 'PARTY_EXPIRED' };
@@ -245,8 +248,8 @@ export function checkUsernameAvailable(username: string) {
 }
 
 // 아이디 로그인. 서버가 이메일을 찾아 로그인하고 토큰만 돌려준다. 틀리면 UNAUTHORIZED.
-export function loginWithUsername(username: string, password: string) {
-  return request<{ accessToken: string; refreshToken: string }>('/account/login', jsonPost({ username, password }));
+export function loginWithUsername(username: string, password: string, captchaToken?: string) {
+  return request<{ accessToken: string; refreshToken: string }>('/account/login', jsonPost({ username, password, captchaToken }));
 }
 
 // 내 아이디. 아직 없으면 username이 null. accessToken이 없으면 지금 세션의 토큰을 쓴다.

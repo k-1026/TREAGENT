@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { readPassword, readUsername } from '../account/account_rules.js';
+import { readCaptchaToken, readPassword, readUsername } from '../account/account_rules.js';
 import { createRateLimiter } from '../auth/rate_limiter.js';
 import { createRequireLogin } from '../auth/require_login.js';
 
@@ -11,7 +11,7 @@ const LIMITS = Object.freeze({
   checkClient: 30,
   checkTotal: 300,
   loginClient: 10,
-  loginNameFail: 50,
+  loginNameFail: 10,
 });
 
 // 접속 위치는 앞단 프록시가 붙인 X-Forwarded-For의 마지막 값을 우선 쓴다 (admin_router.js와 같은 방식).
@@ -37,7 +37,7 @@ export function createAccountRouter({ store, verifier = null, passwordLogin = nu
     res.json({ available: !(await store.isUsernameTaken(username)) });
   });
 
-  // POST /account/login  본문: { username, password }  → { accessToken, refreshToken }
+  // POST /account/login  본문: { username, password, captchaToken? }  → { accessToken, refreshToken }
   //   없는 아이디와 틀린 비밀번호는 같은 답이다. 이메일은 앱에 돌려주지 않는다.
   router.post('/login', async (req, res) => {
     if (!limit.loginClient.allow(clientOf(req))) return tooMany(res);
@@ -50,12 +50,13 @@ export function createAccountRouter({ store, verifier = null, passwordLogin = nu
     let result;
     try {
       const email = await store.findEmailByUsername(username);
-      result = email ? await passwordLogin({ email, password }) : { ok: false, reason: 'INVALID' };
+      result = email ? await passwordLogin({ email, password, captchaToken: readCaptchaToken(req.body) }) : { ok: false, reason: 'INVALID' };
     } finally {
-      if (result?.reason !== 'INVALID') limit.loginNameFail.release(username); // 성공, 서버·Supabase 문제
+      if (result?.reason !== 'INVALID') limit.loginNameFail.release(username); // 성공, CAPTCHA 거절, 서버·Supabase 문제
     }
     if (result.ok) return res.json({ accessToken: result.accessToken, refreshToken: result.refreshToken });
     if (result.reason === 'RATE') return tooMany(res);
+    if (result.reason === 'CAPTCHA') return res.status(400).json({ error: 'CAPTCHA_FAILED' });
     if (result.reason === 'UNAVAILABLE') return res.status(503).json({ error: 'LOGIN_UNAVAILABLE' });
     res.status(401).json({ error: 'INVALID_LOGIN' });
   });

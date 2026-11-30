@@ -4,13 +4,16 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../lib/auth_context';
+import { CAPTCHA_FAILED } from '../lib/captcha';
 import { ERROR_LABEL } from '../lib/labels';
 import { deleteAccount } from '../lib/server_api';
 import { supabase } from '../lib/supabase';
 import { COLOR, pxBox } from '../lib/theme';
+import { useCaptcha } from './use_captcha';
 
 export function DeleteAccountForm({ onClose }: { onClose: () => void }) {
   const { session } = useAuth();
+  const captcha = useCaptcha();
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -28,11 +31,11 @@ export function DeleteAccountForm({ onClose }: { onClose: () => void }) {
     setDeleting(true);
     setMessage(null);
     // 현재 비밀번호 확인: 같은 계정으로 다시 로그인해 본다 (password_form.tsx와 같은 방식).
-    const check = await supabase.auth.signInWithPassword({ email, password });
+    const check = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captcha.token } });
+    captcha.reset();
     if (check.error) {
-      setMessage(
-        check.error.code === 'invalid_credentials' ? '현재 비밀번호가 맞지 않아요.' : '비밀번호를 확인하지 못했어요. 잠시 뒤 다시 해 주세요.',
-      );
+      const other = check.error.code === 'invalid_credentials' ? '현재 비밀번호가 맞지 않아요.' : '비밀번호를 확인하지 못했어요. 잠시 뒤 다시 해 주세요.';
+      setMessage(check.error.code === 'captcha_failed' ? CAPTCHA_FAILED : other);
       setDeleting(false);
       return;
     }
@@ -69,10 +72,11 @@ export function DeleteAccountForm({ onClose }: { onClose: () => void }) {
         style={[pxBox(), styles.input]}
       />
       {message && <Text style={{ color: COLOR.ink }}>{message}</Text>}
+      {captcha.box}
       <View style={styles.buttons}>
         <Pressable
           onPress={submit}
-          disabled={deleting}
+          disabled={deleting || !captcha.ready}
           style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.button, { opacity: deleting ? 0.6 : pressed ? 0.85 : 1 }]}
         >
           <Text style={[styles.buttonText, { color: '#fff' }]}>{deleting ? '지우는 중' : '탈퇴하기'}</Text>

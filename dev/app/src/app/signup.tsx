@@ -28,6 +28,8 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
+import { useCaptcha } from '../components/use_captcha';
+import { CAPTCHA_FAILED } from '../lib/captcha';
 import { ERROR_LABEL } from '../lib/labels';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
 import { MIN_PASSWORD } from '../lib/password';
@@ -45,10 +47,16 @@ export default function SignupScreen() {
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
+  const captcha = useCaptcha();
 
   const fail = (text: string) => {
     setNotice({ tone: 'error', text });
     setSubmitting(false);
+  };
+
+  const mailError = (error: { code?: string; status?: number }, otherwise: string) => {
+    if (error.code === 'captcha_failed') return CAPTCHA_FAILED;
+    return error.status === 429 ? TOO_MANY_MAIL : otherwise;
   };
 
   const onSignup = async () => {
@@ -64,9 +72,14 @@ export default function SignupScreen() {
     if (!check.ok) return fail(check.error === 'RATE_LIMIT' ? '확인을 너무 자주 했어요. 잠시 뒤 다시 해 주세요.' : (ERROR_LABEL[check.error] ?? ERROR_LABEL.SERVER));
     if (!check.data.available) return fail(ERROR_LABEL.USERNAME_TAKEN);
 
-    const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { username: name } } });
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { username: name }, captchaToken: captcha.token },
+    });
+    captcha.reset();
 
-    if (error) return fail(error.status === 429 ? TOO_MANY_MAIL : '가입하지 못했어요. 입력한 내용을 확인해 주세요.');
+    if (error) return fail(mailError(error, '가입하지 못했어요. 입력한 내용을 확인해 주세요.'));
     if (!data.session && data.user?.identities?.length === 0) return fail('이미 가입한 주소예요. 로그인해 주세요.');
     if (!data.session) {
       setStep('code');
@@ -87,8 +100,9 @@ export default function SignupScreen() {
   const resendCode = async () => {
     setSubmitting(true);
     setNotice(null);
-    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
-    if (error) return fail(error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 잠시 뒤 다시 해 주세요.');
+    const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { captchaToken: captcha.token } });
+    captcha.reset();
+    if (error) return fail(mailError(error, '코드를 보내지 못했어요. 잠시 뒤 다시 해 주세요.'));
     setCode('');
     setNotice({ tone: 'ok', text: '인증 코드를 다시 보냈어요.' });
     setSubmitting(false);
@@ -96,7 +110,7 @@ export default function SignupScreen() {
 
   const formStep = step === 'form';
   const disabled = submitting || (formStep
-    ? [username, email, password, confirm].some((v) => v.length === 0)
+    ? !captcha.ready || [username, email, password, confirm].some((v) => v.length === 0)
     : code.trim().length === 0);
 
   return (
@@ -146,6 +160,7 @@ export default function SignupScreen() {
       )}
 
       {notice && <PxMessage tone={notice.tone}>{notice.text}</PxMessage>}
+      {captcha.box}
 
       <PxButton
         label={submitting ? '확인하는 중...' : formStep ? '가입하기' : '인증하기'}
@@ -154,7 +169,7 @@ export default function SignupScreen() {
       />
 
       {!formStep && (
-        <Pressable onPress={resendCode} disabled={submitting}>
+        <Pressable onPress={resendCode} disabled={submitting || !captcha.ready}>
           <Text style={styles.link}>코드 다시 받기</Text>
         </Pressable>
       )}

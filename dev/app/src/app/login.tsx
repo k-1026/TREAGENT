@@ -28,6 +28,8 @@ import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useKeyOverlay } from '../components/key_overlay';
+import { useCaptcha } from '../components/use_captcha';
+import { CAPTCHA_FAILED } from '../lib/captcha';
 import { ERROR_LABEL } from '../lib/labels';
 import { loginWithUsername } from '../lib/server_api';
 import { readUsername } from '../lib/username';
@@ -36,18 +38,20 @@ const WRONG = '아이디(이메일) 또는 비밀번호를 확인해 주세요.'
 const TOO_MANY = '로그인을 너무 많이 시도했어요. 잠시 뒤 다시 해 주세요.';
 
 // 로그인에 성공하면 null, 실패하면 보여 줄 문구
-async function signInWithEmail(email: string, password: string): Promise<string | null> {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+async function signInWithEmail(email: string, password: string, captchaToken?: string): Promise<string | null> {
+  const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } });
   if (!error) return null;
+  if (error.code === 'captcha_failed') return CAPTCHA_FAILED;
   if (error.code === 'email_not_confirmed') return '메일 인증이 끝나지 않았어요. [계정이 없어요]에서 같은 이메일로 다시 가입하면 코드를 다시 보내요.';
   return error.status === 429 ? TOO_MANY : WRONG;
 }
 
-async function signInWithUsername(raw: string, password: string): Promise<string | null> {
+async function signInWithUsername(raw: string, password: string, captchaToken?: string): Promise<string | null> {
   const username = readUsername(raw);
   if (!username) return WRONG;
-  const r = await loginWithUsername(username, password);
+  const r = await loginWithUsername(username, password, captchaToken);
   if (!r.ok) {
+    if (r.error === 'CAPTCHA_FAILED') return CAPTCHA_FAILED;
     if (r.error === 'UNAUTHORIZED' || r.error === 'INVALID') return WRONG;
     if (r.error === 'RATE_LIMIT') return TOO_MANY;
     if (r.error === 'UNAVAILABLE') return '지금은 아이디로 로그인할 수 없어요. 이메일로 로그인해 주세요.';
@@ -63,13 +67,17 @@ export default function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const keyOverlay = useKeyOverlay();
+  const captcha = useCaptcha();
 
   const onLogin = async () => {
     setSubmitting(true);
     setErrorMessage('');
 
     const value = id.trim();
-    const problem = value.includes('@') ? await signInWithEmail(value, password) : await signInWithUsername(value, password);
+    const problem = value.includes('@')
+      ? await signInWithEmail(value, password, captcha.token)
+      : await signInWithUsername(value, password, captcha.token);
+    captcha.reset();
 
     if (problem) {
       setErrorMessage(problem);
@@ -79,7 +87,7 @@ export default function LoginScreen() {
     setSubmitting(false);
   };
 
-  const disabled = submitting || id.trim().length === 0 || password.length === 0;
+  const disabled = submitting || !captcha.ready || id.trim().length === 0 || password.length === 0;
 
   return (
     <AuthFrame title="바람 장부 열기" subtitle="로그인">
@@ -99,6 +107,8 @@ export default function LoginScreen() {
       />
 
       {errorMessage !== '' && <PxMessage tone="error">{errorMessage}</PxMessage>}
+
+      {captcha.box}
 
       <PxButton label={submitting ? '로그인 중...' : '로그인'} onPress={onLogin} disabled={disabled} />
 

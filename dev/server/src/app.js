@@ -154,8 +154,13 @@ export function createApp({
   app.use(devCors);
   // ② 요청 본문(JSON)을 읽어 req.body에 넣는다. 좌표만 받으니 1KB로 작게 제한한다.
   // /agents는 사진·긴 입력이 있어서 라우터 안에서 따로 읽는다.
+  // 아이디 로그인은 CAPTCHA 값(약 2천 글자)이 함께 올 수 있어서 8KB까지 받는다.
   const smallJson = express.json({ limit: '1kb' });
-  app.use((req, res, next) => (req.path.startsWith('/agents') ? next() : smallJson(req, res, next)));
+  const loginJson = express.json({ limit: '8kb' });
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/agents')) return next();
+    return (req.path === '/account/login' ? loginJson : smallJson)(req, res, next);
+  });
 
   // ③ 라우트
   app.get('/health', (req, res) => {
