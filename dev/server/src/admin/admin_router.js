@@ -8,6 +8,7 @@ import { computeStats, parseRange, sinceOf } from './stats.js';
 import { describeUsers, restoreUsersFromRuns, DEMO_PREFIX } from './user_status.js';
 import { sameOriginOnly } from './admin_guard.js';
 import { sessionCookie, clearedCookie } from './admin_session.js';
+import { isPlaceId, isPlaceStatus, OPERATOR } from './place_status.js';
 
 // 관리자 화면(/admin)의 정적 페이지와 JSON API. 읽기 전용이다 (시나리오 실행만 기록을 만든다).
 //   화면 파일(html·js·css)은 로그인 없이 내려 준다 (안에 비밀 값이 없다). /api/* 는 guard를 통과해야 한다.
@@ -16,6 +17,7 @@ import { sessionCookie, clearedCookie } from './admin_session.js';
 //   reader: listRuns / getRun        recorder: createRecorder의 결과        loggedStore: createLoggedStore의 결과
 //   storeKind: 'memory' | 'db' (화면에 "DB 확인이 아님"을 알리기 위해)    limits: AGENT_LIMITS
 //   presence: createPresence의 결과 (접속 현황)    presenceConfig: PRESENCE (접속 중·최근 사용으로 보는 시간)
+//   placeStatus: createPgPlaceStatusStore / createMemoryPlaceStatusStore (장소 운영 상태 S-12·이력 S-13). 없으면 그 API는 501
 // 응답에는 계정 식별자(actorKey 포함)와 토큰을 넣지 않는다.
 const PUBLIC_DIR = fileURLToPath(new URL('./public/', import.meta.url));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,7 +26,7 @@ const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이�
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
-export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, delayMs = DEMO_DELAY_MS, now = Date.now }) {
+export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, delayMs = DEMO_DELAY_MS, now = Date.now }) {
   const router = express.Router();
   const active = new Map(); // runId → run (아직 안 끝난 시나리오)
   let demoSeq = 0;
@@ -144,6 +146,30 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
     if (!ai.placeDb || typeof approvalId !== 'string' || !UUID.test(approvalId) || !['approve', 'reject'].includes(decision) || (reason !== undefined && (typeof reason !== 'string' || reason.length > 100))) return bad(res);
     const out = await ai.placeDb.decide({ approvalId, decision, reason });
     res.status(out.ok ? 200 : 404).json(out);
+  });
+
+  // 장소 운영 상태 (운영자 웹 S-12) 와 변경 이력 (S-13). 바꾼 값은 참여자 앱의 다음 재평가 때 반영된다 (실시간 아님).
+  // 503은 화면이 '관리자 설정 없음'으로 읽으므로 501로 구분한다
+  const noPlaceStatus = (res) => res.status(501).json({ error: 'PLACE_STATUS_UNAVAILABLE' });
+  router.get('/api/place-status', async (req, res) => {
+    if (!placeStatus) return noPlaceStatus(res);
+    res.json({ storeKind: placeStatus.kind, places: await placeStatus.list() });
+  });
+  router.get('/api/place-status/history', async (req, res) => {
+    if (!placeStatus) return noPlaceStatus(res);
+    res.json({ history: await placeStatus.history({ limit: 50 }) });
+  });
+  router.post('/api/place-status/:id', json, async (req, res) => {
+    if (!placeStatus) return noPlaceStatus(res);
+    const status = req.body?.status;
+    if (!isPlaceId(req.params.id) || !isPlaceStatus(status)) return bad(res);
+    try {
+      const out = await placeStatus.setStatus({ placeId: req.params.id, status, operator: OPERATOR });
+      res.status(out.ok ? 200 : 404).json(out);
+    } catch {
+      // 저장에 실패하면 DB는 그대로다 (한 SQL 문). 화면은 직전 값을 유지한다고 안내한다.
+      res.status(500).json({ ok: false, reason: 'SAVE_FAILED' });
+    }
   });
 
   // 골든셋: mock은 가짜 LLM(비용 0원), live는 진짜 LLM(호출 비용이 든다. 키가 있어야 한다).
