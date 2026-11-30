@@ -113,6 +113,16 @@ export type WeatherNow =
   | { status: 'ok'; temperatureC: number; apparentTemperatureC: number | null; hour: number; baseTime: string | null }
   | { status: 'unavailable' };
 
+// 여행 중 날씨 재평가 (POST /weather/mode). 모드는 길 추천과 같은 규칙으로 서버가 정한다. 못 읽으면 UNKNOWN.
+export type WeatherMode = { mode: string; reason: string; hour: number | null; baseTime: string | null };
+export function getWeatherMode(latitude: number, longitude: number, previousMode?: string) {
+  return request<WeatherMode>('/weather/mode', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ latitude, longitude, ...(previousMode ? { previousMode } : {}) }),
+  });
+}
+
 export function getWeatherNow(latitude: number, longitude: number) {
   return request<WeatherNow>('/weather', {
     method: 'POST',

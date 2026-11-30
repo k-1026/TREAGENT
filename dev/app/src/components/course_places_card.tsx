@@ -12,6 +12,7 @@ type Props = {
   route: TodayRoute;
   selected?: number | null; // 지도에서 보고 있는 장소 (0부터)
   notes?: (string | undefined)[]; // 장소별 덧붙임 한 줄 (예: 도보 시간)
+  tags?: ({ label: string; tone: 'sage' | 'red' | 'yellow' } | undefined)[]; // 장소 이름 옆 작은 표시 (예: 다음 장소 '운영 중')
   onPlacePress?: (index: number) => void;
   fill?: boolean; // 부모 칸을 끝까지 채운다 (장소 사이 간격을 고르게 편다)
   reached?: number; // 도착한 장소 수
@@ -20,7 +21,7 @@ type Props = {
   summary?: ReactNode; // 헤더 안의 전체 거리·시간 줄 (있으면 소요 태그 대신 쓴다)
 };
 
-export function CoursePlacesCard({ route, selected = null, notes = [], onPlacePress, summary, reached, stamped, onMission, fill = false }: Props) {
+export function CoursePlacesCard({ route, selected = null, notes = [], tags = [], onPlacePress, summary, reached, stamped, onMission, fill = false }: Props) {
   return (
     <View style={[pxBox(), fill ? { flex: 1 } : null]}>
       <View style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 6, borderBottomWidth: 2, borderBottomColor: COLOR.ink }}>
@@ -51,9 +52,12 @@ export function CoursePlacesCard({ route, selected = null, notes = [], onPlacePr
               </View>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: selected === i ? COLOR.red : COLOR.ink }}>
-                {i + 1}. {p.name}
-              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: selected === i ? COLOR.red : COLOR.ink }}>
+                  {i + 1}. {p.name}
+                </Text>
+                {tags[i] ? <Tag label={tags[i].label} tone={tags[i].tone} /> : null}
+              </View>
               <Text style={{ fontSize: 12, color: COLOR.muted }}>
                 {TYPE_LABEL[p.type] ?? p.type}
                 {p.hoursText ? ` · 운영 ${p.hoursText}` : ''}
