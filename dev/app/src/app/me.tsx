@@ -2,6 +2,7 @@
  * [me.tsx] 내 정보 S-10 (주소: /me) — 하단 탭 [내 정보]로 연다. 목업 storyboard/app_home_mockup_v1.html의 #v-me
  *
  * 순서 (목업): 호칭 → 지역 → 위치 안내 → 알림 → 로그아웃
+ *  - 비밀번호: 로그아웃 위의 한 줄. 누르면 팝업(components/password_form.tsx)에서 바꾼다 (앱 기능, 목업에 없음)
  *  - 호칭: 닉네임을 정했으면 "잠김" 한 줄 (한 번 정하면 바꿀 수 없음). 아직이면 입력칸과 [중복 확인] (앱 기능, 목업에 없음)
  *  - 나이대와 [저장]: 추천에 쓰는 앱 기능이라 목업에는 없지만 남겨 둔다
  *  - 지역: 지금 위치(기본 중구)와 [변경] → 위치 확인 화면(/location). MVP는 중구만 [결정 필요: 변경 화면을 남길지]
@@ -14,6 +15,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BottomTab } from '../components/bottom_tab';
 import { Chip } from '../components/chip';
+import { PasswordForm } from '../components/password_form';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { findDistrict } from '../lib/districts';
@@ -35,7 +37,7 @@ export default function MeScreen() {
   const [saving, setSaving] = useState(false);
   const [nickNote, setNickNote] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false); // 로그아웃 확인 상자
-  const [popup, setPopup] = useState<'nick' | 'age' | null>(null); // 호칭·나이대를 확인하는 팝업
+  const [popup, setPopup] = useState<'nick' | 'age' | 'password' | null>(null); // 호칭·나이대·비밀번호 팝업
 
   const areaName = !place ? '중구' : place.kind === 'district' ? (findDistrict(place.code)?.name ?? '선택한 동네') : '현재 위치';
   const ageLabel = AGE_OPTIONS.find((o) => o.value === profile?.ageGroup)?.label;
@@ -134,6 +136,16 @@ export default function MeScreen() {
           <Text style={styles.rowText}>알림 방식은 아직 정하지 않았어요 [결정 D-21]</Text>
         </View>
 
+        {/* 비밀번호: 한 줄. 누르면 팝업에서 바꾼다 (앱 기능, 목업에 없음) */}
+        <Text style={styles.h3}>비밀번호</Text>
+        <Pressable onPress={() => setPopup('password')} style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>비밀번호 변경</Text>
+            <Text style={styles.rowSmall}>현재 비밀번호를 확인한 뒤 바꿔요</Text>
+          </View>
+          <Text style={styles.change}>변경</Text>
+        </Pressable>
+
         {/* 로그아웃: 확인 상자를 한 번 거친다 (목업) */}
         {!confirmOut ? (
           <Pressable onPress={() => setConfirmOut(true)} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>
@@ -213,21 +225,27 @@ export default function MeScreen() {
               </>
             )}
 
-            {message && <Text style={{ color: COLOR.ink }}>{message}</Text>}
-            <View style={styles.popupBtns}>
-              {(popup === 'age' || (popup === 'nick' && !locked)) && (
-                <Pressable
-                  onPress={submit}
-                  disabled={saving}
-                  style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.popupBtn, { opacity: saving ? 0.6 : pressed ? 0.85 : 1 }]}
-                >
-                  <Text style={[styles.popupBtnText, { color: '#fff' }]}>저장</Text>
-                </Pressable>
-              )}
-              <Pressable onPress={() => setPopup(null)} style={({ pressed }) => [pxBox(), styles.popupBtn, pressed && { opacity: 0.85 }]}>
-                <Text style={styles.popupBtnText}>닫기</Text>
-              </Pressable>
-            </View>
+            {popup === 'password' ? (
+              <PasswordForm onClose={() => setPopup(null)} />
+            ) : (
+              <>
+                {message && <Text style={{ color: COLOR.ink }}>{message}</Text>}
+                <View style={styles.popupBtns}>
+                  {(popup === 'age' || (popup === 'nick' && !locked)) && (
+                    <Pressable
+                      onPress={submit}
+                      disabled={saving}
+                      style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.popupBtn, { opacity: saving ? 0.6 : pressed ? 0.85 : 1 }]}
+                    >
+                      <Text style={[styles.popupBtnText, { color: '#fff' }]}>저장</Text>
+                    </Pressable>
+                  )}
+                  <Pressable onPress={() => setPopup(null)} style={({ pressed }) => [pxBox(), styles.popupBtn, pressed && { opacity: 0.85 }]}>
+                    <Text style={styles.popupBtnText}>닫기</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
           </View>
         </View>
       )}

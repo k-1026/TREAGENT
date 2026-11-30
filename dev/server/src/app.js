@@ -7,6 +7,8 @@ import { createHarangiLine } from './ai/harangi_line.js';
 import { createHarangiFactoryFromEnv } from './ai/harangi_gemini.js';
 import { createPartiesRouter } from './routes/parties.js';
 import { createProfileRouter } from './routes/profile.js';
+import { createAccountRouter } from './routes/account.js';
+import { createPgAccountStore } from './account/account_store.js';
 import { createPgPartyStore } from './party/party_store.js';
 import { createPgProfileStore } from './profile/profile_store.js';
 import { createTokenVerifierFromEnv } from './auth/verify_token.js';
@@ -96,6 +98,7 @@ export function createApp({
   harangiLine,
   partyStore,
   profileStore,
+  accountStore,
   tokenVerifier,
   now = () => new Date(),
 } = {}) {
@@ -119,6 +122,7 @@ export function createApp({
   // 일행 저장소와 Supabase 로그인 확인. SUPABASE_URL 등이 .env에 없으면 tokenVerifier가 null이라 일행 API는 503으로 답한다.
   partyStore ??= createPgPartyStore({ query });
   profileStore ??= createPgProfileStore({ query });
+  accountStore ??= createPgAccountStore({ query });
   tokenVerifier = tokenVerifier === undefined ? createTokenVerifierFromEnv() : tokenVerifier;
   // 접속 현황: 로그인 확인을 통과한 요청마다 "이 사람이 방금 서버를 썼다"고 기억한다 (관리자 화면의 접속자 목록용).
   // 모든 라우트가 같은 확인기를 쓰므로 한 번 감싸면 전부 기록된다. 관리자 화면은 앱 로그인(Supabase)과 따로라서 관리자 본인은 세지 않는다.
@@ -150,8 +154,10 @@ export function createApp({
   app.get('/health', (req, res) => {
     res.json({ status: 'ok' });
   });
-  // /health 말고는 모두 로그인이 있어야 들어온다. LLM·T맵·기상청 호출 비용을 아무나 쓰지 못하게 하는 첫 방어선이다.
+  // /health와 /account(아이디 찾기) 말고는 모두 로그인이 있어야 들어온다. LLM·T맵·기상청 호출 비용을 아무나 쓰지 못하게 하는 첫 방어선이다.
   // /parties와 /profile은 라우터 안에서 같은 검사를 이미 하므로 여기서 또 하지 않는다 (Supabase에 두 번 묻지 않기 위해).
+  // /account는 로그인 전에 쓰는 곳이라 열어 두고, 대신 라우터 안에서 횟수를 제한한다. 외부 유료 호출은 하지 않는다.
+  app.use('/account', createAccountRouter({ store: accountStore, now }));
   const requireLogin = createRequireLogin(tokenVerifier);
   app.use('/weather', requireLogin, createWeatherRouter(weatherService));
     app.use('/recommend', requireLogin, createRecommendRouter({ weatherService, placeLoader, composeRoute, harangiLine, now }));

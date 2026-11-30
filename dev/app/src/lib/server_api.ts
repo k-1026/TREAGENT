@@ -227,6 +227,15 @@ export function saveProfile(accessToken: string, p: { nickname: string | null; a
   return request<ProfileData>('/profile', { method: 'PUT', headers: authHeaders(accessToken), body: JSON.stringify(p) });
 }
 
+// 아이디 찾기 (POST /account/find-id). 로그인 전에 쓴다. 서버는 가린 이메일만 돌려준다.
+export function findAccountId(nickname: string) {
+  return request<{ maskedEmail: string }>('/account/find-id', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nickname }),
+  });
+}
+
 // 닉네임이 비어 있는지 미리 확인한다. 저장할 때 서버가 한 번 더 막으므로 참고용이다.
 export function checkNicknameAvailable(accessToken: string, nickname: string) {
   return request<{ available: boolean }>('/profile/check', {
