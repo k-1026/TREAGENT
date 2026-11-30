@@ -38,6 +38,8 @@ Supabase SQL Editor에서 위에서부터 하나씩 실행합니다. 날짜가 �
 | 24 | `create_place_status_log.sql` | `place_status_log` 표 (장소 운영 상태 변경 이력, 추가만 가능. 운영자 웹 S-13) | 12번 다음에 실행. 아니요 (이미 있으면 오류) |
 | 25 | `create_account_delete.sql` | 회원 탈퇴 함수 `delete_account`, 게임 기록 4표의 삭제 예외와 없는 계정 차단 (`dev/account_delete_design_v1.md`) | 9·10·13번 다음에 실행. 예 (다시 만듦) |
 | 26 | `create_account_usernames.sql` | `account_usernames` 표 (로그인 아이디, `dev/account_recovery_design_v3.md`) | 다른 표와 무관. 아니요 (이미 있으면 오류). 공유 DB 실행 전 |
+| 27 | `alter_places_receipt_ok.sql` | `places`에 영수증 미션 가능 여부(`receipt_ok`) 열 추가. 처음 값은 장소 종류(박물관·미술관·갤러리·화랑·카페·시장·백화점·상가 등)로 넣은 추정값 `[팀 확인 필요]` | 1번 다음. 예 (`if not exists`, false인 행만 바꿈). 공유 DB 실행 전 |
+| 28 | `create_place_updates.sql` | `place_updates` 표 (장소 변경 후보: 웹 검색으로 찾은 운영 시간·휴관·주소 변경, 사람이 승인하면 반영) | 13번 다음. 아니요 (이미 있으면 오류). 공유 DB 실행 전 |
 
 - 7번은 새 43곳을 모두 `status = open`으로 노출합니다. 허가 확인 전인 민간 시설과 미검증 장소도 포함되어 있어서, 서버가 `permission_state`를 거르기에 쓸지는 서버 PR에서 정합니다 `[결정 필요]`.
 - 8번의 `is_estimated = true` 값(엑셀의 "추정:")은 공간 유형만 보고 넣은 값이라 거르는 데 쓰지 않습니다 `[확인 필요]`.
