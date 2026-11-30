@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대프리카 히든 퀘스트 게임형 홍보 영상 v1 (작업 파일)</title>
+<meta name="description" content="하랑이가 길을 고르고, 걷고, 미션을 깨고 도장을 받는 29초 세로 영상의 장면 파일. render(t)로 프레임을 그립니다.">
+<style>
+  /* 색은 dev/app/src/lib/theme.ts 값 그대로 */
+  :root{
+    --ink:#5b2a22; --cream:#fbefdc; --cream2:#f3dfc0; --beam:#a85a24; --red:#d03a2f; --redDark:#9c2420;
+    --sage:#9fb58a; --sageInk:#2d3d22; --paper:#fffaf1; --muted:#7a5a4c; --shade:#d9bf98; --yellow:#fff0b8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--cream)}
+  body{font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:var(--ink)}
+  img{display:block}
+  .px{image-rendering:pixelated}
+  #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:var(--cream)}
+  /* 앱 화면: 390 x 693 (9:16 폰의 논리 크기). 카메라가 transform으로 키운다 */
+  #app{position:absolute;left:0;top:0;width:390px;height:693px;transform-origin:0 0}
+  .screen{position:absolute;left:0;top:0;width:390px;height:693px;overflow:hidden;background:var(--cream)}
+  .abs{position:absolute}
+  .pxbox{background:var(--paper);border-radius:6px;border:1.5px solid var(--ink);box-shadow:0 4px 0 0 var(--shade)}
+  .redbox{background:var(--red);border-radius:6px;border:1.5px solid var(--ink);box-shadow:0 4px 0 0 var(--redDark)}
+  /* 머리글 (screen_head.tsx) */
+  .head{position:absolute;left:0;top:0;width:390px;height:100px;background:var(--beam);border-bottom:3px solid var(--ink)}
+  .head .t{position:absolute;left:84px;right:84px;top:44px;text-align:center;color:#fff;font-size:18px;font-weight:800;text-shadow:2px 2px 0 var(--ink);white-space:nowrap}
+  .head .t.solo{top:55px}
+  .head .s{position:absolute;left:60px;right:60px;top:72px;text-align:center;color:#fff3e0;font-size:11px;white-space:nowrap}
+  .head .nb{position:absolute;top:50px;background:var(--cream);padding:6px 11px;border-radius:6px;border:1.5px solid var(--ink);font-size:14px;font-weight:800;color:var(--ink);line-height:18px}
+  .head .nb img{width:18px;height:16px}
+  /* 홈 (index.tsx) */
+  .scene{position:absolute;left:0;top:0;width:390px;height:300px;background:#a85a24;overflow:hidden}
+  .body{position:absolute;left:0;top:300px;width:390px;height:309px;background:var(--cream);border-top:6px solid var(--ink);padding:8px 16px 0}
+  .cta{height:68px;padding:0 14px;display:flex;flex-direction:column;justify-content:center;margin-top:2px;margin-bottom:12px}
+  .cta b{color:#fff;font-size:17px;font-weight:800}
+  .cta small{color:#fff3e0;font-size:12px;margin-top:3px}
+  .quick{display:flex;gap:10px;height:58px}
+  .quick>div{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:800}
+  .tips{margin-top:14px;padding:10px 14px}
+  .tips h4{font-size:15px;font-weight:800;margin-bottom:4px}
+  .tips .row{display:flex;align-items:center;gap:12px;height:30px;font-size:14px}
+  .tab{position:absolute;left:0;top:609px;width:390px;height:84px;background:var(--paper);border-top:3px solid var(--ink);display:flex;padding-top:8px}
+  .tab>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:6px;font-size:12px;font-weight:700}
+  .tab img{width:22px;height:20px}
+  .bubble{position:absolute;background:var(--paper);border:2.5px solid var(--ink);border-radius:6px;padding:7px 8px;font-size:12px;line-height:16px;transform-origin:30% 100%}
+  .bubble .tl{position:absolute;left:24px;top:100%;width:12px;height:10px}
+  .mark{position:absolute;background:var(--cream);border:2.5px solid var(--ink);border-radius:6px;font-size:15px;font-weight:800;padding:8px 14px}
+  /* 칩 (chip.tsx) */
+  .chips{display:flex;justify-content:center;gap:8px}
+  .chip{padding:9px 14px;border-radius:6px;border:1.5px solid var(--ink);background:var(--paper);color:var(--muted);font-weight:700;font-size:15px}
+  .chip.on{background:var(--ink);color:#fff}
+  .lbl{font-size:15px;font-weight:800;text-align:center}
+  /* 지도 */
+  #mapView{position:absolute;left:0;top:100px;width:390px;height:492px;overflow:hidden;background:#f4f2ed;border-bottom:3px solid var(--ink)}
+  #mapWorld{position:absolute;left:0;top:0;width:700px;height:1000px;transform-origin:0 0}
+  .dock{position:absolute;left:0;top:592px;width:390px;height:101px;background:var(--cream);padding:8px 14px 10px}
+  .dock .go{height:52px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px}
+  .dock .note{font-size:12px;color:var(--muted);margin-top:8px;min-height:16px}
+  /* 시트·미션 */
+  .dim{position:absolute;left:0;top:0;width:390px;height:693px;background:rgba(60,40,20,.45)}
+  .sheet{position:absolute;left:30px;width:330px;background:var(--paper);border:3px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:8px;align-items:center;transform-origin:50% 50%}
+  .sheet .ttl{font-size:17px;font-weight:800;text-align:center}
+  .sheet .bd{font-size:14px;line-height:21px;text-align:center}
+  .btn{height:48px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;align-self:stretch}
+  .mbody{position:absolute;left:0;top:146px;width:390px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  .tag{align-self:flex-start;background:var(--cream2);border:2px solid var(--ink);padding:4px 10px;font-size:13px;font-weight:800}
+  .card{padding:16px 18px;display:flex;flex-direction:column}
+  .card .big{font-size:17px;line-height:24px;font-weight:800}
+  .card .small{font-size:14px;color:var(--muted);line-height:21px;margin-top:6px}
+  .hara{background:var(--paper);border:2px solid var(--ink);padding:12px 14px;font-size:15px;line-height:22px}
+  .hara b{color:var(--beam);font-weight:800}
+  .input{height:52px;padding:0 12px;font-size:16px;background:var(--paper);border:2px solid var(--ink);display:flex;align-items:center}
+  .wxbtn{height:56px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;box-shadow:none!important}
+  /* 영상 위에 얹는 것 (자막, 손가락, 전환) — 1080 x 1920 좌표 */
+  #over{position:absolute;left:0;top:0;width:1080px;height:1920px;pointer-events:none}
+  .cap{position:absolute;left:50%;top:352px;transform-origin:50% 50%;white-space:nowrap;
+       background:var(--paper);border:7px solid var(--ink);border-radius:18px;box-shadow:0 12px 0 0 var(--ink);
+       padding:20px 40px 22px;font-size:62px;font-weight:800;letter-spacing:-1px;color:var(--ink)}
+  .cap em{font-style:normal;color:var(--red)}
+  #finger{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:rgba(255,250,241,.85);border:7px solid var(--ink)}
+  #ripple{position:absolute;border-radius:50%;border:8px solid #fff;box-shadow:0 0 0 4px var(--ink)}
+  #iris{position:absolute;left:0;top:0;width:1080px;height:1920px}
+  #world{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;background:var(--cream)}
+  .spark{position:absolute;width:14px;height:44px;background:var(--red);border:3px solid var(--ink);transform-origin:50% 120px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="app">
+    <!-- ===== 홈 (index.tsx) ===== -->
+    <div class="screen" id="sHome">
+      <!-- 실제 앱 홈 화면(개발 서버, ?state=none)을 찍은 바탕. capture_app.py로 만듦. 하랑이·말풍선·자리표시만 비움 -->
+      <img class="abs" src="plates/home_none.png" style="left:0;top:0;width:390px;height:693px" alt="">
+      <div id="hCta" class="abs" style="left:16px;top:287px;width:358px;height:68px;border-radius:6px"></div>
+      <div class="abs" style="left:0;top:0;width:390px;height:271px;overflow:hidden">
+        <!-- 출발 준비 (index.tsx 289-315행, 장면 위쪽을 45만큼 자른 값) -->
+        <img id="hArrow" class="abs px" src="../../dev/app/assets/depart_arrow.png" style="left:14px;top:201px;width:56px;height:56px" alt="">
+        <div id="hStay" class="mark" style="right:12px;top:223px">나가지 않기</div>
+        <div id="hMap" class="mark" style="right:12px;top:223px;background:var(--red);color:#fff;font-size:13px;padding:8px 12px;border-width:2.5px">여행 지도 보기 ›</div>
+        <div id="hBubble" class="bubble" style="left:40px;bottom:115px;width:172px">자, 이제 오늘의 길을 걸으러 가요!<svg class="tl" viewBox="0 0 4 3" shape-rendering="crispEdges"><path d="M0 0h4v1h-1v1h-1v1h-1v-2h-1z" fill="#5b2a22"/><path d="M1 0h2v0.6h-1v1h-1z" fill="#fffaf1"/></svg></div>
+        <img id="hIdle" class="abs px" src="../../brand/images/characters/sprites/harangi_pixel_idle_transparent.png" style="left:70px;top:161px;width:92px;height:95px" alt="">
+        <img id="hFan" class="abs px" src="../../brand/images/characters/sprites/harangi_pixel_fan_transparent.png" style="left:70px;top:161px;width:92px;height:95px" alt="">
+        <img id="hWalk" class="abs px" src="../../dev/app/assets/harangi_walk_side_01.png" style="left:69px;top:151px;width:117px;height:121px" alt="">
+      </div>
+    </div>
+
+    <!-- ===== 오늘의 길 (today.tsx) ===== -->
+    <div class="screen" id="sToday">
+      <div class="head"><div class="nb" style="left:12px">‹ 뒤로</div><div class="t">오늘의 길</div><div class="s">하랑이가 오늘 날씨에 맞는 길 3개를 골라 줘요</div></div>
+      <div class="abs" style="left:0;top:118px;width:390px;height:575px;padding:16px;display:flex;flex-direction:column;gap:12px;justify-content:center">
+        <div class="lbl">테마</div>
+        <div class="chips"><div class="chip" id="cT0">역사</div><div class="chip" id="cT1">문화</div><div class="chip" id="cT2">자연</div></div>
+        <div class="lbl" style="margin-top:8px">누구와 가나요</div>
+        <div class="chips"><div class="chip" id="cC0">혼자</div><div class="chip" id="cC1">친구와</div><div class="chip" id="cC2">아이와 함께</div></div>
+        <div id="tGo" class="redbox" style="padding:16px;margin-top:16px;text-align:center;color:#fff;font-weight:800;font-size:16px">하랑이에게 오늘의 길 추천받기</div>
+        <img id="tThink" class="px" src="../../dev/app/assets/harangi_think_v1.webp" style="width:200px;height:210px;align-self:center;margin-top:4px" alt="">
+        <div id="tLoad" style="display:flex;flex-direction:column;align-items:center;gap:6px;height:44px">
+          <div id="tSpin" style="width:22px;height:22px;border-radius:50%;border:3px solid var(--red);border-top-color:transparent"></div>
+          <div style="color:var(--muted);font-size:12px">하랑이가 길 3개를 고르는 중이에요. 조금 걸릴 수 있어요.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 여행 지도 확대 (travel.tsx) ===== -->
+    <div class="screen" id="sTravel">
+      <div class="head"><div class="nb" style="left:12px">‹ 줄이기</div><div class="t solo">여행 지도</div><div class="nb" style="right:12px;padding:6px 9px"><img src="../../dev/app/assets/tab_home.png" class="px" alt=""></div></div>
+      <div id="mapView">
+        <div id="mapWorld">
+          <!-- 바탕 지도: 실제 앱은 티맵 지도. 티맵 화면 대신 티맵과 비슷한 색의 이름 없는 동네 지도를 그림 -->
+          <svg id="mapBase" width="700" height="1000" viewBox="0 0 700 1000" style="position:absolute;left:0;top:0"></svg>
+          <!-- 경로와 표시 (dev/app/src/lib/tmap_html.ts 규칙) -->
+          <svg width="700" height="1000" viewBox="0 0 700 1000" style="position:absolute;left:0;top:0;overflow:visible">
+            <path id="rPassed" fill="none" stroke="#8a7b6e" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="rLine" fill="none" stroke="#dc3b30" stroke-linejoin="round"/>
+            <g id="rArrows"></g><g id="rTurns"></g><g id="rPins"></g>
+          </svg>
+          <img id="me" class="abs px" src="../../dev/app/assets/harangi_walk_side_01.png" style="width:64px;height:66px;margin:-56px 0 0 -32px;transform-origin:32px 56px" alt="">
+        </div>
+        <div id="mGuide" class="abs" style="left:8px;right:8px;top:8px;background:var(--paper);padding:6px 10px;font-size:13px;font-weight:800;color:var(--ink)"></div>
+        <div class="abs redbox" style="left:10px;bottom:10px;padding:5px 8px;font-size:12px;font-weight:800;color:#fff">내 위치 따라가는 중</div>
+        <div class="abs pxbox" style="left:10px;bottom:46px;padding:5px 8px;font-size:12px;font-weight:800">다시 길 찾기</div>
+        <div class="abs" style="right:10px;bottom:10px;background:#5b2a22;padding:6px 9px;color:#fff3e0;font-size:13px;font-weight:800">⤡ 줄이기</div>
+      </div>
+      <div class="dock">
+        <div id="dGo" class="go redbox">도착 확인하기 · 1번 장소</div>
+        <div id="dNote" class="note"></div>
+      </div>
+      <!-- 도착 창 (travel_sheets.tsx ArrivedSheet) -->
+      <div id="arrive" class="abs" style="left:0;top:0;width:390px;height:693px">
+        <div class="dim" id="arDim"></div>
+        <div class="sheet" id="arSheet" style="top:196px">
+          <img id="arFace" class="px" src="../../dev/app/assets/harangi_face_arrive_v1.webp" style="width:96px;height:96px" alt="">
+          <div class="ttl">1번 장소에 도착했어요</div>
+          <div class="bd">대구약령시한의약박물관<br>미션을 마치면 도장을 받아요.</div>
+          <div style="display:flex;flex-direction:column;gap:8px;align-self:stretch;margin-top:4px">
+            <div id="arGo" class="btn redbox" style="color:#fff">미션 하기</div>
+            <div class="btn pxbox">나중에 하고 다음 장소로</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 미션 (mission.tsx + live_mission.tsx) ===== -->
+    <div class="screen" id="sMission">
+      <div class="head"><div class="nb" style="left:12px">‹ 뒤로</div><div class="t solo">미션</div><div class="nb" style="right:12px;padding:6px 9px"><img src="../../dev/app/assets/tab_home.png" class="px" alt=""></div></div>
+      <div class="mbody" id="mQuiz">
+        <div class="tag">퀴즈형</div>
+        <div class="card pxbox"><div class="big">대구약령시한의약박물관</div><div class="small">입장 마감은 폐관 30분 전이에요.</div></div>
+        <div class="hara"><b>하랑이 </b>이 박물관이 쉬는 요일은?</div>
+        <div class="input" id="mInput"><span id="mTyped"></span><span id="mCaret" style="display:inline-block;width:2px;height:20px;background:var(--ink);margin-left:1px"></span><span id="mPh" style="color:var(--muted)">답을 적어 주세요</span></div>
+        <div id="mSend" class="wxbtn redbox" style="color:#fff">답 내기</div>
+        <div class="wxbtn pxbox">힌트 보기</div>
+      </div>
+      <div class="mbody" id="mDone">
+        <img id="mStamp" class="px" src="../../dev/app/assets/stamp_nungeum.webp" style="width:160px;height:160px;align-self:center;margin-top:12px" alt="">
+        <div class="card pxbox" style="align-items:center"><div class="big">도장을 받았어요</div><div class="small">도장은 서버 장부에 기록됐어요.</div></div>
+        <div class="wxbtn redbox" style="color:#fff">지도로 돌아가기</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 장부 장면 (앱 밖 연출) ===== -->
+  <div id="world">
+    <div id="wLedger" class="abs" style="left:0;top:0;width:1080px;height:1920px">
+      <img class="abs px" src="../../brand/images/items/ledger_sprite_v1.webp" style="left:60px;top:520px;width:960px;height:960px" alt="">
+      <img id="wStamp" class="abs px" src="../../dev/app/assets/stamp_nungeum.webp" style="left:600px;top:760px;width:250px;height:250px" alt="">
+      <div id="wSparks"></div>
+      <img id="wHara" class="abs px" src="../../brand/images/characters/sprites/harangi_pixel_wave_transparent.png" style="left:110px;top:1080px;width:480px;height:495px" alt="">
+    </div>
+    <div id="wEnd" class="abs" style="left:0;top:0;width:1080px;height:1920px">
+      <img id="eLogo" class="abs" src="../../dev/app/assets/title_logo.webp" style="left:110px;top:330px;width:860px;height:414px" alt="">
+      <div id="eTemp" class="abs" style="right:120px;top:740px;font-size:32px;font-weight:700;color:var(--muted)">(가칭)</div>
+      <div id="eLine" class="abs" style="left:0;width:1080px;top:800px;text-align:center;font-size:56px;font-weight:800;line-height:78px">하랑이와 함께<br>오늘 날씨에 맞는 길을 찾아 걸어요.</div>
+      <div id="eTeam" class="abs" style="left:0;width:1080px;top:970px;text-align:center;font-size:30px;font-weight:800;letter-spacing:6px;color:var(--beam)">TREAGENT</div>
+      <!-- 바닥 띠와 도장 3개 (앱 코스 카드의 도장 줄과 빨간 선, course_places_card.tsx) -->
+      <div id="eGround" class="abs" style="left:0;top:1500px;width:1080px;height:420px;background:#dfe7d0;border-top:8px solid var(--ink)"></div>
+      <div id="eLine2" class="abs" style="left:250px;top:1655px;width:0;height:10px;background:#d42a2a"></div>
+      <img id="eSt1" class="abs px" src="../../dev/app/assets/stamp_nungeum.webp" style="left:165px;top:1575px;width:170px;height:170px" alt="">
+      <img id="eSt2" class="abs px" src="../../dev/app/assets/stamp_nungeum.webp" style="left:455px;top:1575px;width:170px;height:170px" alt="">
+      <img id="eSt3" class="abs px" src="../../dev/app/assets/stamp_nungeum.webp" style="left:745px;top:1575px;width:170px;height:170px" alt="">
+      <img id="eWalk" class="abs px" src="../../dev/app/assets/harangi_walk_side_01.png" style="left:310px;top:1042px;width:460px;height:474px" alt="">
+      <img id="eHara" class="abs px" src="../../brand/images/characters/sprites/harangi_pixel_wave_transparent.png" style="left:320px;top:1055px;width:440px;height:453px" alt="">
+    </div>
+  </div>
+
+  <div id="over">
+    <div id="cap" class="cap"></div>
+    <div id="ripple"></div>
+    <div id="finger"></div>
+    <div id="iris"></div>
+  </div>
+</div>
+
+<script>
+// ---------- 도구 ----------
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const P = (t, a, b) => clamp((t - a) / (b - a), 0, 1);           // 구간 진행 0..1
+const lerp = (a, b, k) => a + (b - a) * k;
+const eOut = (k) => 1 - Math.pow(1 - k, 3);
+const eInOut = (k) => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const eBack = (k) => { const c = 1.70158, c3 = c + 1; return 1 + c3 * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const hop = (t, at, dur, h) => { const k = P(t, at, at + dur); return k <= 0 || k >= 1 ? 0 : -h * 4 * k * (1 - k); };
+const show = (el, on) => { el.style.display = on ? '' : 'none'; };
+const S = 1080 / 390;                                             // 앱 1px = 영상 2.77px
+
+// 걷기 프레임 (원본 4장)
+const WALK = [1, 2, 3, 4].map((i) => `../../dev/app/assets/harangi_walk_side_0${i}.png`);
+function walkSrc(el, t, step) { const f = Math.floor(t / step) % 4; if (el.dataset.f != f) { el.src = WALK[f]; el.dataset.f = f; } }
+
+// ---------- 카메라 (앱 좌표의 한 점을 화면 가운데에, 배율 z = 앱 한 칸 기준) ----------
+let CAM = { cx: 195, cy: 346.5, z: 1, sx: 0, sy: 0 };
+function setCam(cx, cy, z, sx = 0, sy = 0) {
+  const s = S * z, hw = 540 / s, hh = 960 / s;
+  cx = clamp(cx, hw, 390 - hw); cy = clamp(cy, hh, 693 - hh);
+  CAM = { cx, cy, z, sx, sy };
+  $('app').style.transform = `translate(${540 - cx * s + sx}px, ${960 - cy * s + sy}px) scale(${s})`;
+}
+const toScreen = (x, y) => { const s = S * CAM.z; return [540 + (x - CAM.cx) * s + CAM.sx, 960 + (y - CAM.cy) * s + CAM.sy]; };
+
+// ---------- 자막 ----------
+const CAPS = [
+  [0.0, 2.85, '오늘은 <em>어디로</em> 걸을까?', true],
+  [6.55, 9.35, '문을 나서면 <em>출발!</em>'],
+  [10.15, 13.4, '지도 따라 <em>함께</em> 걸어요', false, 1190],
+  [14.15, 16.05, '도착하면 <em>미션</em> 시작!'],
+  [16.55, 19.3, '정답을 맞히면?'],
+  [19.85, 22.85, '도장 <em>꾹!</em> 한 칸 채웠어요'],
+  [23.35, 25.85, '걸은 만큼 <em>장부</em>가 채워져요', false, 1190],
+];
+function caption(t) {
+  const c = CAPS.find((c) => t >= c[0] && t < c[1]);
+  const el = $('cap');
+  if (!c) { show(el, false); return; }
+  show(el, true);
+  if (el.dataset.txt !== c[2]) { el.innerHTML = c[2]; el.dataset.txt = c[2]; }
+  const kin = c[3] ? 1 : eBack(P(t, c[0], c[0] + 0.28));
+  const kout = 1 - P(t, c[1] - 0.14, c[1]);
+  const sc = lerp(0.6, 1, kin) * lerp(0.85, 1, kout);
+  el.style.opacity = Math.min(P(t, c[0], c[0] + 0.1) + (c[3] ? 1 : 0), kout);
+  el.style.top = (c[4] || 352) + 'px';
+  el.style.transform = `translate(-50%, -50%) scale(${sc})`;
+}
+
+// ---------- 손가락 누름 ----------
+// [나타남, 누름 시각, 앱 x, 앱 y]
+const TAPS = [
+  [3.0, 3.3, 150, 321], [3.85, 4.1, 195, 0], [4.35, 4.6, 0, 0], [4.85, 5.1, 195, 0],
+  [6.45, 6.8, 44, 133], [9.1, 9.35, 320, 240], [13.35, 13.65, 195, 618],
+  [15.35, 15.65, 195, 0], [16.75, 17.0, 195, 0], [18.25, 18.5, 195, 0], [21.0, 21.0, -1, -1],
+];
+let TAPXY = {};   // 실행 중에 화면 요소 위치로 채움
+function finger(t) {
+  const f = $('finger'), r = $('ripple');
+  const tp = TAPS.find((p) => t >= p[0] && t < p[1] + 0.3 && p[2] >= 0);
+  if (!tp) { show(f, false); show(r, false); return; }
+  const key = tp[1].toFixed(2), xy = TAPXY[key] || [tp[2], tp[3]];
+  const [x, y] = toScreen(xy[0], xy[1]);
+  const kin = eOut(P(t, tp[0], tp[0] + 0.22));
+  const down = t >= tp[1] && t < tp[1] + 0.12;
+  show(f, true);
+  f.style.left = (x + (1 - kin) * 160) + 'px'; f.style.top = (y + (1 - kin) * 220) + 'px';
+  f.style.opacity = Math.min(kin, 1 - P(t, tp[1] + 0.18, tp[1] + 0.3));
+  f.style.transform = `scale(${down ? 0.82 : 1})`;
+  const rk = P(t, tp[1], tp[1] + 0.3);
+  show(r, rk > 0 && rk < 1);
+  const rr = 40 + rk * 90;
+  r.style.left = (x - rr) + 'px'; r.style.top = (y - rr) + 'px'; r.style.width = r.style.height = rr * 2 + 'px';
+  r.style.opacity = 1 - rk;
+}
+function pressed(el, t, at) { const d = t >= at && t < at + 0.14; el.style.transform = d ? 'translateY(3px)' : ''; el.style.boxShadow = d ? '0 1px 0 0 var(--redDark)' : ''; }
+
+// ---------- 아이리스 전환 (게임 화면 전환처럼 원이 닫혔다 열림) ----------
+function iris(t, a, mid, b, x0, y0, x1, y1) {
+  if (t < a || t >= b) return false;
+  const closing = t < mid, k = closing ? eInOut(P(t, a, mid)) : eInOut(P(t, mid, b));
+  const R = closing ? lerp(1500, 0, k) : lerp(0, 1500, k);
+  const x = closing ? x0 : x1, y = closing ? y0 : y1;
+  $('iris').style.background = `radial-gradient(circle at ${x}px ${y}px, transparent ${R}px, #3a1c14 ${R + 1}px)`;
+  return true;
+}
+
+// ---------- 지도 (dev/app/src/lib/tmap_html.ts 규칙을 따름) ----------
+const M0 = [170, 800], P1 = [300, 560], P2 = [470, 330], P3 = [300, 150];
+const PATH1 = [M0, [170, 640], [300, 640], P1];
+const PATH2 = [P1, [470, 560], P2];
+const PATH3 = [P2, [470, 230], [300, 230], P3];
+const FULL = PATH1.concat(PATH2.slice(1), PATH3.slice(1));
+const PLACES = [P1, P2, P3];
+const plen = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+const L1 = plen(PATH1), L2 = plen(PATH2), L3 = plen(PATH3), LF = L1 + L2 + L3;
+const M_PER_PX = 0.45;                                   // 화면 거리 표시용 (예시 값)
+function at(pts, d) {                                    // 경로 시작에서 d만큼 간 점과 방향
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d <= L || i === pts.length - 1) { const u = L ? clamp(d / L, 0, 1) : 0; return { x: lerp(a[0], b[0], u), y: lerp(a[1], b[1], u), dx: b[0] - a[0], dy: b[1] - a[1] }; }
+    d -= L;
+  }
+}
+function slice(pts, d0, d1) {                            // 경로의 d0~d1 부분
+  const out = []; let acc = 0;
+  const p0 = at(pts, d0); out.push([p0.x, p0.y]);
+  for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc > d0 && acc < d1) out.push(pts[i]); }
+  const p1 = at(pts, d1); out.push([p1.x, p1.y]);
+  return out;
+}
+const dstr = (pts) => pts.length < 2 ? '' : 'M' + pts.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+// 회전 지점: 진행 방향이 바뀌는 꼭짓점 (화면 좌표에서 외적 > 0 이면 우회전)
+const TURNS = [];
+{
+  let acc = 0;
+  for (let i = 1; i < FULL.length - 1; i++) {
+    const a = FULL[i - 1], b = FULL[i], c = FULL[i + 1]; acc += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cr) > 1 && !PLACES.some((q) => q[0] === b[0] && q[1] === b[1])) TURNS.push({ x: b[0], y: b[1], d: acc, right: cr > 0 });
+  }
+}
+const PLACE_D = [L1, L1 + L2, LF];
+// 진행 방향 화살표: 앞에서 50, 이후 70마다 (tmap_html.ts:126-140, 이 지도 축척에 맞춰 px로 바꿈)
+const ARROWS = [];
+for (let d = 60; d < LF; d += 115) { const p = at(FULL, d); ARROWS.push({ d, x: p.x, y: p.y, deg: Math.atan2(p.dx, -p.dy) * 180 / Math.PI }); }
+const NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+// 바탕 지도 (한 번만 그림. 같은 씨앗으로 매번 같은 모양)
+(function drawBase() {
+  const g = $('mapBase'); let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  svgEl('rect', { x: 0, y: 0, width: 700, height: 1000, fill: '#f4f2ed' }, g);
+  const VX = [60, 170, 300, 470, 610], HY = [80, 230, 380, 560, 640, 800, 930];
+  const xs = [-20].concat(VX, [720]), ys = [-20].concat(HY, [1020]);
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+    const x0 = xs[i] + 9, x1 = xs[i + 1] - 9, y0 = ys[j] + 9, y1 = ys[j + 1] - 9;
+    if (x1 - x0 < 20 || y1 - y0 < 20) continue;
+    if (i === 3 && j === 3) { svgEl('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 6, fill: '#d5e8c6' }, g); continue; } // 공원
+    for (let y = y0; y < y1 - 8;) {
+      const h = Math.min(18 + rnd() * 26, y1 - y);
+      for (let x = x0; x < x1 - 8;) {
+        const w = Math.min(16 + rnd() * 30, x1 - x);
+        if (rnd() > 0.12) svgEl('rect', { x: x + 1.5, y: y + 1.5, width: w - 3, height: h - 3, fill: '#e8e4dc', stroke: '#d8d2c6', 'stroke-width': 1 }, g);
+        x += w;
+      }
+      y += h;
+    }
+  }
+  const road = (d, w, fill, edge) => { svgEl('path', { d, stroke: edge, 'stroke-width': w + 3, fill: 'none' }, g); svgEl('path', { d, stroke: fill, 'stroke-width': w, fill: 'none' }, g); };
+  const minor = VX.filter((x) => x !== 610).map((x) => `M${x} 0V1000`).concat(HY.filter((y) => y !== 380).map((y) => `M0 ${y}H700`)).join('');
+  road(minor, 13, '#ffffff', '#d9d4ca');
+  road('M0 380H700M610 0V1000', 24, '#ffe9a8', '#e6c66f');
+})();
+// 회전 표시, 화살표, 핀 만들기
+TURNS.forEach((tn) => {
+  const gg = svgEl('g', {}, $('rTurns'));
+  svgEl('circle', { cx: 0, cy: 0, r: 13, fill: '#fffaf1', stroke: '#5b2a22', 'stroke-width': 3 }, gg);
+  const tx = svgEl('text', { x: 0, y: 6, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 800, fill: '#dc3b30' }, gg); tx.textContent = tn.right ? '➡' : '⬅';
+  tn.el = gg;
+});
+ARROWS.forEach((ar) => {
+  const gg = svgEl('g', {}, $('rArrows'));
+  svgEl('path', { d: 'M0 -9 L7 7 L0 3 L-7 7 Z', fill: '#ffffff', stroke: '#5b2a22', 'stroke-width': 2, 'stroke-linejoin': 'round' }, gg);
+  ar.el = gg;
+});
+PLACES.forEach((q, i) => {
+  const gg = svgEl('g', {}, $('rPins'));
+  const r = svgEl('rect', { x: -12.5, y: -12.5, width: 25, height: 25, stroke: '#5b2a22', 'stroke-width': 3 }, gg);
+  const tx = svgEl('text', { x: 0, y: 5.5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 800, 'font-family': 'sans-serif' }, gg); tx.textContent = i + 1;
+  q.el = gg; q.r = r; q.tx = tx;
+});
+const PIN = { done: ['#9fb58a', '#5b2a22'], next: ['#dc3b30', '#ffffff'], todo: ['#fffaf1', '#5b2a22'] };
+let FACE = 1;
+function mapState(t) {
+  // 걷는 구간: 1번까지 10.2~13.3, 2번까지 23.3~24.3, 3번까지 24.5~25.4 (전체 경로 위 거리)
+  let dist;
+  if (t < 23) dist = L1 * eInOut(P(t, 10.2, 13.3));
+  else if (t < 24.4) dist = L1 + L2 * eInOut(P(t, 23.3, 24.3));
+  else dist = L1 + L2 + L3 * eInOut(P(t, 24.5, 25.4));
+  const pos = at(FULL, dist);
+  const zm = t < 23 ? 1.35 : lerp(1.35, 1.05, eInOut(P(t, 23.1, 25.6)));
+  const inv = 1 / zm;                                   // 표시는 지도 확대와 상관없이 화면에서 같은 크기 (티맵 마커처럼)
+  // 선: 남은 경로 붉은 실선 6px, 지나온 경로 점선 4px (tmap_html.ts:103-121)
+  $('rLine').setAttribute('d', dstr(slice(FULL, dist, LF))); $('rLine').setAttribute('stroke-width', 6 * inv);
+  $('rPassed').setAttribute('d', dist > 1 ? dstr(slice(FULL, 0, dist)) : ''); $('rPassed').setAttribute('stroke-width', 4 * inv);
+  $('rPassed').setAttribute('stroke-dasharray', `0 ${9 * inv}`);
+  ARROWS.forEach((ar) => { ar.el.style.display = ar.d > dist + 8 ? '' : 'none'; ar.el.setAttribute('transform', `translate(${ar.x} ${ar.y}) rotate(${ar.deg}) scale(${inv})`); });
+  TURNS.forEach((tn) => tn.el.setAttribute('transform', `translate(${tn.x} ${tn.y}) scale(${inv})`));
+  // 핀: 다녀온 곳 세이지, 다음 곳 빨강, 나머지 크림 (도착 확인 시각에 바뀜)
+  const doneAt = [23.0, 24.3, 25.4];
+  const nextIdx = doneAt.findIndex((d) => t < d);
+  PLACES.forEach((q, i) => {
+    const st = t >= doneAt[i] ? 'done' : i === nextIdx ? 'next' : 'todo';
+    q.r.setAttribute('fill', PIN[st][0]); q.tx.setAttribute('fill', PIN[st][1]);
+    const pop = i > 0 && t >= doneAt[i] ? lerp(1.7, 1, eOut(P(t, doneAt[i], doneAt[i] + 0.25))) : 1;
+    q.el.setAttribute('transform', `translate(${q[0]} ${q[1]}) scale(${inv * pop})`);
+  });
+  // 하랑이: 걷기 4컷 0.15초마다 (빠른 구간은 0.1초), 진행 방향을 봄
+  const moving = (t > 10.2 && t < 13.3) || (t > 23.3 && t < 24.3) || (t > 24.5 && t < 25.4);
+  if (Math.abs(pos.dx) > 1) FACE = pos.dx > 0 ? 1 : -1;
+  const me = $('me');
+  if (moving) walkSrc(me, t, t > 23 ? 0.1 : 0.15); else if (me.dataset.f != 0) { me.src = WALK[0]; me.dataset.f = 0; }
+  me.style.left = pos.x + 'px'; me.style.top = pos.y + 'px';
+  me.style.transform = `scale(${inv * FACE}, ${inv})`;
+  // 지도 카메라: 내 위치 따라가기
+  const vw = 390 / zm, vh = 492 / zm;
+  const cx = clamp(pos.x, vw / 2, 700 - vw / 2), cy = clamp(pos.y + 70, vh / 2, 1000 - vh / 2);   // 하랑이를 지도 위쪽에 두어 아래 자막과 겹치지 않게
+  $('mapWorld').style.transform = `translate(${195 - cx * zm}px, ${246 - cy * zm}px) scale(${zm})`;
+  // 위쪽 안내 한 줄: "⬅ 80m 앞 · 좌회전" (travel.tsx:573-585)
+  const nextPlaceD = PLACE_D.find((d) => d > dist + 1);
+  const tn = TURNS.find((x) => x.d > dist + 1 && (nextPlaceD === undefined || x.d < nextPlaceD));
+  const g = $('mGuide');
+  if (nextPlaceD === undefined || (!moving && t >= 13.3 && t < 23.3)) show(g, false);
+  else {
+    show(g, true);
+    const tgt = tn ? tn.d : nextPlaceD, m = Math.round((tgt - dist) * M_PER_PX);
+    const mark = tn ? (tn.right ? '➡' : '⬅') : '⬆';
+    g.textContent = `${mark} ${m >= 5 ? m + 'm 앞 · ' : ''}${tn ? (tn.right ? '우회전' : '좌회전') : '도착'}`;
+  }
+  // 도크
+  $('dNote').textContent = t < 13.3 ? `1번 장소까지 ${Math.round((L1 - dist) * M_PER_PX)}m` : '';
+  $('dGo').textContent = t < 24.3 ? `도착 확인하기 · ${t < 23 ? 1 : 2}번 장소` : t < 25.6 ? '도착 확인하기 · 3번 장소' : '완주 한 장 보기';
+  const pulse = t >= 25.6 ? 1 + 0.05 * Math.sin((t - 25.6) * 14) * (1 - P(t, 25.6, 26)) : 1;
+  $('dGo').style.transform = `scale(${pulse})`;
+  return pos;
+}
+
+// ---------- 장면 그리기 ----------
+const SCREENS = ['sHome', 'sToday', 'sTravel', 'sMission'];
+function screens(map) { SCREENS.forEach((id) => { const x = map[id]; show($(id), x !== undefined); if (x !== undefined) $(id).style.transform = `translateX(${x}px)`; }); }
+
+function render(t) {
+  let shakeX = 0, shakeY = 0;
+  show($('world'), false); show($('wLedger'), false); show($('wEnd'), false); show($('arrive'), false); $('iris').style.background = 'none';
+
+  // ===== 1~3: 홈과 오늘의 길 =====
+  if (t < 9.9) {
+    // 화면 배치와 밀기 전환
+    const push1 = eInOut(P(t, 3.42, 3.78));          // 홈 → 오늘의 길 (오른쪽에서)
+    const push3 = eInOut(P(t, 9.5, 9.9));            // 홈 → 지도 (왼쪽으로 걸어 나간 방향)
+    if (t < 6.2) screens({ sHome: -390 * push1, sToday: 390 * (1 - push1) });
+    else screens({ sHome: 390 * push3, sTravel: -390 * (1 - push3) });
+
+    // 홈 하랑이
+    const ready = t >= 6.2 && t < 6.8, going = t >= 6.8;
+    const bob = -2 - 2 * Math.sin(t * Math.PI / 0.9);
+    const T = 6.8;                                    // 문을 누른 시각
+    // 도입: 0~1초 오른쪽에서 걸어 들어옴 → 1초 정면으로 서며 깡충 → 1.35초 부채 포즈로 바꾸고 부채질하듯 통통
+    const introWalk = t < 1.0;
+    const fanOn = t >= 1.35 && t < 3.0;
+    const front = (!going || t < T + 0.45) && !introWalk;
+    show($('hFan'), fanOn); show($('hIdle'), !fanOn && front);
+    const hy = bob + hop(t, 1.0, 0.22, 10) + hop(t, 1.35, 0.3, 16) + hop(t, 1.75, 0.22, 8) + hop(t, 2.05, 0.22, 8) + hop(t, T + 0.3, 0.2, 8);
+    $('hFan').style.transform = $('hIdle').style.transform = `translateY(${hy}px)`;
+    // 걷기 (index.tsx: 1.5초, -52 → -66, 끝에서 흐려짐)
+    const wk = P(t, T + 0.5, T + 2.0), walking = (going && t >= T + 0.45 && wk < 1) || introWalk;
+    show($('hWalk'), walking);
+    if (introWalk) {
+      walkSrc($('hWalk'), t, 0.14);
+      $('hWalk').style.transform = `translateX(${lerp(180, 0, P(t, 0, 1.0))}px) scaleX(-1)`;
+      $('hWalk').style.opacity = 1;
+    } else if (walking) {
+      walkSrc($('hWalk'), t, 0.14);
+      const dx = wk < 0.8 ? lerp(0, -52, wk / 0.8) : lerp(-52, -66, (wk - 0.8) / 0.2);
+      $('hWalk').style.transform = `translateX(${dx}px) scaleX(-1)`;
+      $('hWalk').style.opacity = wk < 0.8 ? 1 : 1 - (wk - 0.8) / 0.2;
+    }
+    show($('hArrow'), ready); $('hArrow').style.transform = `translateY(${Math.floor(t / 0.5) % 2 ? -8 : 0}px)`;
+    show($('hStay'), ready);
+    const mapBtn = going && t >= T + 2.15; show($('hMap'), mapBtn);
+    if (mapBtn) $('hMap').style.transform = `scale(${lerp(0.5, 1, eBack(P(t, T + 2.15, T + 2.4)))})`;
+    pressed($('hMap'), t, 9.35);
+    const bub = going && t < T + 1.8; show($('hBubble'), bub);
+    if (bub) $('hBubble').style.transform = `scale(${eBack(P(t, T, T + 0.25))})`;
+    $('hCta').style.background = t >= 3.3 && t < 3.45 ? 'rgba(60,20,10,.18)' : 'transparent';
+
+    // 오늘의 길 화면
+    ['cT0', 'cT1', 'cT2', 'cC0', 'cC1', 'cC2'].forEach((id) => $(id).classList.remove('on'));
+    if (t >= 4.1) $('cT1').classList.add('on');
+    if (t >= 4.6) $('cC0').classList.add('on');
+    pressed($('tGo'), t, 5.1);
+    $('tGo').style.opacity = t >= 5.25 ? 0.6 : 1;
+    $('tLoad').style.visibility = t >= 5.25 ? 'visible' : 'hidden';
+    $('tSpin').style.transform = `rotate(${t * 400}deg)`;
+    $('tThink').style.transform = `translateY(${-3 * Math.sin(t * Math.PI / 0.9) + hop(t, 5.3, 0.3, 10)}px)`;
+
+    // 카메라
+    if (t < 3.0) {
+      const k = eInOut(P(t, 2.15, 3.0));
+      const follow = lerp(300, 140, eOut(P(t, 0, 1.05)));   // 걸어 들어오는 하랑이를 따라감
+      setCam(lerp(follow, 195, k), lerp(185, 346.5, k), lerp(2.0, 1, k));
+    } else if (t < 6.2) {
+      setCam(195, lerp(346.5, 380, eInOut(P(t, 3.8, 6.2))), lerp(1, 1.12, eInOut(P(t, 3.8, 6.2))));
+    } else if (t < 9.5) {
+      const zk = eInOut(P(t, 8.7, 9.1));
+      const cx = lerp(lerp(150, 120, eInOut(P(t, T + 0.5, T + 2.0))), 260, zk);
+      setCam(cx, lerp(175, 180, zk), lerp(1.75, 1.35, zk));
+    } else setCam(195, 346.5, 1);
+    if (t >= 9.5) mapState(10.0);
+
+    // 아이리스: 오늘의 길 하랑이 → 홈 하랑이
+    if (t >= 5.95 && t < 6.45) {
+      const [x0, y0] = toScreen(195, 470);
+      iris(t, 5.95, 6.2, 6.45, x0, y0, 540, 960);
+    }
+  }
+  // ===== 4~5: 여행 지도, 도착 창 =====
+  else if (t < 16.3) {
+    const push = eInOut(P(t, 15.9, 16.3));
+    screens({ sTravel: -390 * push, sMission: 390 * (1 - push) });
+    mapState(t);
+    const ar = t >= 13.8; show($('arrive'), ar);
+    if (ar) {
+      $('arDim').style.opacity = P(t, 13.8, 14.0);
+      const k = eBack(P(t, 13.8, 14.12));
+      $('arSheet').style.transform = `scale(${lerp(0.7, 1, k)})`; $('arSheet').style.opacity = P(t, 13.8, 13.95);
+      $('arFace').style.transform = `translateY(${hop(t, 14.05, 0.3, 14) + hop(t, 14.9, 0.25, 7)}px)`;
+    }
+    pressed($('dGo'), t, 13.65); pressed($('arGo'), t, 15.65);
+    setCam(195, 346.5, t < 13.4 ? lerp(1, 1.05, eInOut(P(t, 9.9, 13.4))) : lerp(1.05, 1, eInOut(P(t, 13.4, 13.8))));
+    show($('mDone'), false); show($('mQuiz'), true);
+  }
+  // ===== 6~7: 미션 =====
+  else if (t < 21.2) {
+    screens({ sMission: 0 });
+    show($('arrive'), false);
+    const done = t >= 19.45;
+    show($('mQuiz'), !done); show($('mDone'), done);
+    const typed = ['', '월', '월요', '월요일'][clamp(Math.floor((t - 17.2) / 0.27) + 1, 0, 3)];
+    $('mTyped').textContent = t < 17.2 ? '' : typed;
+    show($('mPh'), t < 17.0);
+    show($('mCaret'), t >= 17.0 && t < 18.5 && Math.floor(t * 2.5) % 2 === 0);
+    $('mInput').style.borderColor = t >= 17.0 && t < 18.5 ? 'var(--red)' : 'var(--ink)';
+    $('mSend').textContent = t >= 18.55 ? '확인하는 중…' : '답 내기';
+    $('mSend').style.opacity = t >= 18.55 ? 0.85 : 1;
+    pressed($('mSend'), t, 18.5);
+    if (done) {
+      const k = P(t, 19.45, 19.9);
+      $('mStamp').style.opacity = k; $('mStamp').style.transform = `scale(${lerp(1.6, 1, k)})`;
+      if (t >= 19.9 && t < 20.2) { const s = (1 - P(t, 19.9, 20.2)) * 18; shakeX = s * Math.sin(t * 90); shakeY = s * Math.cos(t * 75); }
+    }
+    setCam(195, 346.5, t < 19.4 ? 1 : lerp(1.12, 1, eOut(P(t, 19.9, 20.4))), shakeX, shakeY);
+    // 장부 장면이 아래에서 올라옴 (21.0~21.2는 아래 블록에서)
+  }
+  // ===== 7: 장부 장면 =====
+  else if (t < 23.0) {
+    screens({ sMission: 0 }); show($('mQuiz'), false); show($('mDone'), true); setCam(195, 346.5, 1);
+    show($('world'), true); show($('wLedger'), true);
+    const up = eOut(P(t, 21.2, 21.5));
+    $('world').style.transform = `translateY(${(1 - up) * 1920}px)`;
+    const sk = P(t, 21.6, 21.85);
+    show($('wStamp'), t >= 21.6);
+    $('wStamp').style.opacity = sk; $('wStamp').style.transform = `scale(${lerp(2.4, 1, eOut(sk))}) rotate(${lerp(-14, -6, sk)}deg)`;
+    // 반짝임 선 8개
+    const spk = P(t, 21.85, 22.35), box = $('wSparks');
+    if (!box.children.length) for (let i = 0; i < 8; i++) { const d = document.createElement('div'); d.className = 'spark'; box.appendChild(d); }
+    [...box.children].forEach((d, i) => {
+      show(d, spk > 0 && spk < 1);
+      const a = i * 45, r = 150 + spk * 70;
+      d.style.left = (725 - 7) + 'px'; d.style.top = (885 - 120) + 'px';
+      d.style.transformOrigin = '50% 120px';
+      d.style.transform = `rotate(${a}deg) translateY(${-r + 120}px)`;
+      d.style.background = i % 2 ? '#fff0b8' : 'var(--red)';
+      d.style.opacity = 1 - spk;
+    });
+    if (t >= 21.85 && t < 22.1) { const s = (1 - P(t, 21.85, 22.1)) * 16; shakeX = s * Math.sin(t * 90); }
+    const hk = eBack(P(t, 21.9, 22.3));
+    $('wHara').style.transform = `translate(${shakeX}px, ${(1 - hk) * 700 + hop(t, 22.5, 0.3, 50)}px)`;
+    $('wLedger').style.transform = `translateX(${shakeX}px)`;
+    // 장부 → 지도 (왼쪽으로 밀기)
+    const out = eInOut(P(t, 22.75, 23.0));
+    if (out > 0) {
+      $('world').style.transform = `translateX(${-1080 * out}px)`;
+      screens({ sTravel: 390 * (1 - out) }); mapState(23.0);
+    }
+  }
+  // ===== 8: 이어 걷기 =====
+  else if (t < 26.05) {
+    show($('arrive'), false);
+    const inK = eInOut(P(t, 22.75, 23.0)); // 장부와 함께 밀려 들어옴 (22.75~23.0 이미 시작)
+    screens({ sTravel: 0 });
+    mapState(t);
+    setCam(195, 346.5, 1);
+    if (t < 23.0) {}
+    // 아이리스: 하랑이 → 마무리
+    if (t >= 25.85) { const me = $('me').getBoundingClientRect(); iris(t, 25.85, 26.05, 26.3, me.left + me.width / 2, me.top + me.height / 2, 540, 1300); }
+  }
+  // ===== 9: 마무리 =====
+  else {
+    screens({}); show($('world'), true); show($('wEnd'), true); $('world').style.transform = '';
+    iris(t, 25.85, 26.05, 26.3, 540, 1300, 540, 1300);
+    const lk = eBack(P(t, 26.15, 26.6));
+    $('eLogo').style.transform = `translateY(${(1 - lk) * -700}px)`;
+    $('eTemp').style.opacity = P(t, 26.6, 26.8);
+    const tk = P(t, 26.75, 27.0);
+    $('eLine').style.opacity = tk; $('eLine').style.transform = `scale(${lerp(0.9, 1, eOut(tk))})`;
+    $('eTeam').style.opacity = P(t, 27.0, 27.2);
+    // 하랑이: 26.2~27.0 왼쪽에서 걸어 들어옴 → 27.0 정면 손 흔들기로 깡충
+    const inWalk = t < 27.0;
+    show($('eWalk'), inWalk); show($('eHara'), !inWalk);
+    if (inWalk) { walkSrc($('eWalk'), t, 0.12); $('eWalk').style.transform = `translateX(${lerp(-760, 0, P(t, 26.2, 27.0))}px)`; }
+    $('eHara').style.transform = `translateY(${hop(t, 27.0, 0.32, 45) + hop(t, 27.75, 0.28, 28) + hop(t, 28.4, 0.28, 28) - 4 - 4 * Math.sin(t * Math.PI / 0.9)}px)`;
+    // 도장: 27.2, 27.45, 27.7에 차례로 쿵, 빨간 선이 이어짐
+    [[1, 27.2], [2, 27.45], [3, 27.7]].forEach(([i, at]) => {
+      const k = P(t, at, at + 0.2), el = $('eSt' + i);
+      el.style.opacity = k > 0 ? 1 : 0;
+      el.style.transform = `scale(${lerp(2.0, 1, eOut(k))})`;
+    });
+    $('eLine2').style.width = lerp(0, 580, P(t, 27.25, 27.75)) + 'px';
+    $('eGround').style.transform = `translateY(${(1 - eOut(P(t, 26.05, 26.45))) * 500}px)`;
+  }
+  // 장부 장면이 미션 위로 올라오는 구간 (21.0~21.2: 아래에서 등장 준비 없음)
+  caption(t);
+  finger(t);
+}
+
+// 오늘의 길 화면 요소의 누름 위치를 실제 배치에서 읽음 (앱 좌표)
+function measure() {
+  screens({ sToday: 0, sTravel: 0, sMission: 0 });
+  const appRect = $('app').getBoundingClientRect(), s = appRect.width / 390;
+  const c = (id) => { const r = $(id).getBoundingClientRect(); return [(r.left + r.width / 2 - appRect.left) / s, (r.top + r.height / 2 - appRect.top) / s]; };
+  show($('sMission'), true); show($('mQuiz'), true); show($('arrive'), true);
+  TAPXY['4.10'] = c('cT1'); TAPXY['4.60'] = c('cC0'); TAPXY['5.10'] = c('tGo');
+  TAPXY['15.65'] = c('arGo'); TAPXY['17.00'] = c('mInput'); TAPXY['18.50'] = c('mSend');
+}
+setCam(195, 346.5, 1);
+window.__ready = Promise.all([...document.images].map((im) => im.complete ? 1 : new Promise((r) => { im.onload = im.onerror = r; })))
+  .then(() => document.fonts.ready).then(() => { measure(); render(0); return true; });
+window.render = render;
+</script>
+</body>
+</html>

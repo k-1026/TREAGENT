@@ -6,3 +6,4 @@
 #   research/data/*
 # dev/, .git, node_modules는 항상 뺍니다.
 plan/treagent_planning_summary_v1.html
+storyboard/game_ad/
