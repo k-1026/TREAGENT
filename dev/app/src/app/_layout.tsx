@@ -7,9 +7,11 @@
  *
  * 판단 규칙 (Gate)
  *  1) loading 중이면 아무것도 그리지 않는다.
- *  2) 로그인 안 했는데 로그인 전 화면(title, login, signup)이 아니면 -> /title 로 이동
- *  3) 로그인 했는데 로그인 전 화면이면                              -> 홈(또는 첫 만남)으로 이동
+ *  2) 로그인 안 했는데 로그인 전 화면(title, login, signup, find_id)이 아니면 -> /title 로 이동
+ *  3) 로그인 했는데 로그인 전 화면이면                                       -> 홈(또는 첫 만남)으로 이동
  *  4) 그 외에는 그대로 화면을 보여 준다.
+ *  예외) 비밀번호 찾기(forgot_password)는 로그인 여부와 상관없이 그대로 보여 준다.
+ *        코드를 확인하면 로그인 상태가 되는데, 이때 화면을 비우거나 옮기면 새 비밀번호를 저장할 수 없다.
  *
  * 왜 Gate를 따로 두나
  *  - useAuth()는 <AuthProvider> 안쪽 컴포넌트에서만 쓸 수 있다.
@@ -54,18 +56,20 @@ function Gate() {
 
   if (loading) return null;
 
-  // 로그인 전 화면: 타이틀, 로그인, 가입
-  const onAuthScreen = segments[0] === 'title' || segments[0] === 'login' || segments[0] === 'signup';
+  // 로그인 전 화면: 타이틀, 로그인, 가입, 아이디 찾기
+  const onAuthScreen = segments[0] === 'title' || segments[0] === 'login' || segments[0] === 'signup' || segments[0] === 'find_id';
   const onWelcome = segments[0] === 'welcome';
+  // 비밀번호 찾기: 도중에 로그인 상태가 바뀌어도 프로필을 기다리거나 다른 화면으로 보내지 않는다
+  const onRecovery = segments[0] === 'forgot_password';
 
-  if (session && status === 'loading') return null;
-  if (session && status === 'error') return <ProfileError onRetry={retry} />;
+  if (!onRecovery && session && status === 'loading') return null;
+  if (!onRecovery && session && status === 'error') return <ProfileError onRetry={retry} />;
 
   // 지금 화면이 맞지 않으면 이동할 곳을 정한다. 맞으면 null (서로 겹치지 않는 경우만 있다).
   let redirectTo: Href | null = null;
   // 개발용 미리보기: 개발 빌드에서만 로그인 없이 연다 (배지 미리보기 화면, 또는 홈 주소에 ?state= 를 붙인 경우)
   const devHomePreview = __DEV__ && (segments as string[]).length === 0 && typeof window !== 'undefined' && window.location.search.includes('state=');
-  if ((__DEV__ && segments[0] === 'badge_preview') || devHomePreview) {
+  if (onRecovery || (__DEV__ && segments[0] === 'badge_preview') || devHomePreview) {
     redirectTo = null;
   } else if (!session) {
     if (!onAuthScreen) redirectTo = '/title';

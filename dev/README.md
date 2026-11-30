@@ -4,6 +4,7 @@
 - 서버는 Railway, 웹은 Vercel에 배포돼 있습니다. **앱만 개발한다면 서버를 직접 띄울 필요가 없습니다.**
 - 새 컴퓨터나 새 팀원은 [team_setup_guide_v1.md](team_setup_guide_v1.md)의 순서대로 세팅합니다 (패키지를 새로 설치했을 때 전달 방법 포함).
 - 지금까지의 작업 기록: [dev_log_v1.md](dev_log_v1.md) (PR별 내용은 [dev_log_detail_v1.md](dev_log_detail_v1.md))
+- 아이디·비밀번호 찾기와 비밀번호 변경 설계: [account_recovery_design_v1.md](account_recovery_design_v1.md)
 
 ## 한눈에 보기
 
@@ -107,6 +108,7 @@ npx expo start -c
 - 가입 인증 메일의 링크는 Supabase **Site URL**로 돌아옵니다. 대시보드 Authentication → URL Configuration에서 Site URL을 `https://treagent-web.vercel.app`으로, Redirect URLs에 `https://treagent-web.vercel.app/**`를 둡니다.
 - Site URL이 `localhost`이면 폰에서 링크를 눌렀을 때 연결되지 않습니다.
 - `[확인 필요]` 폰 앱(Expo Go)에서 가입했을 때 앱으로 돌아오는 주소(`treagent://`)는 아직 정하지 않았습니다.
+- 비밀번호 찾기는 링크가 아니라 코드를 씁니다. Reset Password 메일 템플릿에 `{{ .Token }}`을 넣어야 동작합니다 ([account_recovery_design_v1.md](account_recovery_design_v1.md)).
 
 ## 막혔을 때
 

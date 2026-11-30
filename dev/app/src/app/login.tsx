@@ -22,7 +22,7 @@
  */
 import { useState } from 'react';
 import { Link } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
@@ -77,6 +77,15 @@ export default function LoginScreen() {
         계정이 없어요
       </Link>
 
+      <View style={styles.findRow}>
+        <Link href="/find_id" style={styles.link}>
+          아이디 찾기
+        </Link>
+        <Link href="/forgot_password" style={styles.link}>
+          비밀번호 찾기
+        </Link>
+      </View>
+
       <Text style={styles.note}>이메일과 비밀번호만 받아요. 입력한 값은 기록하지 않아요.</Text>
     </AuthFrame>
   );
@@ -84,5 +93,6 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   link: { color: COLOR.redDark, fontWeight: '700', fontSize: 13, textAlign: 'center', padding: 8 },
+  findRow: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
   note: { fontSize: 12, color: COLOR.muted, lineHeight: 17 },
 });
