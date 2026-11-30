@@ -5,12 +5,13 @@ import { createRequireLogin } from '../auth/require_login.js';
 
 // 로그인 전에 부를 수 있는 주소(아이디 확인, 아이디 로그인)는 대입 시도를 막으려고 횟수를 제한한다. [확인 필요] 임시 값
 const WINDOW_MS = 10 * 60 * 1000;
+// 아이디 로그인에는 전체 제한을 두지 않고, 아이디별로는 실패만 센다.
+// 남이 시도 횟수를 채워 다른 사람의 로그인을 막기 어렵게 하기 위해서다.
 const LIMITS = Object.freeze({
   checkClient: 30,
   checkTotal: 300,
   loginClient: 10,
-  loginName: 10,
-  loginTotal: 200,
+  loginNameFail: 50,
 });
 
 // 접속 위치는 앞단 프록시가 붙인 X-Forwarded-For의 마지막 값을 우선 쓴다 (admin_router.js와 같은 방식).
@@ -43,10 +44,16 @@ export function createAccountRouter({ store, verifier = null, passwordLogin = nu
     const username = readUsername(req.body);
     const password = readPassword(req.body);
     if (!username || !password) return invalidInput(res);
-    if (!limit.loginName.allow(username) || !limit.loginTotal.allow('all')) return tooMany(res);
     if (!passwordLogin) return res.status(503).json({ error: 'AUTH_NOT_CONFIGURED' });
-    const email = await store.findEmailByUsername(username);
-    const result = email ? await passwordLogin({ email, password }) : { ok: false, reason: 'INVALID' };
+    // 먼저 한 번을 세고(동시에 몰아 보내도 넘지 못하게), 틀린 로그인이 아니었으면 되돌린다.
+    if (!limit.loginNameFail.allow(username)) return tooMany(res);
+    let result;
+    try {
+      const email = await store.findEmailByUsername(username);
+      result = email ? await passwordLogin({ email, password }) : { ok: false, reason: 'INVALID' };
+    } finally {
+      if (result?.reason !== 'INVALID') limit.loginNameFail.release(username); // 성공, 서버·Supabase 문제
+    }
     if (result.ok) return res.json({ accessToken: result.accessToken, refreshToken: result.refreshToken });
     if (result.reason === 'RATE') return tooMany(res);
     if (result.reason === 'UNAVAILABLE') return res.status(503).json({ error: 'LOGIN_UNAVAILABLE' });

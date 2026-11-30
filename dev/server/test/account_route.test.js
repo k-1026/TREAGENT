@@ -120,12 +120,47 @@ test('Supabase가 막거나 응답하지 않으면 429·503으로 알린다', as
   }, { passwordLogin: async () => ({ ok: false, reason: 'UNAVAILABLE' }) });
 });
 
-test('같은 아이디는 접속 위치를 바꿔도 10번이 넘으면 429', async () => {
+// i번째 접속 위치에서 아이디 로그인을 한 번 시도한다 (접속 위치별 제한에 걸리지 않게 매번 바꾼다).
+const loginFrom = (call, i, password = PASSWORD, username = 'harang01') =>
+  call('/login', { body: { username, password }, headers: { 'X-Forwarded-For': `198.51.${Math.floor(i / 250)}.${i % 250}` } });
+
+test('같은 아이디는 접속 위치를 바꿔도 실패가 50번이 넘으면 429', async () => {
   await withServer(async (call) => {
-    for (let i = 0; i < 10; i += 1) {
-      assert.equal((await call('/login', { body: { username: 'harang01', password: 'wrong' }, headers: { 'X-Forwarded-For': `198.51.100.${i}` } })).status, 401);
-    }
-    assert.equal((await call('/login', { body: { username: 'harang01', password: PASSWORD }, headers: { 'X-Forwarded-For': '203.0.113.1' } })).status, 429);
+    for (let i = 0; i < 50; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
+    assert.equal((await loginFrom(call, 50)).status, 429);
+    // 다른 아이디는 막히지 않는다
+    assert.equal((await loginFrom(call, 51, 'wrong', 'nobody99')).status, 401);
+  });
+});
+
+test('성공한 로그인은 아이디별 실패 횟수에 세지 않는다', async () => {
+  await withServer(async (call) => {
+    for (let i = 0; i < 49; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
+    for (let i = 49; i < 60; i += 1) assert.equal((await loginFrom(call, i)).status, 200);
+    assert.equal((await loginFrom(call, 60, 'wrong')).status, 401); // 50번째 실패
+    assert.equal((await loginFrom(call, 61)).status, 429);
+  });
+});
+
+test('Supabase나 DB 문제로 끝난 시도는 아이디별 실패 횟수에 세지 않는다', async () => {
+  for (const [passwordLogin, status] of [
+    [async () => ({ ok: false, reason: 'UNAVAILABLE' }), 503],
+    [async () => ({ ok: false, reason: 'RATE' }), 429],
+    [async () => { throw new Error('boom'); }, 500],
+  ]) {
+    let broken = true;
+    await withServer(async (call) => {
+      for (let i = 0; i < 60; i += 1) assert.equal((await loginFrom(call, i)).status, status);
+      broken = false;
+      assert.equal((await loginFrom(call, 60)).status, 200);
+    }, { passwordLogin: (input) => (broken ? passwordLogin(input) : fakeLogin(input)) });
+  }
+});
+
+test('여러 곳의 실패가 많이 쌓여도 다른 사람의 아이디 로그인은 막히지 않는다', async () => {
+  await withServer(async (call) => {
+    for (let i = 0; i < 300; i += 1) assert.equal((await loginFrom(call, i, 'wrong', `nobody${i}`)).status, 401);
+    assert.equal((await loginFrom(call, 300)).status, 200);
   });
 });
 
