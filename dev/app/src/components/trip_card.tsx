@@ -41,6 +41,7 @@ export function TripCard({
   rootRef?: Ref<ComponentRef<typeof View>>; // 저장용 캡처 대상
 }) {
   const u = width / 100; // 목업의 1cqw
+  const got = (i: number) => trip.got?.[i] ?? true; // 이 장소의 도장을 받았는가
   const f = (n: number) => Math.max(11, n * u); // 글자는 최소 11px (목업 디자인 기준 15절)
   const btn = Math.max(30, 10 * u); // 목업 #264: 10cqw (최소 30)
   const face = [styles.face, { paddingVertical: 5.5 * u, paddingHorizontal: 5 * u }, square && { borderWidth: 0, borderRadius: 0 }];
@@ -76,7 +77,7 @@ export function TripCard({
           </Text>
           <View style={{ flexDirection: 'row', gap: 1.5 * u }}>
             {[0, 1, 2].map((i) => (
-              <Image key={i} source={STAMP} style={{ width: 10 * u, height: 10 * u }} />
+              <Image key={i} source={STAMP} style={{ width: 10 * u, height: 10 * u, opacity: got(i) ? 1 : 0.35 }} />
             ))}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 1 * u, marginTop: 2.5 * u, paddingRight: 25 * u }}>
@@ -95,7 +96,7 @@ export function TripCard({
             {trip.title}
           </Text>
           <Text style={{ fontSize: f(3.1), color: COLOR.muted, marginBottom: 2 * u }}>{trip.wx}</Text>
-          {trip.ents.map((e) => (
+          {trip.ents.map((e, i) => (
             <View
               key={e.rec}
               style={{
@@ -114,7 +115,7 @@ export function TripCard({
                 <Text style={{ fontSize: f(3.3), lineHeight: 3.3 * u * 1.55, marginTop: 1 * u, color: COLOR.ink }}>{e.fact}</Text>
                 <Text style={{ fontSize: f(3), color: COLOR.muted, marginTop: 1 * u }}>{e.rec}</Text>
               </View>
-              <Image source={STAMP} style={{ width: 12 * u, height: 12 * u }} />
+              <Image source={STAMP} style={{ width: 12 * u, height: 12 * u, opacity: got(i) ? 1 : 0.35 }} />
             </View>
           ))}
           <View style={{ marginTop: 'auto', borderTopWidth: 0.5 * u, borderTopColor: COLOR.shade, borderStyle: 'dashed', paddingTop: 3 * u }}>
@@ -122,7 +123,7 @@ export function TripCard({
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2.5 * u, marginTop: 3 * u }}>
             <Image source={STAMP} style={{ width: 8 * u, height: 8 * u }} />
-            <Text style={{ flex: 1, fontSize: f(3.1), color: COLOR.muted }}>{`도장 3/3 · 이름은 ${call(trip.name, name)} 님 (호칭 규칙)`}</Text>
+            <Text style={{ flex: 1, fontSize: f(3.1), color: COLOR.muted }}>{`도장 ${trip.ents.filter((_, i) => got(i)).length}/${trip.ents.length} · 이름은 ${call(trip.name, name)} 님 (호칭 규칙)`}</Text>
           </View>
         </View>
       </Wrap>

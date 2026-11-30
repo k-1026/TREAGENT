@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useState } from 'react';
 import type { TodayPrefs, TodayResult } from './server_api';
 
 type TodayValue = {
@@ -8,6 +8,8 @@ type TodayValue = {
   chosen: number | null; // 고른 후보의 번호 (result.routes 안의 위치)
   set: (v: { prefs: TodayPrefs; result: TodayResult; rounds: number }) => void;
   choose: (index: number | null) => void;
+  visit: { key: string; count: number } | null; // 어느 길(장소 id 묶음)에서 몇 곳까지 도착했는가. 앱을 켜 둔 동안만 기억한다
+  markReached: (key: string, count: number) => void;
 };
 
 const TodayContext = createContext<TodayValue | null>(null);
@@ -18,6 +20,12 @@ export function TodayProvider({ children }: { children: ReactNode }) {
   const [rounds, setRounds] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
 
+  const [visit, setVisit] = useState<{ key: string; count: number } | null>(null);
+  // 같은 길에서는 도착 수가 늘기만 한다. 다른 길이면 새로 센다.
+  const markReached = useCallback((key: string, count: number) => {
+    setVisit((cur) => (cur && cur.key === key && cur.count >= count ? cur : { key, count }));
+  }, []);
+
   const set = (v: { prefs: TodayPrefs; result: TodayResult; rounds: number }) => {
     setPrefs(v.prefs);
     setResult(v.result);
@@ -26,7 +34,7 @@ export function TodayProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <TodayContext.Provider value={{ prefs, result, rounds, chosen, set, choose: setChosen }}>
+    <TodayContext.Provider value={{ prefs, result, rounds, chosen, set, choose: setChosen, visit, markReached }}>
       {children}
     </TodayContext.Provider>
   );
