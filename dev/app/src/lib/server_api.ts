@@ -227,6 +227,11 @@ export function saveProfile(accessToken: string, p: { nickname: string | null; a
   return request<ProfileData>('/profile', { method: 'PUT', headers: authHeaders(accessToken), body: JSON.stringify(p) });
 }
 
+// 회원 탈퇴 (POST /account/delete). 지울 계정은 서버가 로그인 토큰에서 정한다.
+export function deleteAccount() {
+  return request<{ deleted: boolean }>('/account/delete', { method: 'POST' });
+}
+
 // 아이디 찾기 (POST /account/find-id). 로그인 전에 쓴다. 서버는 가린 이메일만 돌려준다.
 export function findAccountId(nickname: string) {
   return request<{ maskedEmail: string }>('/account/find-id', {

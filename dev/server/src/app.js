@@ -156,8 +156,9 @@ export function createApp({
   });
   // /health와 /account(아이디 찾기) 말고는 모두 로그인이 있어야 들어온다. LLM·T맵·기상청 호출 비용을 아무나 쓰지 못하게 하는 첫 방어선이다.
   // /parties와 /profile은 라우터 안에서 같은 검사를 이미 하므로 여기서 또 하지 않는다 (Supabase에 두 번 묻지 않기 위해).
-  // /account는 로그인 전에 쓰는 곳이라 열어 두고, 대신 라우터 안에서 횟수를 제한한다. 외부 유료 호출은 하지 않는다.
-  app.use('/account', createAccountRouter({ store: accountStore, now }));
+  // /account의 아이디 찾기는 로그인 전에 쓰는 곳이라 열어 두고, 대신 라우터 안에서 횟수를 제한한다. 외부 유료 호출은 하지 않는다.
+  // 회원 탈퇴(/account/delete)는 라우터 안에서 로그인 검사를 한다.
+  app.use('/account', createAccountRouter({ store: accountStore, verifier: tokenVerifier, now }));
   const requireLogin = createRequireLogin(tokenVerifier);
   app.use('/weather', requireLogin, createWeatherRouter(weatherService));
     app.use('/recommend', requireLogin, createRecommendRouter({ weatherService, placeLoader, composeRoute, harangiLine, now }));
