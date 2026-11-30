@@ -1,4 +1,7 @@
 // 오늘의 길 조건 고르기 (주소: /today) — 나이대·테마·동행을 고르고 받으면 후보 길 3개 화면(/today/routes)으로 간다
+// 길을 하나도 못 받으면 '코스 없음' 빈 화면 (목업 storyboard/app_home_mockup_v1.html #v-todo · noRouteActs 935~945행):
+//   제목 "오늘 조건에 맞는 길이 아직 없어요" + 이유 한 줄 + [다시 확인](같은 조건으로 다시 받기) + [구·군 바꾸기](위치 설정)
+//   목업의 쉼터 버튼은 쉼터 화면을 만들지 않기로 해서 넣지 않았다 (2026-11-24 팀 결정). 하랑이 대사는 승인 전이라 이유 문구만 보인다 [확인 필요]
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native';
@@ -11,6 +14,7 @@ import { COMPANION_OPTIONS, ERROR_LABEL, MODE_LABEL, REASON_LABEL, THEME_OPTIONS
 import { usePlace } from '../lib/place_context';
 import { Companion, getTodayRoutes, Theme } from '../lib/server_api';
 import { CONTENT } from '../components/phone_column';
+import { EmptyState } from '../components/empty_state';
 
 
 export default function TodayScreen() {
@@ -23,6 +27,7 @@ export default function TodayScreen() {
   const [error, setError] = useState<string | null>(null);
   const [empty, setEmpty] = useState<string | null>(null); // 길을 하나도 못 만든 이유
   const [loading, setLoading] = useState(false);
+  const [retrying, setRetrying] = useState(false); // '코스 없음'에서 [다시 확인]을 누른 동안은 빈 화면을 유지한다
 
   const load = async () => {
     if (!place || !ageGroup) return;
@@ -53,6 +58,28 @@ export default function TodayScreen() {
         <Pressable onPress={() => router.replace('/location')}>
           <Text style={{ color: COLOR.red, fontWeight: '700' }}>위치 정하러 가기</Text>
         </Pressable>
+      </View>
+    );
+  }
+
+  // 코스 없음 (목업 '코스 없음' 상태): 고르기 화면 대신 빈 화면과 다음 할 일 두 개를 보여 준다
+  if (empty !== null || retrying) {
+    const retry = async () => {
+      setRetrying(true);
+      await load();
+      setRetrying(false);
+    };
+    return (
+      <View style={{ flex: 1, backgroundColor: COLOR.cream }}>
+        <ScreenHead title="오늘의 길" sub="하랑이가 오늘 날씨에 맞는 길 3개를 골라 줘요" backLabel="‹ 뒤로" onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={[{ padding: 16, flexGrow: 1, justifyContent: 'center' }, CONTENT]}>
+          <EmptyState
+            title="오늘 조건에 맞는 길이 아직 없어요"
+            sub={loading ? '다시 확인하는 중이에요.' : (error ? (ERROR_LABEL[error] ?? ERROR_LABEL.SERVER) : (empty ?? ''))}
+            action={{ label: loading ? '확인 중…' : '다시 확인', onPress: retry, disabled: loading }}
+            secondary={{ label: '구·군 바꾸기', onPress: () => router.push('/location_setting'), disabled: loading }}
+          />
+        </ScrollView>
       </View>
     );
   }
@@ -111,7 +138,6 @@ export default function TodayScreen() {
           </View>
         )}
         {error && <Text style={{ color: COLOR.ink }}>{ERROR_LABEL[error] ?? ERROR_LABEL.SERVER}</Text>}
-        {empty && <Text style={{ color: COLOR.ink }}>{empty}</Text>}
       </ScrollView>
     </View>
   );
