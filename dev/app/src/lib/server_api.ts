@@ -7,12 +7,12 @@ const TIMEOUT_MS = 10000;
 
 export type ApiError =
   | 'NO_SERVER_URL' | 'NETWORK' | 'TIMEOUT' | 'UNAVAILABLE' | 'NOT_FOUND' | 'INVALID' | 'RATE_LIMIT' | 'SERVER'
-  | 'UNAUTHORIZED' | 'NICKNAME_TAKEN' | 'NICKNAME_LOCKED'
+  | 'UNAUTHORIZED' | 'NICKNAME_TAKEN' | 'NICKNAME_LOCKED' | 'USERNAME_TAKEN' | 'USERNAME_LOCKED'
   | 'NOT_HOST' | 'PARTY_EXPIRED' | 'ALREADY_STARTED' | 'PARTY_FULL' | 'STALE_CANDIDATES' | 'STALE_ROUTE' | 'REFRESH_LIMIT' | 'NO_CANDIDATES';
 
 // 서버가 409로 돌려주는 오류 이름 중 앱이 구분해서 안내하는 것들
 const CONFLICT_ERRORS = [
-  'NICKNAME_TAKEN', 'NICKNAME_LOCKED', 'ALREADY_STARTED', 'PARTY_FULL',
+  'NICKNAME_TAKEN', 'NICKNAME_LOCKED', 'USERNAME_TAKEN', 'USERNAME_LOCKED', 'ALREADY_STARTED', 'PARTY_FULL',
   'STALE_CANDIDATES', 'STALE_ROUTE', 'REFRESH_LIMIT', 'NO_CANDIDATES',
 ] as const;
   export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
@@ -232,13 +232,30 @@ export function deleteAccount() {
   return request<{ deleted: boolean }>('/account/delete', { method: 'POST' });
 }
 
-// 아이디 찾기 (POST /account/find-id). 로그인 전에 쓴다. 서버는 가린 이메일만 돌려준다.
-export function findAccountId(nickname: string) {
-  return request<{ maskedEmail: string }>('/account/find-id', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nickname }),
-  });
+// 로그인 아이디 (dev/account_recovery_design_v3.md). 비밀번호와 아이디는 본문으로만 보낸다.
+const jsonPost = (body: unknown, headers: Record<string, string> = {}): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+});
+
+// 로그인 전에도 쓴다.
+export function checkUsernameAvailable(username: string) {
+  return request<{ available: boolean }>('/account/username/check', jsonPost({ username }));
+}
+
+// 아이디 로그인. 서버가 이메일을 찾아 로그인하고 토큰만 돌려준다. 틀리면 UNAUTHORIZED.
+export function loginWithUsername(username: string, password: string) {
+  return request<{ accessToken: string; refreshToken: string }>('/account/login', jsonPost({ username, password }));
+}
+
+// 내 아이디. 아직 없으면 username이 null. accessToken이 없으면 지금 세션의 토큰을 쓴다.
+export function getMyUsername(accessToken?: string) {
+  return request<{ username: string | null }>('/account/username', accessToken ? { headers: authHeaders(accessToken) } : undefined);
+}
+
+export function saveMyUsername(accessToken: string, username: string) {
+  return request<{ username: string }>('/account/username', { method: 'POST', headers: authHeaders(accessToken), body: JSON.stringify({ username }) });
 }
 
 // 닉네임이 비어 있는지 미리 확인한다. 저장할 때 서버가 한 번 더 막으므로 참고용이다.

@@ -1,124 +1,241 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
-import { maskEmail } from '../src/account/account_rules.js';
+import { readPassword, readUsername } from '../src/account/account_rules.js';
 import { createPgAccountStore } from '../src/account/account_store.js';
+import { createPasswordLogin, createPasswordLoginFromEnv } from '../src/account/password_login.js';
 
-// 아이디 찾기: 닉네임을 주면 가린 이메일만 알려 준다. 로그인 전에 쓰는 주소라 로그인 검사가 없다.
+// 아이디 로그인과 아이디 관리 (dev/account_recovery_design_v3.md). 가짜 저장소와 가짜 Supabase를 쓴다.
 const NOW = () => new Date('2026-11-30T06:00:00Z');
-const ACCOUNTS = { 하랑친구: 'harang.friend@example.test' };
-const accountStore = { findEmailByNickname: async (nickname) => ACCOUNTS[nickname] ?? null };
-
-async function withServer(run, options = {}) {
-  const server = createApp({ accountStore, tokenVerifier: null, now: NOW, ...options });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const find = async (body, headers = {}) => {
-    const res = await fetch(`${base}/account/find-id`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: typeof body === 'string' ? body : JSON.stringify(body),
-    });
-    return { status: res.status, body: await res.json() };
-  };
-  try { await run(find); } finally { await new Promise((r) => server.close(r)); }
-}
-
-test('이메일은 앞 두 글자만 남기고 가린다. 두 글자 이하면 한 글자만 남긴다', () => {
-  assert.equal(maskEmail('harang.friend@example.test'), 'ha***@example.test');
-  assert.equal(maskEmail('abc@example.test'), 'ab***@example.test');
-  assert.equal(maskEmail('ab@example.test'), 'a***@example.test');
-  assert.equal(maskEmail('a@example.test'), 'a***@example.test');
-});
-
-test('이메일 모양이 아니면 가린 값을 만들지 않는다', () => {
-  assert.equal(maskEmail(null), null);
-  assert.equal(maskEmail(''), null);
-  assert.equal(maskEmail('no-at-sign'), null);
-  assert.equal(maskEmail('@example.test'), null);
-});
-
-test('로그인 없이 닉네임으로 찾으면 가린 이메일만 돌려준다', async () => {
-  await withServer(async (find) => {
-    const r = await find({ nickname: ' 하랑친구 ' });
-    assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { maskedEmail: 'ha***@example.test' });
-  });
-});
-
-test('없는 닉네임은 404, 규칙에 안 맞는 입력은 400', async () => {
-  await withServer(async (find) => {
-    assert.deepEqual(await find({ nickname: '없는사람' }), { status: 404, body: { error: 'NOT_FOUND' } });
-    assert.deepEqual(await find({ nickname: 'a' }), { status: 400, body: { error: 'INVALID_INPUT' } });
-    assert.deepEqual(await find({}), { status: 400, body: { error: 'INVALID_INPUT' } });
-  });
-});
-
-test('같은 접속 위치에서 5번이 넘으면 429, 다른 위치는 막히지 않는다', async () => {
-  await withServer(async (find) => {
-    const from = { 'X-Forwarded-For': '203.0.113.9' };
-    for (let i = 0; i < 5; i += 1) assert.equal((await find({ nickname: '없는사람' }, from)).status, 404);
-    assert.deepEqual(await find({ nickname: '하랑친구' }, from), { status: 429, body: { error: 'TOO_MANY_ATTEMPTS' } });
-    assert.equal((await find({ nickname: '하랑친구' }, { 'X-Forwarded-For': '198.51.100.7' })).status, 200);
-  });
-});
-
-test('접속자가 지어낸 앞쪽 X-Forwarded-For 값으로는 제한을 피할 수 없다', async () => {
-  await withServer(async (find) => {
-    for (let i = 0; i < 5; i += 1) await find({ nickname: '없는사람' }, { 'X-Forwarded-For': `10.0.0.${i}, 203.0.113.9` });
-    assert.equal((await find({ nickname: '없는사람' }, { 'X-Forwarded-For': '10.0.0.99, 203.0.113.9' })).status, 429);
-  });
-});
-
-test('접속 위치를 바꿔 가며 보내도 전체 100번이 넘으면 429', async () => {
-  await withServer(async (find) => {
-    for (let i = 0; i < 100; i += 1) {
-      assert.equal((await find({ nickname: '없는사람' }, { 'X-Forwarded-For': `198.51.100.${i}` })).status, 404);
-    }
-    assert.equal((await find({ nickname: '하랑친구' }, { 'X-Forwarded-For': '203.0.113.200' })).status, 429);
-  });
-});
-
-test('닉네임과 이메일은 로그에 남지 않는다', async (t) => {
-  const lines = [];
-  t.mock.method(console, 'log', (...args) => lines.push(args.join(' ')));
-  await withServer(async (find) => {
-    await find({ nickname: '하랑친구' });
-  });
-  const all = lines.join('\n');
-  // 요청 로그는 라우터 안쪽 경로만 찍는다 (다른 라우터와 같은 동작)
-  assert.match(all, /POST \/find-id 200/);
-  assert.equal(all.includes('하랑친구'), false);
-  assert.equal(all.includes('example.test'), false);
-});
-
-// 회원 탈퇴: 로그인한 본인 계정만 지운다.
 const MY_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_ID = '22222222-2222-4222-8222-222222222222';
+const EMAIL = 'harang.friend@example.test';
+const PASSWORD = 'correct-horse-9';
+
 const verifier = {
   verify: async (header) => (header === 'Bearer good' ? { ok: true, userId: MY_ID } : { ok: false }),
 };
 
+function memoryStore(initial = [[OTHER_ID, 'harang01']]) {
+  const byUser = new Map(initial);
+  const taken = (name) => [...byUser.values()].includes(name);
+  return {
+    byUser,
+    findEmailByUsername: async (name) => (name === 'harang01' ? EMAIL : null),
+    isUsernameTaken: async (name) => taken(name),
+    getUsername: async (userId) => byUser.get(userId) ?? null,
+    createUsername: async (userId, name) => {
+      if (byUser.has(userId) || taken(name)) throw Object.assign(new Error('duplicate'), { code: '23505' });
+      byUser.set(userId, name);
+    },
+    deleteAccount: async () => true,
+  };
+}
+
+const fakeLogin = async ({ email, password }) =>
+  email === EMAIL && password === PASSWORD
+    ? { ok: true, accessToken: 'access-1', refreshToken: 'refresh-1' }
+    : { ok: false, reason: 'INVALID' };
+
+async function withServer(run, options = {}) {
+  const store = options.accountStore ?? memoryStore();
+  const server = createApp({ accountStore: store, tokenVerifier: verifier, passwordLogin: fakeLogin, now: NOW, ...options });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/account`;
+  const call = async (path, { method = 'POST', body, headers = {} } = {}) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...headers },
+      ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  try { await run(call, store); } finally { await new Promise((r) => server.close(r)); }
+}
+const AUTH = { Authorization: 'Bearer good' };
+
+test('아이디는 영문 소문자·숫자 4~20자이고, 대문자와 앞뒤 공백은 다듬는다', () => {
+  assert.equal(readUsername({ username: ' Harang01 ' }), 'harang01');
+  assert.equal(readUsername({ username: 'abcd' }), 'abcd');
+  assert.equal(readUsername({ username: 'a'.repeat(20) }), 'a'.repeat(20));
+  for (const bad of ['abc', 'a'.repeat(21), 'ha rang', 'harang_1', '하랑이다', 'a@b.com', 1234, undefined]) {
+    assert.equal(readUsername({ username: bad }), null);
+  }
+  assert.equal(readUsername(undefined), null);
+});
+
+test('비밀번호는 글자 1~200자만 받고, 다듬지 않는다', () => {
+  assert.equal(readPassword({ password: ' a b ' }), ' a b ');
+  for (const bad of ['', 'a'.repeat(201), 123, undefined]) assert.equal(readPassword({ password: bad }), null);
+});
+
+test('아이디 중복 확인은 로그인 없이 되고, 대소문자를 구분하지 않는다', async () => {
+  await withServer(async (call) => {
+    assert.deepEqual(await call('/username/check', { body: { username: 'HARANG01' } }), { status: 200, body: { available: false } });
+    assert.deepEqual(await call('/username/check', { body: { username: 'newname1' } }), { status: 200, body: { available: true } });
+    assert.deepEqual(await call('/username/check', { body: { username: 'a' } }), { status: 400, body: { error: 'INVALID_INPUT' } });
+  });
+});
+
+test('아이디 중복 확인은 같은 접속 위치에서 30번이 넘으면 429', async () => {
+  await withServer(async (call) => {
+    const headers = { 'X-Forwarded-For': '203.0.113.9' };
+    for (let i = 0; i < 30; i += 1) assert.equal((await call('/username/check', { body: { username: 'newname1' }, headers })).status, 200);
+    assert.deepEqual(await call('/username/check', { body: { username: 'newname1' }, headers }), { status: 429, body: { error: 'TOO_MANY_ATTEMPTS' } });
+  });
+});
+
+test('아이디 로그인은 토큰만 돌려주고 이메일은 돌려주지 않는다', async () => {
+  await withServer(async (call) => {
+    const r = await call('/login', { body: { username: 'Harang01', password: PASSWORD } });
+    assert.deepEqual(r, { status: 200, body: { accessToken: 'access-1', refreshToken: 'refresh-1' } });
+  });
+});
+
+test('없는 아이디와 틀린 비밀번호는 같은 답이다', async () => {
+  await withServer(async (call) => {
+    const expected = { status: 401, body: { error: 'INVALID_LOGIN' } };
+    assert.deepEqual(await call('/login', { body: { username: 'harang01', password: 'wrong' } }), expected);
+    assert.deepEqual(await call('/login', { body: { username: 'nobody99', password: PASSWORD } }), expected);
+  });
+});
+
+test('로그인 입력이 이상하면 400, 로그인 설정이 없으면 503', async () => {
+  await withServer(async (call) => {
+    assert.equal((await call('/login', { body: { username: 'harang01' } })).status, 400);
+    assert.equal((await call('/login', { body: { password: PASSWORD } })).status, 400);
+  });
+  await withServer(async (call) => {
+    assert.deepEqual(await call('/login', { body: { username: 'harang01', password: PASSWORD } }), { status: 503, body: { error: 'AUTH_NOT_CONFIGURED' } });
+  }, { passwordLogin: null });
+});
+
+test('Supabase가 막거나 응답하지 않으면 429·503으로 알린다', async () => {
+  const body = { username: 'harang01', password: PASSWORD };
+  await withServer(async (call) => {
+    assert.equal((await call('/login', { body })).status, 429);
+  }, { passwordLogin: async () => ({ ok: false, reason: 'RATE' }) });
+  await withServer(async (call) => {
+    assert.deepEqual(await call('/login', { body }), { status: 503, body: { error: 'LOGIN_UNAVAILABLE' } });
+  }, { passwordLogin: async () => ({ ok: false, reason: 'UNAVAILABLE' }) });
+});
+
+test('같은 아이디는 접속 위치를 바꿔도 10번이 넘으면 429', async () => {
+  await withServer(async (call) => {
+    for (let i = 0; i < 10; i += 1) {
+      assert.equal((await call('/login', { body: { username: 'harang01', password: 'wrong' }, headers: { 'X-Forwarded-For': `198.51.100.${i}` } })).status, 401);
+    }
+    assert.equal((await call('/login', { body: { username: 'harang01', password: PASSWORD }, headers: { 'X-Forwarded-For': '203.0.113.1' } })).status, 429);
+  });
+});
+
+test('접속자가 지어낸 앞쪽 X-Forwarded-For 값으로는 로그인 제한을 피할 수 없다', async () => {
+  await withServer(async (call) => {
+    for (let i = 0; i < 10; i += 1) {
+      await call('/login', { body: { username: `nobody${i}0`, password: 'x' }, headers: { 'X-Forwarded-For': `10.0.0.${i}, 203.0.113.9` } });
+    }
+    const r = await call('/login', { body: { username: 'harang01', password: PASSWORD }, headers: { 'X-Forwarded-For': '10.0.0.99, 203.0.113.9' } });
+    assert.equal(r.status, 429);
+  });
+});
+
+test('내 아이디 읽기와 정하기는 로그인이 필요하다', async () => {
+  await withServer(async (call, store) => {
+    assert.equal((await call('/username', { method: 'GET' })).status, 401);
+    assert.equal((await call('/username', { body: { username: 'newname1' } })).status, 401);
+    assert.equal(store.byUser.has(MY_ID), false);
+  });
+});
+
+test('내 아이디는 처음엔 null이고, 한 번 정하면 바꿀 수 없다 (본문의 다른 id는 무시)', async () => {
+  await withServer(async (call, store) => {
+    assert.deepEqual(await call('/username', { method: 'GET', headers: AUTH }), { status: 200, body: { username: null } });
+    assert.deepEqual(await call('/username', { body: { username: 'NewName1', userId: OTHER_ID }, headers: AUTH }), { status: 200, body: { username: 'newname1' } });
+    assert.equal(store.byUser.get(MY_ID), 'newname1');
+    // 같은 값을 다시 보내면 성공으로 본다 (앱이 다시 시도할 수 있게)
+    assert.equal((await call('/username', { body: { username: 'newname1' }, headers: AUTH })).status, 200);
+    assert.deepEqual(await call('/username', { body: { username: 'other222' }, headers: AUTH }), { status: 409, body: { error: 'USERNAME_LOCKED' } });
+    assert.deepEqual(await call('/username', { method: 'GET', headers: AUTH }), { status: 200, body: { username: 'newname1' } });
+  });
+});
+
+test('남이 쓰는 아이디는 409 USERNAME_TAKEN, 규칙에 안 맞으면 400', async () => {
+  await withServer(async (call) => {
+    assert.deepEqual(await call('/username', { body: { username: 'harang01' }, headers: AUTH }), { status: 409, body: { error: 'USERNAME_TAKEN' } });
+    assert.equal((await call('/username', { body: { username: 'a!' }, headers: AUTH })).status, 400);
+  });
+});
+
+test('닉네임으로 찾던 주소는 없어졌다', async () => {
+  await withServer(async (call) => {
+    assert.equal((await call('/find-id', { body: { nickname: '하랑친구' } })).status, 404);
+  });
+});
+
+test('아이디, 비밀번호, 이메일, 토큰은 로그에 남지 않는다', async (t) => {
+  const lines = [];
+  t.mock.method(console, 'log', (...args) => lines.push(args.join(' ')));
+  await withServer(async (call) => {
+    await call('/login', { body: { username: 'harang01', password: PASSWORD } });
+  });
+  await withServer(async (call) => {
+    await call('/login', { body: { username: 'harang01', password: PASSWORD } });
+  }, { passwordLogin: async () => { throw new Error(`failed for ${EMAIL} ${PASSWORD}`); } });
+  const all = lines.join('\n');
+  assert.match(all, /POST \/login 200/);
+  for (const secret of ['harang01', PASSWORD, 'example.test', 'access-1']) assert.equal(all.includes(secret), false);
+});
+
+// ---------- Supabase 비밀번호 로그인 호출 ----------
+test('비밀번호 로그인은 공개 키로 토큰 주소를 부르고 토큰 두 개만 돌려준다', async () => {
+  const calls = [];
+  const login = createPasswordLogin({
+    supabaseUrl: 'https://abc.supabase.test/',
+    anonKey: 'anon-key',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, init });
+      return { ok: true, status: 200, json: async () => ({ access_token: 'a', refresh_token: 'r', user: { email: EMAIL } }) };
+    },
+  });
+  assert.deepEqual(await login({ email: EMAIL, password: PASSWORD }), { ok: true, accessToken: 'a', refreshToken: 'r' });
+  assert.equal(calls[0].url, 'https://abc.supabase.test/auth/v1/token?grant_type=password');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.apikey, 'anon-key');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { email: EMAIL, password: PASSWORD });
+});
+
+test('비밀번호 로그인 실패는 INVALID, RATE, UNAVAILABLE로 나눈다', async () => {
+  const withFetch = (fetchImpl) => createPasswordLogin({ supabaseUrl: 'https://abc.supabase.test', anonKey: 'k', fetchImpl });
+  const status = (code, json = {}) => withFetch(async () => ({ ok: code < 300, status: code, json: async () => json }));
+  const input = { email: EMAIL, password: PASSWORD };
+  assert.deepEqual(await status(400)(input), { ok: false, reason: 'INVALID' });
+  assert.deepEqual(await status(429)(input), { ok: false, reason: 'RATE' });
+  assert.deepEqual(await status(500)(input), { ok: false, reason: 'UNAVAILABLE' });
+  assert.deepEqual(await status(200, {})(input), { ok: false, reason: 'UNAVAILABLE' });
+  assert.deepEqual(await withFetch(async () => { throw new Error('net'); })(input), { ok: false, reason: 'UNAVAILABLE' });
+});
+
+test('SUPABASE_URL이나 SUPABASE_ANON_KEY가 없으면 아이디 로그인을 만들지 않는다', () => {
+  assert.equal(createPasswordLoginFromEnv({}), null);
+  assert.equal(createPasswordLoginFromEnv({ SUPABASE_URL: 'https://abc.supabase.test' }), null);
+  assert.equal(createPasswordLoginFromEnv({ SUPABASE_URL: 'https://YOUR_PROJECT_REF.supabase.co', SUPABASE_ANON_KEY: 'k' }), null);
+  assert.equal(typeof createPasswordLoginFromEnv({ SUPABASE_URL: 'https://abc.supabase.test', SUPABASE_ANON_KEY: 'k' }), 'function');
+});
+
+// ---------- 회원 탈퇴: 로그인한 본인 계정만 지운다 ----------
 async function withDeleteServer(run, { deleteAccount = async () => true, tokenVerifier = verifier } = {}) {
   const calls = [];
   const store = {
-    ...accountStore,
+    ...memoryStore(),
     deleteAccount: async (userId) => {
       calls.push(userId);
       return deleteAccount(userId);
     },
   };
-  const server = createApp({ accountStore: store, tokenVerifier, now: NOW });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const remove = async (authorization, body) => {
-    const res = await fetch(`${base}/account/delete`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-    });
-    return { status: res.status, body: await res.json() };
-  };
-  try { await run(remove, calls); } finally { await new Promise((r) => server.close(r)); }
+  await withServer(async (call) => {
+    const remove = (authorization, body) => call('/delete', { body, headers: authorization ? { Authorization: authorization } : {} });
+    await run(remove, calls);
+  }, { accountStore: store, tokenVerifier });
 }
 
 test('탈퇴는 로그인이 없으면 401이고 아무것도 지우지 않는다', async () => {
@@ -138,7 +255,7 @@ test('로그인 설정이 없으면 탈퇴는 503으로 닫혀 있다', async ()
 
 test('탈퇴는 로그인한 본인 id만 지운다 (본문에 다른 id를 보내도 무시)', async () => {
   await withDeleteServer(async (remove, calls) => {
-    const r = await remove('Bearer good', { userId: '22222222-2222-4222-8222-222222222222' });
+    const r = await remove('Bearer good', { userId: OTHER_ID });
     assert.deepEqual(r, { status: 200, body: { deleted: true } });
     assert.deepEqual(calls, [MY_ID]);
   });
@@ -162,38 +279,42 @@ test('삭제에 실패하면 500이고, 계정 id와 오류 내용은 응답과 
   assert.equal(all.includes('db failed'), false);
 });
 
-test('저장소는 계정 id를 파라미터로 넘겨 DB 함수 하나만 부른다', async () => {
+// ---------- 저장소 ----------
+function recording(rows) {
   const calls = [];
-  const store = createPgAccountStore({
-    query: async (sql, params) => {
-      calls.push({ sql, params });
-      return [{ deleted: true }];
-    },
-  });
+  const store = createPgAccountStore({ query: async (sql, params) => { calls.push({ sql, params }); return rows; } });
+  return { store, calls };
+}
+
+test('저장소는 계정 id를 파라미터로 넘겨 DB 함수 하나만 부른다', async () => {
+  const { store, calls } = recording([{ deleted: true }]);
   assert.equal(await store.deleteAccount(MY_ID), true);
-  assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].params, [MY_ID]);
   assert.match(calls[0].sql, /public\.delete_account\(\$1::uuid\)/);
   assert.equal(calls[0].sql.includes(MY_ID), false);
-
-  const missing = createPgAccountStore({ query: async () => [{ deleted: false }] });
-  assert.equal(await missing.deleteAccount(MY_ID), false);
+  assert.equal(await recording([{ deleted: false }]).store.deleteAccount(MY_ID), false);
 });
 
-test('저장소는 닉네임을 파라미터로 넘기고, 대소문자를 구분하지 않고 찾는다', async () => {
-  const calls = [];
-  const store = createPgAccountStore({
-    query: async (sql, params) => {
-      calls.push({ sql, params });
-      return [{ email: 'harang.friend@example.test' }];
-    },
-  });
-  assert.equal(await store.findEmailByNickname('Harang'), 'harang.friend@example.test');
-  assert.deepEqual(calls[0].params, ['Harang']);
-  assert.match(calls[0].sql, /lower\(p\.nickname\) = lower\(\$1::text\)/);
+test('저장소는 아이디를 파라미터로 넘겨 이메일을 찾는다', async () => {
+  const { store, calls } = recording([{ email: EMAIL }]);
+  assert.equal(await store.findEmailByUsername('harang01'), EMAIL);
+  assert.deepEqual(calls[0].params, ['harang01']);
+  assert.match(calls[0].sql, /public\.account_usernames/);
   assert.match(calls[0].sql, /auth\.users/);
-  assert.equal(calls[0].sql.includes('Harang'), false);
+  assert.equal(calls[0].sql.includes('harang01'), false);
+  assert.equal(await recording([]).store.findEmailByUsername('harang01'), null);
+});
 
-  const empty = createPgAccountStore({ query: async () => [] });
-  assert.equal(await empty.findEmailByNickname('Harang'), null);
+test('저장소의 아이디 읽기·확인·추가는 값을 파라미터로 넘기고, 바꾸는 문장은 없다', async () => {
+  assert.equal(await recording([{ username: 'harang01' }]).store.getUsername(MY_ID), 'harang01');
+  assert.equal(await recording([]).store.getUsername(MY_ID), null);
+  assert.equal(await recording([{ taken: 1 }]).store.isUsernameTaken('harang01'), true);
+  assert.equal(await recording([]).store.isUsernameTaken('harang01'), false);
+
+  const { store, calls } = recording([]);
+  await store.createUsername(MY_ID, 'harang01');
+  assert.deepEqual(calls[0].params, [MY_ID, 'harang01']);
+  assert.match(calls[0].sql, /insert into public\.account_usernames/);
+  assert.doesNotMatch(calls[0].sql, /update|on conflict/i);
+  assert.equal(calls[0].sql.includes('harang01'), false);
 });

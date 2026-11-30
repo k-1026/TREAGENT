@@ -2,67 +2,118 @@
  * [find_id.tsx] 아이디 찾기 화면 (주소: /find_id)
  *
  * 역할
- *  - 닉네임을 받아 서버(POST /account/find-id)에 묻고, 가린 이메일(예: ab***@example.com)을 보여 준다.
- *  - 아이디는 가입한 이메일이다. 앱은 DB를 직접 읽지 않고, 전체 이메일은 앱에 오지 않는다.
+ *  - 가입한 이메일로 코드를 보내 본인을 확인한 뒤, 그 계정의 아이디를 보여 주고 바로 로그아웃한다.
+ *  - Supabase의 Magic Link 메일 템플릿에 {{ .Token }}(코드)이 있어야 한다 (dev/account_recovery_design_v3.md).
+ *
+ * 상태
+ *  - step : 'email'(이메일 입력) | 'code'(코드 입력) | 'done'(아이디 표시)
+ *
+ * 동작 순서
+ *  1) signInWithOtp()로 코드를 보낸다 (shouldCreateUser: false라 새 계정은 만들지 않는다).
+ *     가입하지 않은 주소여도 같은 안내를 보여 가입 여부를 드러내지 않는다.
+ *  2) verifyOtp()로 코드를 확인하면 로그인 상태가 된다. 서버에서 내 아이디를 읽는다.
+ *  3) 이 기기에서만 로그아웃한다 (scope: 'local'. 다른 기기의 로그인은 그대로 둔다).
  *
  * 주의
- *  - 닉네임을 정하지 않은 계정은 찾을 수 없다.
- *  - 닉네임과 결과는 console.log로 출력하지 않는다.
+ *  - 코드를 확인하면 로그인 상태가 된다. 그래서 _layout.tsx는 이 화면에서 자동 이동을 하지 않는다.
+ *  - 이메일, 코드, 아이디는 console.log로 출력하지 않는다.
  */
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { ERROR_LABEL } from '../lib/labels';
-import { checkNickname, NICKNAME_MAX, NICKNAME_MIN } from '../lib/profile';
-import { findAccountId } from '../lib/server_api';
+import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
+import { getMyUsername } from '../lib/server_api';
+import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
 export default function FindIdScreen() {
-  const [nickname, setNickname] = useState('');
+  const [step, setStep] = useState<'email' | 'code' | 'done'>('email');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
 
-  const onFind = async () => {
-    const nick = checkNickname(nickname);
-    if (!nick.ok || nick.value === null) {
-      setNotice({ tone: 'error', text: `닉네임은 한글, 영문, 숫자, 밑줄로 ${NICKNAME_MIN}~${NICKNAME_MAX}자예요.` });
-      return;
-    }
+  const sendCode = async () => {
     setSubmitting(true);
     setNotice(null);
-    const r = await findAccountId(nick.value);
-    setSubmitting(false);
-    if (r.ok) {
-      setNotice({ tone: 'ok', text: `가입한 아이디는 ${r.data.maskedEmail} 이에요.` });
-    } else if (r.error === 'NOT_FOUND') {
-      setNotice({ tone: 'error', text: '그 닉네임의 계정을 찾지 못했어요.' });
-    } else if (r.error === 'RATE_LIMIT') {
-      setNotice({ tone: 'error', text: '너무 자주 확인했어요. 잠시 뒤 다시 해 주세요.' });
+    const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+    // 가입하지 않은 주소는 'otp_disabled'(422)로 온다. 가입한 주소와 같은 안내를 보여 준다.
+    if (error && error.code !== 'otp_disabled') {
+      setNotice({ tone: 'error', text: error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.' });
     } else {
-      setNotice({ tone: 'error', text: ERROR_LABEL[r.error] ?? ERROR_LABEL.SERVER });
+      setStep('code');
+      setCode('');
+      setNotice({ tone: 'ok', text: '가입한 주소라면 코드를 보냈어요. 메일을 확인해 주세요.' });
     }
+    setSubmitting(false);
+  };
+
+  const showId = async () => {
+    setSubmitting(true);
+    setNotice(null);
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+    if (error) {
+      setNotice({ tone: 'error', text: CODE_WRONG });
+      setSubmitting(false);
+      return;
+    }
+    const r = await getMyUsername();
+    await supabase.auth.signOut({ scope: 'local' });
+    setSubmitting(false);
+    if (!r.ok) {
+      setStep('email'); // 코드는 한 번만 쓸 수 있어 처음부터 다시 한다
+      setNotice({ tone: 'error', text: `${ERROR_LABEL[r.error] ?? ERROR_LABEL.SERVER}. 코드를 다시 받아 주세요.` });
+      return;
+    }
+    setStep('done');
+    setNotice({
+      tone: 'ok',
+      text: r.data.username
+        ? `가입한 아이디는 ${r.data.username} 이에요.`
+        : '이 계정은 아직 아이디가 없어요. 이메일로 로그인하면 아이디를 정할 수 있어요.',
+    });
   };
 
   return (
-    <AuthFrame title="아이디 찾기" subtitle="닉네임으로 찾기">
-      <PxInput
-        placeholder="닉네임"
-        value={nickname}
-        onChangeText={(t) => {
-          setNickname(t);
-          setNotice(null);
-        }}
-        autoCapitalize="none"
-        autoCorrect={false}
-        maxLength={NICKNAME_MAX}
-      />
+    <AuthFrame title="아이디 찾기" subtitle="이메일로 찾기">
+      {step === 'email' && (
+        <PxInput
+          placeholder="가입한 이메일"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          autoCorrect={false}
+        />
+      )}
+      {step === 'code' && (
+        <PxInput
+          placeholder={CODE_PLACEHOLDER}
+          value={code}
+          onChangeText={setCode}
+          keyboardType="number-pad"
+          maxLength={CODE_MAX}
+          autoCorrect={false}
+        />
+      )}
 
       {notice && <PxMessage tone={notice.tone}>{notice.text}</PxMessage>}
 
-      <PxButton label={submitting ? '찾는 중...' : '찾기'} onPress={onFind} disabled={submitting || nickname.trim().length === 0} />
+      {step === 'email' && (
+        <PxButton label={submitting ? '보내는 중...' : '코드 받기'} onPress={sendCode} disabled={submitting || email.trim().length === 0} />
+      )}
+      {step === 'code' && (
+        <>
+          <PxButton label={submitting ? '확인하는 중...' : '아이디 확인'} onPress={showId} disabled={submitting || code.trim().length === 0} />
+          <Pressable onPress={sendCode} disabled={submitting}>
+            <Text style={styles.link}>코드 다시 받기</Text>
+          </Pressable>
+        </>
+      )}
 
       <Link href="/login" style={styles.link}>
         로그인으로 돌아가기
@@ -70,13 +121,10 @@ export default function FindIdScreen() {
       <Link href="/forgot_password" style={styles.link}>
         비밀번호 찾기
       </Link>
-
-      <Text style={styles.note}>아이디는 가입한 이메일이에요. 닉네임을 정한 계정만 찾을 수 있어요.</Text>
     </AuthFrame>
   );
 }
 
 const styles = StyleSheet.create({
   link: { color: COLOR.redDark, fontWeight: '700', fontSize: 13, textAlign: 'center', padding: 8 },
-  note: { fontSize: 12, color: COLOR.muted, lineHeight: 17 },
 });

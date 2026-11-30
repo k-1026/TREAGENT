@@ -202,3 +202,4 @@ file_name,title,type,location,collected_date,collector,source_url,license,notes
 "../dev/account_recovery_design_v1.md","계정 찾기·비밀번호 변경 설계 v1","산업","daegu","2026-11-30","Claude Sonnet 5.5","Supabase 공식 문서, Supabase auth 로그, dev/ 코드","해당 없음 (팀 정리본)","태그: 운영;이용흐름. 대시보드 설정과 실제 메일 시험은 미확인"
 "../dev/account_delete_design_v1.md","회원 탈퇴 설계 v1","산업","daegu","2026-11-30","Claude Sonnet 5.5","Supabase 공식 문서, 공유 DB 구조 조회, dev/ 코드","해당 없음 (팀 정리본)","태그: 운영;이용흐름. SQL 실행과 실제 DB 삭제는 미확인"
 "../dev/account_recovery_design_v2.md","계정 찾기·비밀번호 변경 설계 v2 (비밀번호 찾기를 메일 링크 방식으로 변경)","산업","daegu","2026-11-30","Claude Sonnet 5.5","Supabase 공지·공식 문서, dev/ 코드","해당 없음 (팀 정리본)","태그: 운영;이용흐름. 실제 메일 시험은 미확인"
+"../dev/account_recovery_design_v3.md","가입·계정 찾기 설계 v3 (아이디 추가, 메일 코드 방식)","산업","daegu","2026-11-30","Claude Sonnet 5.5","Supabase 공식 문서·공지, Google 문서, Supabase auth 로그, dev/ 코드","해당 없음 (팀 정리본)","태그: 운영;이용흐름. SMTP 설정, SQL 실행, 실제 메일 시험은 미확인"

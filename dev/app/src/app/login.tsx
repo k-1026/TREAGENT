@@ -2,23 +2,24 @@
  * [login.tsx] 로그인 화면 (주소: /login)
  *
  * 역할
- *  - 이메일과 비밀번호를 받아 Supabase에 로그인을 요청한다.
+ *  - 아이디 또는 이메일과 비밀번호를 받아 로그인한다.
  *  - 모양은 목업(storyboard/app_login_region_mockup_v1.html ②)을 따른다. (auth_ui.tsx 부품 사용)
  *
  * 상태
- *  - email, password : 입력값
- *  - submitting      : 요청 중이면 true (버튼 중복 클릭 방지)
- *  - errorMessage    : 실패했을 때 보여 줄 문구
+ *  - id, password : 입력값 (id는 아이디 또는 이메일)
+ *  - submitting   : 요청 중이면 true (버튼 중복 클릭 방지)
+ *  - errorMessage : 실패했을 때 보여 줄 문구
  *
  * 동작 순서
- *  1) 버튼을 누르면 submitting을 켜고 signInWithPassword를 호출한다.
- *  2) 실패하면 오류 문구를 보여 준다.
- *  3) 성공하면 열쇠 돌리기 연출을 켠다 (목업 ② 로그인 성공, key_overlay.tsx).
- *     화면 이동은 여기서 하지 않는다. session이 바뀌면 _layout.tsx가 홈으로 보낸다.
+ *  1) '@'가 있으면 이메일로 보고 Supabase에 바로 로그인한다.
+ *  2) 없으면 아이디로 보고 서버(POST /account/login)에서 토큰을 받아 setSession()으로 로그인한다.
+ *  3) 실패하면 오류 문구를 보여 준다.
+ *  4) 성공하면 열쇠 돌리기 연출을 켠다 (목업 ② 로그인 성공, key_overlay.tsx).
+ *     화면 이동은 여기서 하지 않는다. session이 바뀌면 _layout.tsx가 다음 화면으로 보낸다.
  *
  * 주의
  *  - 비밀번호와 입력값은 console.log로 출력하지 않는다.
- *  - 오류 문구는 이메일/비밀번호 중 어느 쪽이 틀렸는지 알려 주지 않는다.
+ *  - 오류 문구는 아이디(이메일)/비밀번호 중 어느 쪽이 틀렸는지 알려 주지 않는다.
  */
 import { useState } from 'react';
 import { Link } from 'expo-router';
@@ -27,9 +28,37 @@ import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useKeyOverlay } from '../components/key_overlay';
+import { ERROR_LABEL } from '../lib/labels';
+import { loginWithUsername } from '../lib/server_api';
+import { readUsername } from '../lib/username';
+
+const WRONG = '아이디(이메일) 또는 비밀번호를 확인해 주세요.';
+const TOO_MANY = '로그인을 너무 많이 시도했어요. 잠시 뒤 다시 해 주세요.';
+
+// 로그인에 성공하면 null, 실패하면 보여 줄 문구
+async function signInWithEmail(email: string, password: string): Promise<string | null> {
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (!error) return null;
+  if (error.code === 'email_not_confirmed') return '메일 인증이 끝나지 않았어요. [계정이 없어요]에서 같은 이메일로 다시 가입하면 코드를 다시 보내요.';
+  return error.status === 429 ? TOO_MANY : WRONG;
+}
+
+async function signInWithUsername(raw: string, password: string): Promise<string | null> {
+  const username = readUsername(raw);
+  if (!username) return WRONG;
+  const r = await loginWithUsername(username, password);
+  if (!r.ok) {
+    if (r.error === 'UNAUTHORIZED' || r.error === 'INVALID') return WRONG;
+    if (r.error === 'RATE_LIMIT') return TOO_MANY;
+    if (r.error === 'UNAVAILABLE') return '지금은 아이디로 로그인할 수 없어요. 이메일로 로그인해 주세요.';
+    return ERROR_LABEL[r.error] ?? ERROR_LABEL.SERVER;
+  }
+  const { error } = await supabase.auth.setSession({ access_token: r.data.accessToken, refresh_token: r.data.refreshToken });
+  return error ? ERROR_LABEL.SERVER : null;
+}
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
+  const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -39,26 +68,26 @@ export default function LoginScreen() {
     setSubmitting(true);
     setErrorMessage('');
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const value = id.trim();
+    const problem = value.includes('@') ? await signInWithEmail(value, password) : await signInWithUsername(value, password);
 
-    if (error) {
-      setErrorMessage('이메일 또는 비밀번호를 확인해 주세요.');
+    if (problem) {
+      setErrorMessage(problem);
     } else {
       keyOverlay.play();
     }
     setSubmitting(false);
   };
 
-  const disabled = submitting || email.length === 0 || password.length === 0;
+  const disabled = submitting || id.trim().length === 0 || password.length === 0;
 
   return (
     <AuthFrame title="바람 장부 열기" subtitle="로그인">
       <PxInput
-        placeholder="이메일"
-        value={email}
-        onChangeText={setEmail}
+        placeholder="아이디 또는 이메일"
+        value={id}
+        onChangeText={setId}
         autoCapitalize="none"
-        keyboardType="email-address"
         autoCorrect={false}
       />
       <PxInput
@@ -86,7 +115,7 @@ export default function LoginScreen() {
         </Link>
       </View>
 
-      <Text style={styles.note}>이메일과 비밀번호만 받아요. 입력한 값은 기록하지 않아요.</Text>
+      <Text style={styles.note}>입력한 값은 기록하지 않아요.</Text>
     </AuthFrame>
   );
 }

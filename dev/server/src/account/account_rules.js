@@ -1,10 +1,19 @@
-// 아이디(이메일)를 알려 줄 때는 전체를 보여 주지 않는다.
-// 앞 두 글자만 남긴다. 이름 부분이 두 글자 이하면 한 글자만 남긴다. 이메일 모양이 아니면 null.
-export function maskEmail(email) {
-  if (typeof email !== 'string') return null;
-  const at = email.lastIndexOf('@');
-  if (at < 1 || at === email.length - 1) return null;
-  const name = email.slice(0, at);
-  const shown = name.slice(0, name.length > 2 ? 2 : 1);
-  return `${shown}***${email.slice(at)}`;
+// 아이디 규칙: 영문 소문자·숫자 4~20자. create_account_usernames.sql의 check, 앱 username.ts와 같은 규칙이다.
+// 한쪽을 바꾸면 모두 바꾼다. [확인 필요] 팀 확인 전
+export const USERNAME_PATTERN = /^[a-z0-9]{4,20}$/;
+const PASSWORD_MAX = 200;
+
+// 본문 { username }을 검사한다. 대문자와 앞뒤 공백은 다듬고, 규칙에 안 맞으면 null.
+export function readUsername(body) {
+  const { username } = body ?? {};
+  if (typeof username !== 'string') return null;
+  const t = username.trim().toLowerCase();
+  return USERNAME_PATTERN.test(t) ? t : null;
+}
+
+// 본문 { password }를 검사한다. 비밀번호는 다듬지 않는다. 길이가 이상하면 null.
+export function readPassword(body) {
+  const { password } = body ?? {};
+  if (typeof password !== 'string' || password.length === 0 || password.length > PASSWORD_MAX) return null;
+  return password;
 }
