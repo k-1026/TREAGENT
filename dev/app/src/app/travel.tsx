@@ -1,6 +1,6 @@
 // 여행 지도 (주소: /travel) — 목업 "여행 지도 (S-05)" + 길 안내.
 // 내 위치는 처음 경로를 받을 때와 "새 경로 보기"를 누를 때만 서버로 보낸다. 걷는 동안의 위치는 기기 안에서만 쓴다.
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Pressable, Text, Vibration, View } from 'react-native';
 import { CoursePlacesCard } from '../components/course_places_card';
@@ -10,7 +10,7 @@ import { TmapView } from '../components/tmap_view';
 import { ArrivedSheet, ArriveFailKind, ArriveFailSheet, CutSheet } from '../components/travel_sheets';
 import { getStamps } from '../lib/agents_api';
 import { getCurrentLocation } from '../lib/location';
-import { getWalk, WalkPlace, WalkResult } from '../lib/server_api';
+import { getPlaceStatus, getWalk, WalkPlace, WalkResult } from '../lib/server_api';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import type { MapState } from '../lib/tmap_html';
 import { useToday } from '../lib/today_context';
@@ -25,6 +25,7 @@ const OFF_ROUTE_SEC = 10; // 이 시간 동안 계속 벗어나 있으면 새 �
 const SNOOZE_SEC = 60; // "그대로 가기"를 누르면 이 시간 동안 다시 묻지 않는다
 const ARRIVE_M = 50; // 장소에서 이 거리 안이면 도착으로 본다 (서버 미션 반경 100m보다 좁게)
 const SIM_STEP_M = 15; // 시뮬레이션에서 1초마다 걷는 거리
+const STATUS_CHECK_MS = 60_000; // 여행 중 장소 운영 상태를 다시 묻는 간격 (서버도 장소 목록을 최대 5분 기억한다)
 
 type Phase =
   | { name: 'loading' }
@@ -45,6 +46,9 @@ const minText = (sec: number) => `${Math.max(1, Math.round(sec / 60))}분`;
 export default function TravelScreen() {
   const today = useToday();
   const route = today.chosen !== null ? today.result?.routes?.[today.chosen] : undefined;
+  // 개발 중 미리보기: ?paused=1 이면 다음 장소를 일시 중단으로 본다 (운영자 웹에서 바꾸지 않고 화면만 확인)
+  const params = useLocalSearchParams<{ paused?: string }>();
+  const devPaused = __DEV__ && params.paused === '1';
   const [phase, setPhase] = useState<Phase>({ name: 'loading' });
   const [attempt, setAttempt] = useState(0); // "다시 시도"를 누르면 늘어난다
   const [full, setFull] = useState(false); // 확대(전체 화면) 모드
@@ -76,6 +80,26 @@ export default function TravelScreen() {
   const routeIds = route?.places.map((p) => p.id).join('|') ?? '';
   const { markReached } = today;
   const reached = today.visit?.key === routeIds ? today.visit.count : 0; // 도착한 장소 수
+
+  // 다음 장소 일시 중단 (목업 travel_map_mockup_v1.html "다음 장소 일시 중단"): 운영자가 장소를 paused로 바꾸면
+  // 안내 띠와 [대체 길 보기]를 띄우고, 그 장소의 도착 확인을 막는다. 화면을 보는 동안 STATUS_CHECK_MS마다 다시 묻는다.
+  // 서버를 못 읽으면 직전 값을 그대로 둔다 (추측해서 막지 않는다).
+  const nextId = route && reached < route.places.length ? route.places[reached].id : null;
+  const [pausedIds, setPausedIds] = useState<ReadonlySet<string>>(new Set());
+  useFocusEffect(
+    useCallback(() => {
+      if (!nextId) return;
+      let alive = true;
+      const check = () => getPlaceStatus([nextId]).then((r) => {
+        if (!alive || !r.ok) return;
+        setPausedIds(new Set(r.data.filter((p) => p.status === 'paused').map((p) => p.id)));
+      });
+      check();
+      const timer = setInterval(check, STATUS_CHECK_MS);
+      return () => { alive = false; clearInterval(timer); };
+    }, [nextId]),
+  );
+  const nextPaused = !!nextId && (devPaused || pausedIds.has(nextId));
   // 화면에 돌아올 때마다 서버 도장 장부를 읽는다. 앞에서부터 도장이 이어진 만큼은 도착한 것으로도 센다. 서버를 못 읽으면 그대로 둔다.
   useFocusEffect(
     useCallback(() => {
@@ -206,8 +230,8 @@ export default function TravelScreen() {
   // 도착 자동 감지: 이 화면을 보는 중에 다음 장소에서 ARRIVE_M 안으로 들어오면 도착으로 본다. 창이 떠 있으면 닫힌 뒤에 본다.
   const nearNext = !!me && !!all && reached < all.length && all[reached].id === route?.places[reached]?.id && distM(me, all[reached]) <= ARRIVE_M;
   useEffect(() => {
-    if (nearNext && onScreen && arrivedAt === null && !sheet) arrive(reached);
-  }, [nearNext, onScreen, arrivedAt, sheet, reached, arrive]);
+    if (nearNext && !nextPaused && onScreen && arrivedAt === null && !sheet) arrive(reached);
+  }, [nearNext, nextPaused, onScreen, arrivedAt, sheet, reached, arrive]);
 
   // 길 안내를 시작할 때 내 위치를 아직 못 읽었다면(첫 장소부터 잡힌 경로), 위치가 잡힌 뒤 한 번 내 위치에서 다시 잡는다.
   const lateTried = useRef(false);
@@ -241,7 +265,7 @@ export default function TravelScreen() {
 
   // [도착 확인하기]: 자동으로 안 잡힐 때 직접 누른다. 기기에서 내 위치와 장소의 거리를 잰다.
   const onArrive = () => {
-    if (!all || reached >= all.length) return;
+    if (!all || reached >= all.length || nextPaused) return; // 일시 중단된 장소는 도착 확인을 하지 않는다
     if (!me) {
       setArriveFail({ kind: denied ? 'denied' : 'fail' });
       return;
@@ -328,6 +352,7 @@ export default function TravelScreen() {
     walk
       ? route.places.map((_, i) => {
           if (i < reached) return '도착했어요';
+          if (i === reached && nextPaused) return '일시 중단 · 대체 길을 먼저 봐 주세요';
           const j = i - offset;
           const leg = walk.startIncluded ? walk.legs[j] : walk.legs[j - 1];
           if (j < 0 || !leg) return undefined;
@@ -385,6 +410,19 @@ export default function TravelScreen() {
               </Pressable>
             </View>
           </View>
+        </View>
+      ) : null}
+
+      {/* 다음 장소 일시 중단 띠 (목업 travel_map_mockup_v1.html 288행 문구). [대체 길 보기]는 경로 변경 화면(휴관)으로 간다 */}
+      {nextPaused && !full ? (
+        <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
+            {`${reached + 1}번 장소는 일시 중단 중이에요. 여행을 이어 가려면 대체 길을 확인해요.`}
+          </Text>
+          <Pressable onPress={() => router.push({ pathname: '/reroute', params: { sit: 'closed' } })} accessibilityRole="button"
+            style={[smallBtn, { backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 7, paddingHorizontal: 10 }]}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>대체 길 보기</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -533,7 +571,9 @@ export default function TravelScreen() {
             {/* 큰 버튼: 도착 확인 → (모두 도착하면) 완주 한 장 */}
             <Pressable
               onPress={reached >= total ? onFinish : onArrive}
-              style={[pxBox(BTN_RED, COLOR.redDark), { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }]}
+              disabled={nextPaused}
+              accessibilityState={{ disabled: nextPaused }}
+              style={[pxBox(BTN_RED, COLOR.redDark), { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }, nextPaused && { opacity: 0.45 }]}
             >
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>
                 {reached >= total ? '완주 한 장 보기' : `도착 확인하기 · ${reached + 1}번 장소`}
@@ -541,7 +581,9 @@ export default function TravelScreen() {
             </Pressable>
           </View>
           <Text style={{ fontSize: 12, color: COLOR.muted, marginTop: 6, minHeight: 16 }}>
-            {denied
+            {nextPaused
+              ? '일시 중단된 장소는 도착 확인을 할 수 없어요. 대체 길을 먼저 봐 주세요.'
+              : denied
               ? '위치 권한이 없어서 길 안내를 쓸 수 없어요.'
               : reached >= total
                 ? ''

@@ -18,6 +18,7 @@ import { createPlaceLoader, createPgQuery } from './places/load_places.js';
 import { createCoursesRouter } from './routes/courses.js';
 import { createCourseLoader } from './courses/load_courses.js';
 import { createWalkRouter } from './routes/walk.js';
+import { createPlaceStatusRouter } from './routes/place_status.js';
 import { createPoiFinder } from './tmap/poi_search.js';
 import { createAdminGuardFromEnv } from './admin/admin_guard.js';
 import { createAdminAuthFromEnv } from './admin/admin_session.js';
@@ -160,6 +161,8 @@ export function createApp({
   app.use('/courses', requireLogin, createCoursesRouter({ weatherService, placeLoader, courseLoader, now }));
   app.use('/agents', requireLogin, createDailyLimit({ max: AGENT_LIMITS.dailyMax }), createAgentsRouter({ agents, stores: gameStores, placeLoader }));
   app.use('/walk', requireLogin, createWalkRouter({ placeLoader, poiFinder: createPoiFinder() }));
+  // 여행 중인 장소의 운영 상태 (여행 지도의 "다음 장소 일시 중단"). 운영자 웹에서 바꾼 places.status를 알려 준다.
+  app.use('/place-status', requireLogin, createPlaceStatusRouter({ placeLoader }));
   // 관리자 확인 화면: 관리자 전용 아이디·비밀번호(ADMIN_USERNAME, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET)로 로그인한다.
   // 설정(또는 로컬 전용 ADMIN_DEV_OPEN)이 없으면 /admin/api는 닫혀 있다 (503).
   // DATABASE_URL이 있으면 실행 기록을 DB(agent_runs 등)에 쓰고, 없으면 서버 메모리에만 쓴다.
