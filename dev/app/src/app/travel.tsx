@@ -2,12 +2,12 @@
 // 내 위치는 처음 경로를 받을 때와 "새 경로 보기"를 누를 때만 서버로 보낸다. 걷는 동안의 위치는 기기 안에서만 쓴다.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, Text, Vibration, View } from 'react-native';
 import { CoursePlacesCard } from '../components/course_places_card';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { TmapView } from '../components/tmap_view';
-import { ArriveFailKind, ArriveFailSheet, CutSheet, MissionSheet } from '../components/travel_sheets';
+import { ArrivedSheet, ArriveFailKind, ArriveFailSheet, CutSheet } from '../components/travel_sheets';
 import { getStamps } from '../lib/agents_api';
 import { getCurrentLocation } from '../lib/location';
 import { getWalk, WalkPlace, WalkResult } from '../lib/server_api';
@@ -23,7 +23,7 @@ const APP_KEY = process.env.EXPO_PUBLIC_TMAP_APP_KEY ?? '';
 const OFF_ROUTE_M = 40; // 경로에서 이만큼 벗어나면 이탈 후보
 const OFF_ROUTE_SEC = 10; // 이 시간 동안 계속 벗어나 있으면 새 경로를 제안한다
 const SNOOZE_SEC = 60; // "그대로 가기"를 누르면 이 시간 동안 다시 묻지 않는다
-const ARRIVE_M = 30; // 장소에서 이 거리 안이면 도착으로 본다
+const ARRIVE_M = 50; // 장소에서 이 거리 안이면 도착으로 본다 (서버 미션 반경 100m보다 좁게)
 const SIM_STEP_M = 15; // 시뮬레이션에서 1초마다 걷는 거리
 
 type Phase =
@@ -49,15 +49,15 @@ export default function TravelScreen() {
   const [attempt, setAttempt] = useState(0); // "다시 시도"를 누르면 늘어난다
   const [full, setFull] = useState(false); // 확대(전체 화면) 모드
   const [mode, setMode] = useState<'walk' | 'transit'>('walk'); // 이동 방법: 도보 | 대중교통(버스·지하철, 가까운 구간은 걷기)
-  const [missionDismissed, setMissionDismissed] = useState(-1); // [나중에 하기]를 누른 장소 번호 (같은 장소에서 미션 창이 계속 다시 뜨지 않게)
   const [focus, setFocus] = useState<Focus | null>(null);
   const [follow, setFollow] = useState(true); // 걸을 때 지도가 내 위치를 따라간다
-  const [reached, setReached] = useState(0); // 도착을 확인한 장소 수 (TODO(PR F): 서버의 방문 기록·도장으로 바꾼다)
-  const [arrived, setArrived] = useState(false); // 다음 장소 도착을 확인했는가
+  const [stamped, setStamped] = useState<ReadonlySet<string>>(new Set()); // 서버 도장 장부에서 읽은 장소 id
+  const [arrivedAt, setArrivedAt] = useState<number | null>(null); // 방금 도착한 장소 번호 (도착 창)
+  const [onScreen, setOnScreen] = useState(true); // 지금 이 화면을 보고 있는가
   const [offRoute, setOffRoute] = useState(false); // 새 경로를 제안 중인가
   const [rerouting, setRerouting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"mission" | "cut" | null>(null); // 겹쳐 뜨는 창 (travel_sheets.tsx)
+  const [sheet, setSheet] = useState<'cut' | null>(null); // 겹쳐 뜨는 창 (travel_sheets.tsx)
   const [arriveFail, setArriveFail] = useState<{ kind: ArriveFailKind; meters?: number } | null>(null); // 도착 확인 실패 카드 (S-06)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 개발용 시뮬레이션 (컴퓨터에서 걸어 볼 수 없어서)
@@ -72,27 +72,33 @@ export default function TravelScreen() {
   };
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
 
-  // 미션 화면에서 돌아오면 서버 도장 장부로 "어디까지 왔는지"를 다시 센다 (앞에서부터 도장이 이어진 만큼). 서버를 못 읽으면 그대로 둔다.
+  // 도착과 도장은 따로 센다. 도착하면 다음 장소로 넘어가고, 도장은 미션을 마쳐야 받는다 (TODO(PR F): 도착도 서버 방문 기록으로 바꾼다).
   const routeIds = route?.places.map((p) => p.id).join('|') ?? '';
+  const { markReached } = today;
+  const reached = today.visit?.key === routeIds ? today.visit.count : 0; // 도착한 장소 수
+  // 화면에 돌아올 때마다 서버 도장 장부를 읽는다. 앞에서부터 도장이 이어진 만큼은 도착한 것으로도 센다. 서버를 못 읽으면 그대로 둔다.
   useFocusEffect(
     useCallback(() => {
-      if (!routeIds) return;
       let alive = true;
-      getStamps().then((r) => {
-        if (!alive || !r.ok) return;
-        const have = new Set(r.data.stamps.map((s) => s.placeId));
-        let n = 0;
-        for (const id of routeIds.split('|')) {
-          if (!have.has(id)) break;
-          n += 1;
-        }
-        setReached((cur) => (n > cur ? n : cur));
-        if (n > 0) setArrived(false);
-      });
+      setOnScreen(true);
+      if (routeIds) {
+        getStamps().then((r) => {
+          if (!alive || !r.ok) return;
+          const have = new Set(r.data.stamps.map((s) => s.placeId));
+          setStamped(have);
+          let n = 0;
+          for (const id of routeIds.split('|')) {
+            if (!have.has(id)) break;
+            n += 1;
+          }
+          if (n > 0) markReached(routeIds, n);
+        });
+      }
       return () => {
         alive = false;
+        setOnScreen(false);
       };
-    }, [routeIds]),
+    }, [routeIds, markReached]),
   );
 
   // 처음 경로 받기: 내 위치를 한 번 읽어 서버에 보낸다. 위치를 못 읽으면 첫 장소부터 경로를 잡는다.
@@ -100,7 +106,7 @@ export default function TravelScreen() {
     if (!route) return;
     let alive = true; // 화면을 떠난 뒤 늦게 온 응답은 버린다
     setPhase({ name: 'loading' });
-    setFocus(null); setReached(0); setArrived(false); setOffRoute(false); setSim(false); setFollow(true);
+    setFocus(null); setArrivedAt(null); setOffRoute(false); setSim(false); setFollow(true);
     (async () => {
       const loc = await getCurrentLocation();
       const r = await getWalk(
@@ -189,10 +195,19 @@ export default function TravelScreen() {
     offSince.current = null;
   };
 
-  // 도착 자동 감지: 다음 장소에서 ARRIVE_M 안이면 도착으로 보고 미션 창을 바로 띄운다 (값을 계산만 하고 상태는 바꾸지 않는다).
-  const nearNext = !!me && !!all && reached < all.length && distM(me, all[reached]) <= ARRIVE_M;
-  const isArrived = arrived || nearNext;
-  const autoMission = nearNext && !sheet && missionDismissed !== reached;
+  // 도착 처리: 진동을 울리고 "도착했어요" 창을 띄운 뒤 다음 장소로 넘어간다. 위치가 다시 흔들려도 되돌리지 않는다.
+  const arrive = useCallback((i: number) => {
+    Vibration.vibrate(400);
+    setArrivedAt(i);
+    setArriveFail(null);
+    markReached(routeIds, i + 1);
+  }, [routeIds, markReached]);
+
+  // 도착 자동 감지: 이 화면을 보는 중에 다음 장소에서 ARRIVE_M 안으로 들어오면 도착으로 본다. 창이 떠 있으면 닫힌 뒤에 본다.
+  const nearNext = !!me && !!all && reached < all.length && all[reached].id === route?.places[reached]?.id && distM(me, all[reached]) <= ARRIVE_M;
+  useEffect(() => {
+    if (nearNext && onScreen && arrivedAt === null && !sheet) arrive(reached);
+  }, [nearNext, onScreen, arrivedAt, sheet, reached, arrive]);
 
   // 길 안내를 시작할 때 내 위치를 아직 못 읽었다면(첫 장소부터 잡힌 경로), 위치가 잡힌 뒤 한 번 내 위치에서 다시 잡는다.
   const lateTried = useRef(false);
@@ -224,27 +239,16 @@ export default function TravelScreen() {
     offSince.current = null;
   };
 
-  // 도착 확인: 기기에서 내 위치와 장소의 거리를 잰다. 이미 확인했으면 다음 단계(미션 자리)로 넘어간다.
+  // [도착 확인하기]: 자동으로 안 잡힐 때 직접 누른다. 기기에서 내 위치와 장소의 거리를 잰다.
   const onArrive = () => {
     if (!all || reached >= all.length) return;
-    if (arrived) {
-      // TODO(PR F): 미션을 마치고 서버에 방문을 기록해 도장을 받는다. 지금은 화면 상태만 바꾸고 저장하지 않는다.
-      setReached((n) => n + 1);
-      setArrived(false);
-      showToast('임시: 다음 장소로 넘어가요 (도장 저장은 PR F)');
-      return;
-    }
     if (!me) {
       setArriveFail({ kind: denied ? 'denied' : 'fail' });
       return;
     }
     const d = distM(me, all[reached]);
-    if (d <= ARRIVE_M) {
-      setArrived(true);
-      showToast('도착 확인됨 · 이제 미션을 할 수 있어요');
-    } else {
-      setArriveFail({ kind: 'far', meters: d });
-    }
+    if (d <= ARRIVE_M) arrive(reached);
+    else setArriveFail({ kind: 'far', meters: d });
   };
 
   // 지도에 그릴 경로선: 걸으면서 지나온 부분은 뺀다. 경로에서 많이 벗어났으면 마지막 위치 기준으로 둔다.
@@ -342,7 +346,12 @@ export default function TravelScreen() {
   const placeNames = route.places.map((p) => p.name);
   const nextPlace = route.places[Math.min(reached, route.places.length - 1)]; // 지도 실패 안내에 쓸 다음 장소
   // 완주 한 장(/trip_card?done=1)에 넘길 값: 길 이름과 장소 이름·id만 (좌표는 넘기지 않는다)
-  const doneParams = () => ({ done: '1', title: route.title, names: placeNames.join('|'), ids: route.places.map((p) => p.id).join('|') });
+  // got: 장소별 도장 여부 (1 받음, 0 없음)
+  const doneParams = () => ({ done: '1', title: route.title, names: placeNames.join('|'), ids: route.places.map((p) => p.id).join('|'), got: route.places.map((p) => (stamped.has(p.id) ? '1' : '0')).join('') });
+  const openMission = (i: number) => {
+    setArrivedAt(null);
+    router.push({ pathname: '/mission', params: { placeId: route.places[i]?.id ?? '', placeName: route.places[i]?.name ?? '' } });
+  };
   const openDone = () => router.push({ pathname: '/trip_card', params: doneParams() });
   // [완주 한 장 보기]: 첫 완주면 컷씬 ② 안내를 먼저 한 번 띄운다 (목업 #act → #cut → openDone)
   const onFinish = () => (firstCutShown ? openDone() : setSheet('cut'));
@@ -502,6 +511,8 @@ export default function TravelScreen() {
           <CoursePlacesCard
             fill={!!ready}
             reached={reached}
+            stamped={stamped}
+            onMission={openMission}
             summary={ready && walk ? (
               <Text style={{ fontSize: 12, color: COLOR.muted, fontWeight: '700' }}>
                 {`${distText(walk.distance)} · ${mode === 'transit' ? `대중교통 ${minText(walk.time)}${walk.fare ? ` · ${walk.fare.toLocaleString('ko-KR')}원` : ''}` : `도보 ${minText(walk.time)}`}`}
@@ -515,17 +526,17 @@ export default function TravelScreen() {
         </View>
       ) : null}
 
-      {/* 하단 도크: 코스 현황 + 도장 확인 + 도착 확인 (기본·확대 공통) */}
+      {/* 하단 도크: 도착 확인 (기본·확대 공통) */}
       {ready ? (
         <View style={{ backgroundColor: COLOR.cream, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            {/* 큰 버튼: 도착 확인 → (도착하면) 미션 창 → (모두 걸으면) 완주 한 장 */}
+            {/* 큰 버튼: 도착 확인 → (모두 도착하면) 완주 한 장 */}
             <Pressable
-              onPress={reached >= total ? onFinish : isArrived ? () => setSheet('mission') : onArrive}
+              onPress={reached >= total ? onFinish : onArrive}
               style={[pxBox(BTN_RED, COLOR.redDark), { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }]}
             >
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>
-                {reached >= total ? '완주 한 장 보기' : isArrived ? `미션 확인하기 · ${reached + 1}번 장소` : '도착 확인하기'}
+                {reached >= total ? '완주 한 장 보기' : `도착 확인하기 · ${reached + 1}번 장소`}
               </Text>
             </Pressable>
           </View>
@@ -534,9 +545,7 @@ export default function TravelScreen() {
               ? '위치 권한이 없어서 길 안내를 쓸 수 없어요.'
               : reached >= total
                 ? ''
-                : isArrived
-                  ? '도착이 확인됐어요. 이 자리에서 미션을 할 수 있어요.'
-                  : toNext !== null
+                : toNext !== null
                     ? `${reached + 1}번 장소까지 ${distText(toNext)}`
                     : me
                       ? ''
@@ -545,21 +554,20 @@ export default function TravelScreen() {
         </View>
       ) : null}
 
-      {/* 겹쳐 뜨는 창: 도장 확인 · 미션 (모양만. 도장 저장은 서버 기능 전). 완주 한 장은 9:16 카드 화면(/trip_card?done=1)으로 연다 */}
+      {/* 겹쳐 뜨는 창: 컷씬 안내 · 도착 · 도착 확인 실패. 완주 한 장은 9:16 카드 화면(/trip_card?done=1)으로 연다 */}
       {sheet === 'cut' ? (
         <CutSheet
           onPlay={() => { firstCutShown = true; setSheet(null); router.push({ pathname: '/cutscene', params: { cut: 'c2', mode: 'first', ...doneParams() } }); }}
           onSkip={() => { firstCutShown = true; setSheet(null); openDone(); }}
         />
       ) : null}
-            {sheet === 'mission' || autoMission ? (
-        <MissionSheet
-          placeNo={reached + 1}
-          placeName={placeNames[reached] ?? ''}
-          onStart={() => { setSheet(null); setMissionDismissed(reached); router.push({ pathname: '/mission', params: { placeId: route.places[reached]?.id ?? '', placeName: placeNames[reached] ?? '' } }); }}
-          // 개발 중에만: 도장 저장 기능이 생기기 전에 다음 장소로 넘어가 보는 임시 버튼 (기존 동작 그대로)
-          onTemp={__DEV__ ? () => { setSheet(null); onArrive(); } : undefined}
-          onLater={() => { setSheet(null); setMissionDismissed(reached); }}
+      {arrivedAt !== null ? (
+        <ArrivedSheet
+          placeNo={arrivedAt + 1}
+          placeName={placeNames[arrivedAt] ?? ''}
+          last={arrivedAt + 1 >= total}
+          onStart={() => openMission(arrivedAt)}
+          onLater={() => setArrivedAt(null)}
         />
       ) : null}
       {arriveFail ? (

@@ -14,6 +14,7 @@ export type Trip = {
   name: string;
   ents: TripEntry[];
   close: string;
+  got?: boolean[]; // 장소별 도장 여부. 없으면 모두 받은 것으로 본다 (예시 카드)
 };
 
 const ent = (p: string, fact: string, n: number): TripEntry => ({ t: '[시각]', p, fact, rec: `방문 기록 · 장소 ${n} · [미션 종류]` });
@@ -21,7 +22,7 @@ const ent = (p: string, fact: string, n: number): TripEntry => ({ t: '[시각]',
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 
 // 완주 카드: 방금 걸은 길로 채운다 (목업 renderDone). 시각·일기·대사는 기록 저장 전이라 자리표시
-export function doneTrip(title: string, names: string[]): Trip {
+export function doneTrip(title: string, names: string[], got?: boolean[]): Trip {
   const d = new Date();
   const date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} (${WD[d.getDay()]})`;
   return {
@@ -32,6 +33,7 @@ export function doneTrip(title: string, names: string[]): Trip {
     name: '[이름]',
     ents: names.map((p) => ({ t: '[시각]', p: `${p}에 도착했어요.`, fact: '[하랑이 일기 문단 자리 · 기록 정리 결과 · 승인 대기]', rec: `방문 기록 · ${p} · [미션 종류]` })),
     close: '[하랑이 마무리 대사 · 승인 대기]',
+    got,
   };
 }
 

@@ -1,6 +1,6 @@
 /*
  * [travel_sheets.tsx] 여행 지도의 겹쳐 뜨는 창 2개 — 목업 storyboard/travel_map_mockup_v1.html
- *  - MissionSheet: 도착 확인 뒤 [미션 확인하기] 창 (목업 #mission)
+ *  - ArrivedSheet: 도착하면 뜨는 창. [미션 하기] 또는 [나중에 하고 다음 장소로] (목업 #mission을 바꾼 것)
  *  - CutSheet: 첫 완주 때 [완주 한 장 보기] 앞에 한 번 뜨는 컷씬 ② 안내 (목업 #cut)
  *  - (완주 한 장은 9:16 카드 화면 app/trip_card.tsx?done=1로 옮겼다 — 목업 app_home_mockup_v1.html #v-done)
  *
@@ -46,29 +46,28 @@ function Hara({ text }: { text: string }) {
   );
 }
 
-export function MissionSheet({
+export function ArrivedSheet({
   placeNo,
   placeName,
+  last,
   onStart,
-  onTemp,
   onLater,
 }: {
   placeNo: number;
   placeName: string;
+  last: boolean; // 마지막 장소인가
   onStart: () => void;
-  onTemp?: () => void; // 개발 중에만: 임시로 다음 장소로 넘어가기 (도장 저장은 서버 기능 전)
   onLater: () => void;
 }) {
   return (
-    <Dialog onClose={onLater}>
-      <Text style={styles.ttl}>{`${placeNo}번 장소 미션`}</Text>
-      <Text style={styles.body}>{placeName}</Text>
-      <Text style={styles.body}>[미션 종류] · [미션 내용 자리]</Text>
-      <Hara text="[승인 대사 대기 · 미션]" />
-      <View style={{ gap: 8 }}>
-        <Btn label="미션 시작하기" primary onPress={onStart} />
-        {onTemp ? <Btn label="임시: 미션 마치기 (개발용)" onPress={onTemp} /> : null}
-        <Btn label="나중에 하기" onPress={onLater} />
+    <Dialog onClose={onLater} sheetStyle={{ alignItems: 'center' }}>
+      <Image source={require('../../assets/harangi_face_arrive_v1.webp')} style={{ width: 96, height: 96 }} resizeMode="contain" />
+      <Text style={[styles.ttl, { textAlign: 'center' }]}>{`${placeNo}번 장소에 도착했어요`}</Text>
+      <Text style={[styles.body, { textAlign: 'center' }]}>{`${placeName}\n미션을 마치면 도장을 받아요.`}</Text>
+      <Hara text="[승인 대사 대기 · 도착]" />
+      <View style={{ gap: 8, alignSelf: 'stretch' }}>
+        <Btn label="미션 하기" primary onPress={onStart} />
+        <Btn label={last ? '나중에 하기' : '나중에 하고 다음 장소로'} onPress={onLater} />
       </View>
     </Dialog>
   );

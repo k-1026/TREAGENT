@@ -14,11 +14,13 @@ type Props = {
   notes?: (string | undefined)[]; // 장소별 덧붙임 한 줄 (예: 도보 시간)
   onPlacePress?: (index: number) => void;
   fill?: boolean; // 부모 칸을 끝까지 채운다 (장소 사이 간격을 고르게 편다)
-  reached?: number; // 다녀온 장소 수. 이 번호 앞까지만 도장이 찍힌 색으로 보인다
+  reached?: number; // 도착한 장소 수
+  stamped?: ReadonlySet<string>; // 도장을 받은 장소 id. 이 장소만 도장이 진하게 보인다
+  onMission?: (index: number) => void; // 도착했지만 도장이 없는 장소의 [미션 하기]
   summary?: ReactNode; // 헤더 안의 전체 거리·시간 줄 (있으면 소요 태그 대신 쓴다)
 };
 
-export function CoursePlacesCard({ route, selected = null, notes = [], onPlacePress, summary, reached, fill = false }: Props) {
+export function CoursePlacesCard({ route, selected = null, notes = [], onPlacePress, summary, reached, stamped, onMission, fill = false }: Props) {
   return (
     <View style={[pxBox(), fill ? { flex: 1 } : null]}>
       <View style={{ paddingHorizontal: 14, paddingVertical: 10, gap: 6, borderBottomWidth: 2, borderBottomColor: COLOR.ink }}>
@@ -45,7 +47,7 @@ export function CoursePlacesCard({ route, selected = null, notes = [], onPlacePr
               {i > 0 ? <View style={{ position: 'absolute', left: 14, width: 4, top: -20, bottom: '50%', backgroundColor: '#d42a2a' }} /> : null}
               {i < route.places.length - 1 ? <View style={{ position: 'absolute', left: 14, width: 4, top: '50%', bottom: -20, backgroundColor: '#d42a2a' }} /> : null}
               <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: COLOR.paper, alignItems: 'center', justifyContent: 'center' }}>
-              <Image source={STAMP} style={{ width: 32, height: 32, opacity: reached === undefined || i < reached ? 1 : 0.35 }} resizeMode="contain" />
+              <Image source={STAMP} style={{ width: 32, height: 32, opacity: !stamped || stamped.has(p.id) ? 1 : 0.35 }} resizeMode="contain" />
               </View>
             </View>
             <View style={{ flex: 1 }}>
@@ -59,6 +61,16 @@ export function CoursePlacesCard({ route, selected = null, notes = [], onPlacePr
               {notes[i] ? <Text style={{ fontSize: 12, color: COLOR.muted }}>{notes[i]}</Text> : null}
               {p.caution ? <Text style={{ fontSize: 12, color: COLOR.redDark }}>주의 {p.caution}</Text> : null}
             </View>
+            {onMission && reached !== undefined && i < reached && !stamped?.has(p.id) ? (
+              <Pressable
+                onPress={() => onMission(i)}
+                accessibilityRole="button"
+                accessibilityLabel={`${p.name} 미션 하기`}
+                style={{ backgroundColor: COLOR.paper, borderWidth: 1.5, borderColor: COLOR.ink, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 10 }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: COLOR.ink }}>미션 하기</Text>
+              </Pressable>
+            ) : null}
           </Pressable>
         ))}
       </View>

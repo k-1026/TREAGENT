@@ -44,11 +44,11 @@ const goLedger = () => router.replace({ pathname: '/ledger', params: { tab: 'alb
 const REPLAY_LINES = ['다시 봐도 좀 쑥스럽네요!', '기억하러 와 줘서 고마워요, 헤헤.'];
 
 export default function CutsceneScreen() {
-  const params = useLocalSearchParams<{ cut?: string; mode?: string; done?: string; title?: string; names?: string; ids?: string }>();
+  const params = useLocalSearchParams<{ cut?: string; mode?: string; done?: string; title?: string; names?: string; ids?: string; got?: string }>();
   // 여행 지도의 첫 완주에서 왔으면 끝난 뒤 완주 카드로 이어 준다
   const fromDone = params.done === '1';
   const openDone = () =>
-    router.replace({ pathname: '/trip_card', params: { done: '1', title: params.title ?? '', names: params.names ?? '', ids: params.ids ?? '' } });
+    router.replace({ pathname: '/trip_card', params: { done: '1', title: params.title ?? '', names: params.names ?? '', ids: params.ids ?? '', ...(params.got ? { got: params.got } : {}) } });
   const cutKey: CutKey = params.cut === 'c2' ? 'c2' : 'c1';
   const replay = params.mode === 'replay';
   const cut = CUTS[cutKey];

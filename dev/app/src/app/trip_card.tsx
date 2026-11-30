@@ -57,7 +57,7 @@ function ChainIcon() {
 }
 
 export default function TripCardScreen() {
-  const params = useLocalSearchParams<{ i?: string; done?: string; title?: string; names?: string; ids?: string }>();
+  const params = useLocalSearchParams<{ i?: string; done?: string; title?: string; names?: string; ids?: string; got?: string }>();
   const isDone = params.done === '1';
   const idx = Math.max(0, Math.min(SAMPLE_TRIPS.length - 1, parseInt(params.i ?? '0', 10) || 0));
   // 완주 모드: 서버 기록 정리 에이전트(POST /agents/diary)가 쓴 하랑이 일기를 마무리 문단에 넣는다. 방문 사실은 서버 도장 장부가 정한다.
@@ -72,7 +72,7 @@ export default function TripCardScreen() {
     });
     return () => { alive = false; };
   }, [isDone, params.ids, params.title]);
-  const base = isDone ? doneTrip(params.title ?? '', (params.names ?? '').split('|').filter(Boolean)) : SAMPLE_TRIPS[idx];
+  const base = isDone ? doneTrip(params.title ?? '', (params.names ?? '').split('|').filter(Boolean), params.got?.split('').map((c) => c === '1')) : SAMPLE_TRIPS[idx];
   const trip = isDone && params.ids && diary.state !== 'fail'
     ? { ...base, close: diary.state === 'ok' ? diary.text : '하랑이가 일기를 쓰고 있어요…' }
     : base;
