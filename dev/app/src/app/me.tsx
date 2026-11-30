@@ -3,6 +3,7 @@
  *
  * 순서 (목업): 호칭 → 지역 → 위치 안내 → 알림 → 로그아웃
  *  - 비밀번호: 로그아웃 위의 한 줄. 누르면 팝업(components/password_form.tsx)에서 바꾼다 (앱 기능, 목업에 없음)
+ *  - 회원 탈퇴: 로그아웃 아래의 작은 글자. 누르면 팝업(components/delete_account_form.tsx) (앱 기능, 목업·기획서에 없음 [팀 확인 필요])
  *  - 호칭: 닉네임을 정했으면 "잠김" 한 줄 (한 번 정하면 바꿀 수 없음). 아직이면 입력칸과 [중복 확인] (앱 기능, 목업에 없음)
  *  - 나이대와 [저장]: 추천에 쓰는 앱 기능이라 목업에는 없지만 남겨 둔다
  *  - 지역: 지금 위치(기본 중구)와 [변경] → 위치 확인 화면(/location). MVP는 중구만 [결정 필요: 변경 화면을 남길지]
@@ -15,6 +16,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BottomTab } from '../components/bottom_tab';
 import { Chip } from '../components/chip';
+import { DeleteAccountForm } from '../components/delete_account_form';
 import { PasswordForm } from '../components/password_form';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
@@ -37,7 +39,7 @@ export default function MeScreen() {
   const [saving, setSaving] = useState(false);
   const [nickNote, setNickNote] = useState<string | null>(null);
   const [confirmOut, setConfirmOut] = useState(false); // 로그아웃 확인 상자
-  const [popup, setPopup] = useState<'nick' | 'age' | 'password' | null>(null); // 호칭·나이대·비밀번호 팝업
+  const [popup, setPopup] = useState<'nick' | 'age' | 'password' | 'delete' | null>(null); // 호칭·나이대·비밀번호·탈퇴 팝업
 
   const areaName = !place ? '중구' : place.kind === 'district' ? (findDistrict(place.code)?.name ?? '선택한 동네') : '현재 위치';
   const ageLabel = AGE_OPTIONS.find((o) => o.value === profile?.ageGroup)?.label;
@@ -170,6 +172,11 @@ export default function MeScreen() {
             </Pressable>
           </>
         )}
+
+        {/* 회원 탈퇴: 로그아웃과 헷갈리지 않게 작은 글자로 둔다 (앱 기능, 목업에 없음) */}
+        <Pressable onPress={() => setPopup('delete')} style={styles.leave}>
+          <Text style={styles.leaveText}>회원 탈퇴</Text>
+        </Pressable>
       </ScrollView>
       {/* 팝업: 호칭 또는 나이대를 확인하고 고른다. 모달을 쓰지 않고 폰 화면 안(이 View 안)에만 덮는다 */}
       {popup !== null && (
@@ -227,6 +234,8 @@ export default function MeScreen() {
 
             {popup === 'password' ? (
               <PasswordForm onClose={() => setPopup(null)} />
+            ) : popup === 'delete' ? (
+              <DeleteAccountForm onClose={() => setPopup(null)} />
             ) : (
               <>
                 {message && <Text style={{ color: COLOR.ink }}>{message}</Text>}
@@ -268,6 +277,8 @@ const styles = StyleSheet.create({
   input: { padding: 12, color: COLOR.ink, fontSize: 15 },
   btn: { height: 52, alignItems: 'center', justifyContent: 'center' },
   btnText: { fontSize: 16, fontWeight: '800', color: COLOR.ink },
+  leave: { alignSelf: 'center', padding: 8 },
+  leaveText: { fontSize: 12, color: COLOR.muted, textDecorationLine: 'underline' },
   change: { fontSize: 13, fontWeight: '800', color: COLOR.ink },
   // 팝업 덮개: 폰 화면(부모 View)만큼만 덮는다. 좌우 여백 20으로 카드가 폰 폭 안에 든다
   dim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 10, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', padding: 20 },

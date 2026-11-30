@@ -5,6 +5,7 @@
 - 새 컴퓨터나 새 팀원은 [team_setup_guide_v1.md](team_setup_guide_v1.md)의 순서대로 세팅합니다 (패키지를 새로 설치했을 때 전달 방법 포함).
 - 지금까지의 작업 기록: [dev_log_v1.md](dev_log_v1.md) (PR별 내용은 [dev_log_detail_v1.md](dev_log_detail_v1.md))
 - 아이디·비밀번호 찾기와 비밀번호 변경 설계: [account_recovery_design_v1.md](account_recovery_design_v1.md)
+- 회원 탈퇴 설계: [account_delete_design_v1.md](account_delete_design_v1.md)
 
 ## 한눈에 보기
 

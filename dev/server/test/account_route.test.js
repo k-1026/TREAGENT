@@ -92,6 +92,94 @@ test('닉네임과 이메일은 로그에 남지 않는다', async (t) => {
   assert.equal(all.includes('example.test'), false);
 });
 
+// 회원 탈퇴: 로그인한 본인 계정만 지운다.
+const MY_ID = '11111111-1111-4111-8111-111111111111';
+const verifier = {
+  verify: async (header) => (header === 'Bearer good' ? { ok: true, userId: MY_ID } : { ok: false }),
+};
+
+async function withDeleteServer(run, { deleteAccount = async () => true, tokenVerifier = verifier } = {}) {
+  const calls = [];
+  const store = {
+    ...accountStore,
+    deleteAccount: async (userId) => {
+      calls.push(userId);
+      return deleteAccount(userId);
+    },
+  };
+  const server = createApp({ accountStore: store, tokenVerifier, now: NOW });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const remove = async (authorization, body) => {
+    const res = await fetch(`${base}/account/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  try { await run(remove, calls); } finally { await new Promise((r) => server.close(r)); }
+}
+
+test('탈퇴는 로그인이 없으면 401이고 아무것도 지우지 않는다', async () => {
+  await withDeleteServer(async (remove, calls) => {
+    assert.deepEqual(await remove(null), { status: 401, body: { error: 'UNAUTHORIZED' } });
+    assert.deepEqual(await remove('Bearer bad'), { status: 401, body: { error: 'UNAUTHORIZED' } });
+    assert.deepEqual(calls, []);
+  });
+});
+
+test('로그인 설정이 없으면 탈퇴는 503으로 닫혀 있다', async () => {
+  await withDeleteServer(async (remove, calls) => {
+    assert.deepEqual(await remove('Bearer good'), { status: 503, body: { error: 'AUTH_NOT_CONFIGURED' } });
+    assert.deepEqual(calls, []);
+  }, { tokenVerifier: null });
+});
+
+test('탈퇴는 로그인한 본인 id만 지운다 (본문에 다른 id를 보내도 무시)', async () => {
+  await withDeleteServer(async (remove, calls) => {
+    const r = await remove('Bearer good', { userId: '22222222-2222-4222-8222-222222222222' });
+    assert.deepEqual(r, { status: 200, body: { deleted: true } });
+    assert.deepEqual(calls, [MY_ID]);
+  });
+});
+
+test('이미 없는 계정이면 404', async () => {
+  await withDeleteServer(async (remove, calls) => {
+    assert.deepEqual(await remove('Bearer good'), { status: 404, body: { error: 'NOT_FOUND' } });
+    assert.deepEqual(calls, [MY_ID]);
+  }, { deleteAccount: async () => false });
+});
+
+test('삭제에 실패하면 500이고, 계정 id와 오류 내용은 응답과 로그에 남지 않는다', async (t) => {
+  const lines = [];
+  t.mock.method(console, 'log', (...args) => lines.push(args.join(' ')));
+  await withDeleteServer(async (remove) => {
+    assert.deepEqual(await remove('Bearer good'), { status: 500, body: { error: 'INTERNAL_ERROR' } });
+  }, { deleteAccount: async (userId) => { throw new Error(`db failed for ${userId}`); } });
+  const all = lines.join('\n');
+  assert.equal(all.includes(MY_ID), false);
+  assert.equal(all.includes('db failed'), false);
+});
+
+test('저장소는 계정 id를 파라미터로 넘겨 DB 함수 하나만 부른다', async () => {
+  const calls = [];
+  const store = createPgAccountStore({
+    query: async (sql, params) => {
+      calls.push({ sql, params });
+      return [{ deleted: true }];
+    },
+  });
+  assert.equal(await store.deleteAccount(MY_ID), true);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].params, [MY_ID]);
+  assert.match(calls[0].sql, /public\.delete_account\(\$1::uuid\)/);
+  assert.equal(calls[0].sql.includes(MY_ID), false);
+
+  const missing = createPgAccountStore({ query: async () => [{ deleted: false }] });
+  assert.equal(await missing.deleteAccount(MY_ID), false);
+});
+
 test('저장소는 닉네임을 파라미터로 넘기고, 대소문자를 구분하지 않고 찾는다', async () => {
   const calls = [];
   const store = createPgAccountStore({

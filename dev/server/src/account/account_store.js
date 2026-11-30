@@ -14,5 +14,12 @@ export function createPgAccountStore({ query }) {
       );
       return rows[0]?.email ?? null;
     },
+
+    // 회원 탈퇴. 게임 기록과 계정을 DB 함수 하나가 한 번에 지운다 (create_account_delete.sql).
+    // 계정이 있어서 지웠으면 true, 이미 없으면 false.
+    async deleteAccount(userId) {
+      const rows = await query('select public.delete_account($1::uuid) as deleted', [userId]);
+      return rows[0]?.deleted === true;
+    },
   };
 }
