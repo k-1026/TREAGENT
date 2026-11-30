@@ -94,6 +94,14 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs: number = 
   }
 }
 
+// 여행 중인 장소의 운영 상태 (GET /place-status?ids=…). 운영자가 관리자 화면에서 바꾼 값이다.
+// open 운영 · paused 일시 중단 · unknown 미확인. 서버는 장소 목록을 잠깐(최대 5분) 기억하므로 바뀐 값은 다음 확인 때 반영된다.
+export type PlaceStatus = 'open' | 'paused' | 'unknown';
+export async function getPlaceStatus(ids: string[]): Promise<ApiResult<{ id: string; status: PlaceStatus }[]>> {
+  const r = await request<{ places: { id: string; status: PlaceStatus }[] }>(`/place-status?ids=${ids.map(encodeURIComponent).join(',')}`);
+  return r.ok ? { ok: true, data: r.data.places } : r;
+}
+
 export async function getCourses(): Promise<ApiResult<CourseCard[]>> {
   const r = await request<{ courses: CourseCard[] }>('/courses');
   return r.ok ? { ok: true, data: r.data.courses } : r;
