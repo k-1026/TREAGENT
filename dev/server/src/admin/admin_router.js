@@ -26,7 +26,7 @@ const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이�
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
-export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, delayMs = DEMO_DELAY_MS, now = Date.now }) {
+export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, delayMs = DEMO_DELAY_MS, now = Date.now }) {
   const router = express.Router();
   const active = new Map(); // runId → run (아직 안 끝난 시나리오)
   let demoSeq = 0;
@@ -154,6 +154,11 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
   router.get('/api/place-status', async (req, res) => {
     if (!placeStatus) return noPlaceStatus(res);
     res.json({ storeKind: placeStatus.kind, places: await placeStatus.list() });
+  });
+  // 규칙 상태 (읽기 전용, F-19): 지금 날씨 모드. 관리자 화면에서는 바꾸지 않는다.
+  router.get('/api/rule-status', async (req, res) => {
+    if (!ruleStatus) return res.status(501).json({ error: 'RULE_STATUS_UNAVAILABLE' });
+    res.json(await ruleStatus());
   });
   router.get('/api/place-status/history', async (req, res) => {
     if (!placeStatus) return noPlaceStatus(res);

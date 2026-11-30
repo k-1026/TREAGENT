@@ -24,6 +24,7 @@ import { createAdminGuardFromEnv } from './admin/admin_guard.js';
 import { createAdminAuthFromEnv } from './admin/admin_session.js';
 import { createAdminRouter } from './admin/admin_router.js';
 import { createMemoryPlaceStatusStore, createPgPlaceStatusStore } from './admin/place_status.js';
+import { createRuleStatus } from './admin/rule_status.js';
 import { createLoggedStore, createMemoryRunReader, createPgRunReader } from './admin/run_reader.js';
 import { createRecorder } from './agents/common/recorder.js';
 import { createMemoryRunStore } from './agents/common/run_store_memory.js';
@@ -182,6 +183,8 @@ export function createApp({
       presenceConfig: PRESENCE,
       // 장소 운영 상태: DB가 있으면 places·place_status_log, 없으면 서버 메모리 (목록이 비어 있음)
       placeStatus: useDb ? createPgPlaceStatusStore({ query }) : createMemoryPlaceStatusStore(),
+      // 규칙 상태 (읽기 전용): 중구 기준점의 지금 날씨 모드 (길 추천과 같은 규칙)
+      ruleStatus: createRuleStatus({ weatherService }),
       ai: {
         pool: aiPool,
         placeDb: agents.placeDb,
