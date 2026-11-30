@@ -23,8 +23,24 @@ test('새 열이 없는 DB(첫 SQL 실패)는 기본 SQL로 다시 읽는다', a
   };
   const r = await createPlaceLoader({ query })();
   assert.deepEqual(r, { ok: true, places: ROWS });
-  assert.equal(texts.length, 2);
-  assert.ok(!texts[1].includes('p.zone'));
+  assert.equal(texts.length, 3); // 영수증 열 SQL → 접근성 열 SQL → 기본 SQL
+  assert.ok(!texts[2].includes('p.zone'));
+});
+
+test('영수증 열(receipt_ok)이 있으면 함께 읽고, 없는 DB는 접근성 열 SQL로 내려간다', async () => {
+  const texts = [];
+  const ok = createPlaceLoader({ query: async (t) => (texts.push(t), ROWS) });
+  await ok();
+  assert.ok(texts[0].includes('"receiptOk"') && texts[0].includes('p.zone'));
+  const seen = [];
+  const query = async (t) => {
+    seen.push(t);
+    if (t.includes('receipt_ok')) throw new Error('column "receipt_ok" does not exist');
+    return ROWS;
+  };
+  assert.deepEqual(await createPlaceLoader({ query })(), { ok: true, places: ROWS });
+  assert.equal(seen.length, 2);
+  assert.ok(seen[1].includes('p.zone') && !seen[1].includes('receipt_ok'));
 });
 
 test('두 SQL 모두 장소 좌표(lat, lng)를 읽는다', async () => {

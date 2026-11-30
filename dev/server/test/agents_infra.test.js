@@ -85,15 +85,13 @@ test('골든셋(live): LLM을 못 얻으면 그 문제는 오류로 보고된다
 
 // ---------- API 라우트 ----------
 const PLACES = [
-  { id: 'p1', name: '약령시', district: '중구', type: 'indoor', lat: 35.87, lng: 128.6, hoursText: '09:00~18:00', caution: null },
+  { id: 'p1', name: '약령시', district: '중구', type: 'indoor', lat: 35.87, lng: 128.6, hoursText: '09:00~18:00', closeHour: 18, closedWeekdays: [], caution: null },
   { id: 'p2', name: '근대골목', district: '중구', type: 'outdoor', lat: 35.871, lng: 128.601, hoursText: '상시', caution: null },
 ];
 const OK = { pass: true, reason: 'ok' };
 const SCRIPT = {
   classify: [{ category: 'place', placeId: 'p1' }], answer: ['우와, 9시에 열어요!'],
-  explain: [{ text: '약령시는 09:00~18:00에 열어요.', evidenceKeys: ['hoursText'] }], explain_review: [OK], pick_kind: [{ kind: 'quiz' }],
-  generate: [{ task: '약령시는 몇 시에 닫나요?', answer: '18시' }], generate_review: [OK], judge: [OK], hint: ['오후 늦게 닫아요.'],
-  write: ['오늘은 약령시를 걸었어요. 도장을 1개 모았어요.'], prompt: [{ imagePrompt: 'x' }], image_review: [OK],
+  write: [{ text: '오늘은 약령시를 걸었어요. 도장을 1개 모았어요.', evidenceIds: [] }], 
 };
 const fakeLlmsFor = (defs) => Object.fromEntries(Object.keys(defs).map((k) => [k, createFakeLlm(SCRIPT[k] ?? [{}])]));
 const HERE = { latitude: 35.87, longitude: 128.6 };
@@ -117,13 +115,13 @@ async function serve(agentsOpts = { llmsFor: fakeLlmsFor }) {
 test('API: 미션 시작 → 힌트 → 제출 → 도장 → 도장 목록 (정답·좌표는 응답에 없다)', async () => {
   const s = await serve();
   try {
-    const st = await s.call('/mission/start', { placeId: 'p1', position: HERE });
+    const st = await s.call('/mission/start', { placeId: 'p1', position: HERE, allowedKinds: ['quiz'] });
     assert.equal(st.status, 200);
     assert.equal(st.body.mission.kind, 'quiz');
     assert.ok(!JSON.stringify(st.body).includes('18시'));
     assert.ok(!JSON.stringify(st.body).includes('35.87'));
     const hint = await s.call('/mission/hint', { ticketId: st.body.mission.ticketId });
-    assert.equal(hint.body.hint, '오후 늦게 닫아요.');
+    assert.equal(hint.body.hint, '오후에 문을 닫아요.');
     const sub = await s.call('/mission/submit', { ticketId: st.body.mission.ticketId, answer: '18시' });
     assert.equal(sub.body.status, 'stamped');
     const list = await s.call('/stamps', null, 'GET');
@@ -147,7 +145,7 @@ test('API: 이야기하기, 일기(도장 장부로 사실을 정함), 카드(�
   try {
     const chat = await s.call('/chat', { question: '여기 몇 시에 열어요?', placeIds: ['p1'] });
     assert.equal(chat.body.reply, '우와, 9시에 열어요!');
-    const st = await s.call('/mission/start', { placeId: 'p1', position: HERE });
+    const st = await s.call('/mission/start', { placeId: 'p1', position: HERE, allowedKinds: ['quiz'] });
     await s.call('/mission/submit', { ticketId: st.body.mission.ticketId, answer: '18시' });
     const diary = await s.call('/diary', { courseTitle: '근대골목길', date: '2026-11-25', placeIds: ['p1'] });
     assert.equal(diary.status, 200);

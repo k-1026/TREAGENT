@@ -16,12 +16,12 @@ const ALWAYS_FAIL = (code) => Array(20).fill(code);
 //   script.hang: 이 노드의 LLM이 멈춘다 / script.maxCalls: LLM 호출 예산을 이만큼으로 줄인다
 const DEFS = {
   pass: { agent: 'course', title: '코스 설계 · 한 번에 통과', description: '모든 노드가 한 번에 통과합니다.', script: {} },
-  swap_place: { agent: 'course', title: '코스 설계 · 영업 확인 실패 후 장소 교체', description: '확인자가 NOT_OPEN으로 거부하고, 기획자가 장소를 바꿔 다시 통과합니다.', script: { checker: ['NOT_OPEN', 'ok'] } },
-  rewrite: { agent: 'course', title: '코스 설계 · 검증 실패 후 다시 쓰기', description: '검증이 한 번 실패하고 작성자가 다시 써서 통과합니다.', script: { validator: ['LENGTH', 'ok'] } },
-  exhaust: { agent: 'course', title: '코스 설계 · 시도 횟수 소진 후 대체 코스', description: '확인자가 계속 거부해서 상한을 다 쓰고 대체 코스로 갑니다.', script: { checker: ALWAYS_FAIL('NOT_OPEN') } },
-  llm_timeout: { agent: 'course', title: '코스 설계 · LLM 시간 초과 후 폴백', description: '연구자의 LLM이 멈춰서 시간 제한에 걸리고 폴백으로 끝납니다.', script: { hang: 'researcher' } },
-  budget: { agent: 'course', title: '코스 설계 · 호출 예산 소진 후 폴백', description: 'LLM 호출 예산이 모자라 작성자 단계에서 멈추고 폴백으로 끝납니다.', script: { maxCalls: 2 } },
-  quiz_pass: { agent: 'mission_quiz', title: '미션 퀴즈 · 한 번에 통과', description: '설명, 출제, 제출, 판정이 모두 통과하고 도장이 기록됩니다.', script: {} },
+  swap_place: { agent: 'course', title: '코스 설계 · 영업 확인 실패 후 장소 교체', description: '확인이 NOT_OPEN으로 거부하고, 역사 AI가 장소를 바꿔 다시 통과합니다.', script: { checker: ['NOT_OPEN', 'ok'] } },
+  rewrite: { agent: 'course', title: '코스 설계 · 이유 문장 실패 후 다시 쓰기', description: '이유 문장에 금칙어가 있어 확인이 한 번 거부하고, 역사 AI가 다시 써서 통과합니다.', script: { checker: ['PLACE_REASON_FORBIDDEN', 'ok'] } },
+  exhaust: { agent: 'course', title: '코스 설계 · 시도 횟수 소진 후 대체 코스', description: '확인이 계속 거부해서 상한을 다 쓰고 대체 코스로 갑니다.', script: { checker: ALWAYS_FAIL('NOT_OPEN') } },
+  llm_timeout: { agent: 'course', title: '코스 설계 · LLM 시간 초과 후 폴백', description: '역사 AI가 멈춰서 시간 제한에 걸리고 폴백으로 끝납니다.', script: { hang: 'history' } },
+  budget: { agent: 'course', title: '코스 설계 · 호출 예산 소진 후 폴백', description: '장소 수가 틀려 다시 고르려는데 LLM 호출 예산이 모자라 멈추고 폴백으로 끝납니다.', script: { order: ['IDS_COUNT'], maxCalls: 1 } },
+  quiz_pass: { agent: 'mission_quiz', title: '미션 퀴즈 · 한 번에 통과', description: '종류·문제를 코드가 내고, 제출과 코드 채점·판정 확인을 통과해 도장이 기록됩니다.', script: {} },
   photo_resubmit: { agent: 'mission_photo', title: '미션 인증샷 · 중복 제출 후 다시 제출', description: '제출 점검이 DUPLICATE로 거부해서 사진을 다시 내고 통과합니다.', script: { submit_check: ['DUPLICATE', 'ok'] } },
   photo_exhaust: { agent: 'mission_photo', title: '미션 인증샷 · 판정 확인 불통과 후 폴백', description: '판정 확인(코드)이 GPS_OUT으로 계속 거부해서 상한을 다 쓰고 도장 보류(폴백)로 끝납니다.', script: { judge_check: ALWAYS_FAIL('GPS_OUT') } },
   receipt_pass: { agent: 'mission_receipt', title: '미션 영수증 · 한 번에 통과', description: '영수증 제출과 판정이 통과하고 도장이 기록됩니다.', script: {} },
