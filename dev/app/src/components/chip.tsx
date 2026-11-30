@@ -34,9 +34,10 @@ export function Chip({
   );
 }
 
-export function Tag({ label, tone = 'sage' }: { label: string; tone?: 'sage' | 'blue' | 'yellow' }) {
-  const bg = tone === 'blue' ? COLOR.blue : tone === 'yellow' ? COLOR.yellow : COLOR.sage;
-  const fg = tone === 'blue' ? COLOR.blueInk : tone === 'yellow' ? COLOR.ink : COLOR.sageInk;
+// red: 여행 지도 '일시 중단' 표시 (목업 travel_map_mockup_v1.html .tag.stop: 연분홍 바탕, 진한 빨강 글자)
+export function Tag({ label, tone = 'sage' }: { label: string; tone?: 'sage' | 'blue' | 'yellow' | 'red' }) {
+  const bg = tone === 'blue' ? COLOR.blue : tone === 'yellow' ? COLOR.yellow : tone === 'red' ? '#ffe1d6' : COLOR.sage;
+  const fg = tone === 'blue' ? COLOR.blueInk : tone === 'yellow' ? COLOR.ink : tone === 'red' ? COLOR.redDark : COLOR.sageInk;
   return (
     <Text
       style={{

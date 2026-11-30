@@ -10,7 +10,9 @@ import { TmapView } from '../components/tmap_view';
 import { ArrivedSheet, ArriveFailKind, ArriveFailSheet, CutSheet } from '../components/travel_sheets';
 import { getStamps } from '../lib/agents_api';
 import { getCurrentLocation } from '../lib/location';
-import { getPlaceStatus, getWalk, WalkPlace, WalkResult } from '../lib/server_api';
+import { MODE_LABEL } from '../lib/labels';
+import { usePlace } from '../lib/place_context';
+import { getPlaceStatus, getWalk, getWeatherMode, PlaceStatus, WalkPlace, WalkResult } from '../lib/server_api';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import type { MapState } from '../lib/tmap_html';
 import { useToday } from '../lib/today_context';
@@ -25,7 +27,22 @@ const OFF_ROUTE_SEC = 10; // 이 시간 동안 계속 벗어나 있으면 새 �
 const SNOOZE_SEC = 60; // "그대로 가기"를 누르면 이 시간 동안 다시 묻지 않는다
 const ARRIVE_M = 50; // 장소에서 이 거리 안이면 도착으로 본다 (서버 미션 반경 100m보다 좁게)
 const SIM_STEP_M = 15; // 시뮬레이션에서 1초마다 걷는 거리
+// 날씨 변경 띠·알림창 (목업 travel_map_mockup_v1.html "날씨 변경 · 경로 변경 알림 띠", "코스 변경 알림창")
+// 길을 받을 때의 모드보다 지금 모드가 더 조심해야 하는 쪽이면 알린다. UNKNOWN(날씨 확인 불가)은 추측하지 않고 알리지 않는다.
+// [결정 필요] 다시 확인하는 간격과 "더 조심해야 하는 쪽"의 순서는 팀이 정하기 전의 임시 값이다.
+const WEATHER_CHECK_MS = 5 * 60_000;
+const MODE_RANK: Record<string, number> = { EXPLORE: 0, SHADE: 1, INDOOR: 2, SAFETY: 3, HOLD: 4 };
+const worseMode = (from: string | undefined, to: string) =>
+  from !== undefined && MODE_RANK[from] !== undefined && MODE_RANK[to] !== undefined && MODE_RANK[to] > MODE_RANK[from];
+// 경로 변경 화면(/reroute)의 사유: 폭염특보 → heat, 위험(호우 등) → storm, 그 밖의 날씨 변화 → wind
+const rerouteSit = (mode: string) => (mode === 'SAFETY' ? 'heat' : mode === 'HOLD' ? 'storm' : 'wind');
 const STATUS_CHECK_MS = 60_000; // 여행 중 장소 운영 상태를 다시 묻는 간격 (서버도 장소 목록을 최대 5분 기억한다)
+// 다음 장소 이름 옆 표시 (목업 travel_map_mockup_v1.html .tag.run '운영 중', .tag.stop '일시 중단'). 상태를 아직 모르면 표시하지 않는다
+const NEXT_TAG: Record<string, { label: string; tone: 'sage' | 'red' | 'yellow' } | undefined> = {
+  open: { label: '다음 · 운영 중', tone: 'sage' },
+  paused: { label: '다음 · 일시 중단', tone: 'red' },
+  unknown: { label: '다음 · 운영 미확인', tone: 'yellow' },
+};
 
 type Phase =
   | { name: 'loading' }
@@ -47,8 +64,11 @@ export default function TravelScreen() {
   const today = useToday();
   const route = today.chosen !== null ? today.result?.routes?.[today.chosen] : undefined;
   // 개발 중 미리보기: ?paused=1 이면 다음 장소를 일시 중단으로 본다 (운영자 웹에서 바꾸지 않고 화면만 확인)
-  const params = useLocalSearchParams<{ paused?: string }>();
+  const params = useLocalSearchParams<{ paused?: string; wx?: string }>();
   const devPaused = __DEV__ && params.paused === '1';
+  // 개발 중 미리보기: ?wx=SAFETY 처럼 지금 날씨 모드를 정해 날씨 변경 띠·알림창을 본다 (서버를 부르지 않음)
+  const devWx = __DEV__ && typeof params.wx === 'string' && MODE_RANK[params.wx] !== undefined ? params.wx : null;
+  const { place } = usePlace();
   const [phase, setPhase] = useState<Phase>({ name: 'loading' });
   const [attempt, setAttempt] = useState(0); // "다시 시도"를 누르면 늘어난다
   const [full, setFull] = useState(false); // 확대(전체 화면) 모드
@@ -85,21 +105,62 @@ export default function TravelScreen() {
   // 안내 띠와 [대체 길 보기]를 띄우고, 그 장소의 도착 확인을 막는다. 화면을 보는 동안 STATUS_CHECK_MS마다 다시 묻는다.
   // 서버를 못 읽으면 직전 값을 그대로 둔다 (추측해서 막지 않는다).
   const nextId = route && reached < route.places.length ? route.places[reached].id : null;
-  const [pausedIds, setPausedIds] = useState<ReadonlySet<string>>(new Set());
+  // 다음 장소 운영 상태 (목업 "다음 장소 · N번 [운영 중]"): 받은 값만 보여 주고, 아직 모르면 표시하지 않는다
+  const [statusById, setStatusById] = useState<Readonly<Record<string, PlaceStatus>>>({});
   useFocusEffect(
     useCallback(() => {
       if (!nextId) return;
       let alive = true;
       const check = () => getPlaceStatus([nextId]).then((r) => {
         if (!alive || !r.ok) return;
-        setPausedIds(new Set(r.data.filter((p) => p.status === 'paused').map((p) => p.id)));
+        setStatusById((prev) => ({ ...prev, ...Object.fromEntries(r.data.map((p) => [p.id, p.status])) }));
       });
       check();
       const timer = setInterval(check, STATUS_CHECK_MS);
       return () => { alive = false; clearInterval(timer); };
     }, [nextId]),
   );
-  const nextPaused = !!nextId && (devPaused || pausedIds.has(nextId));
+  const nextStatus: PlaceStatus | null = !nextId ? null : devPaused ? 'paused' : (statusById[nextId] ?? null);
+  const nextPaused = nextStatus === 'paused';
+
+  // 날씨 재평가: 화면을 보는 동안 WEATHER_CHECK_MS마다 서버에 지금 모드를 묻는다. 서버를 못 읽으면 직전 값을 둔다.
+  // [나중에 하기]를 누르면 알림창만 닫고 띠는 남긴다. 다음 재평가 때 여전히 나쁘면 알림창을 다시 띄운다 (목업 "다음 재평가 때 다시 알려 드려요").
+  const routeMode = today.result?.mode;
+  const [wxNow, setWxNow] = useState<{ mode: string; hour: number | null } | null>(null);
+  const [wxPopup, setWxPopup] = useState(false);
+  const lat = place?.latitude;
+  const lng = place?.longitude;
+  useFocusEffect(
+    useCallback(() => {
+      if (!routeMode || lat === undefined || lng === undefined) return;
+      let alive = true;
+      const check = () => {
+        if (devWx) {
+          setWxNow({ mode: devWx, hour: null });
+          if (worseMode(routeMode, devWx)) setWxPopup(true);
+          return;
+        }
+        getWeatherMode(lat, lng, routeMode).then((r) => {
+          if (!alive || !r.ok) return;
+          setWxNow({ mode: r.data.mode, hour: r.data.hour });
+          if (worseMode(routeMode, r.data.mode)) setWxPopup(true);
+        });
+      };
+      check();
+      const timer = setInterval(check, WEATHER_CHECK_MS);
+      return () => { alive = false; clearInterval(timer); };
+    }, [routeMode, lat, lng, devWx]),
+  );
+  const wxWorse = !!wxNow && worseMode(routeMode, wxNow.mode);
+  const wxBasis = wxNow ? `${wxNow.hour !== null ? `${wxNow.hour}시 기준 ` : ''}${MODE_LABEL[wxNow.mode] ?? wxNow.mode}` : '';
+  const openWxReroute = () => {
+    setWxPopup(false);
+    if (wxNow) router.push({ pathname: '/reroute', params: { sit: rerouteSit(wxNow.mode) } });
+  };
+  const holdWx = () => {
+    setWxPopup(false);
+    showToast('보류했어요. 다음 재평가 때 다시 알려 드려요.');
+  };
   // 화면에 돌아올 때마다 서버 도장 장부를 읽는다. 앞에서부터 도장이 이어진 만큼은 도착한 것으로도 센다. 서버를 못 읽으면 그대로 둔다.
   useFocusEffect(
     useCallback(() => {
@@ -352,7 +413,7 @@ export default function TravelScreen() {
     walk
       ? route.places.map((_, i) => {
           if (i < reached) return '도착했어요';
-          if (i === reached && nextPaused) return '일시 중단 · 대체 길을 먼저 봐 주세요';
+          if (i === reached && nextPaused) return '대체 길을 먼저 봐 주세요';
           const j = i - offset;
           const leg = walk.startIncluded ? walk.legs[j] : walk.legs[j - 1];
           if (j < 0 || !leg) return undefined;
@@ -422,6 +483,39 @@ export default function TravelScreen() {
           <Pressable onPress={() => router.push({ pathname: '/reroute', params: { sit: 'closed' } })} accessibilityRole="button"
             style={[smallBtn, { backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 7, paddingHorizontal: 10 }]}>
             <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>대체 길 보기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* 날씨 변경 알림창 (목업 "코스 변경 알림창"): 처음 알아챘을 때와 재평가 때 띄운다. 목업의 "하랑이가 대체 길을 준비했어요"는
+          대체 길 서버 기능이 아직 없어서 쓰지 않고, [경로 변경 보기]로 경로 변경 화면(S-07)에 보낸다 [임시 문구] */}
+      {wxPopup && wxWorse && !offRoute ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(43,24,20,0.35)' }}>
+          <View style={{ width: 310, ...pxBox(COLOR.paper, COLOR.ink), padding: 18, gap: 8 }}>
+            <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 17 }}>날씨가 바뀌었어요</Text>
+            <Text style={{ color: COLOR.ink, fontSize: 14, lineHeight: 21 }}>날씨가 바뀌어서 길을 다시 고를 수 있어요. 길을 바꾸기 전까지 지금 길은 그대로예요.</Text>
+            <Text style={{ color: COLOR.muted, fontSize: 12 }}>{`사유: 날씨 변경 · ${wxBasis}`}</Text>
+            <View style={{ gap: 8, marginTop: 6 }}>
+              <Pressable onPress={openWxReroute} accessibilityRole="button" style={[smallBtn, { alignItems: 'center', backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 11 }]}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>경로 변경 보기</Text>
+              </Pressable>
+              <Pressable onPress={holdWx} accessibilityRole="button" style={[smallBtn, { alignItems: 'center', paddingVertical: 11 }]}>
+                <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>나중에 하기 (보류)</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
+
+      {/* 날씨 변경 띠 (목업 "날씨 변경 · 경로 변경 알림 띠"): 지금 모드가 길을 받을 때보다 나쁘면 계속 보인다 */}
+      {wxWorse && !full ? (
+        <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
+            {`날씨가 바뀌어서 길을 다시 고를 수 있어요. (${wxBasis})`}
+          </Text>
+          <Pressable onPress={openWxReroute} accessibilityRole="button"
+            style={[smallBtn, { backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 7, paddingHorizontal: 10 }]}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>경로 변경 보기</Text>
           </Pressable>
         </View>
       ) : null}
@@ -548,6 +642,7 @@ export default function TravelScreen() {
 
           <CoursePlacesCard
             fill={!!ready}
+            tags={route.places.map((_, i) => (i === reached ? NEXT_TAG[nextStatus ?? ''] : undefined))}
             reached={reached}
             stamped={stamped}
             onMission={openMission}
