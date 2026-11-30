@@ -246,7 +246,11 @@ test('코스: 장소 수를 넘기고, 나이대는 이용자 프로필에서 �
   const r = await run.course({ theme: 'culture', placeCount: 2 }, request());
   assert.equal(seen[0].placeCount, 2);
   assert.equal(seen[0].prefs.ageGroup, '60s');
-  assert.deepEqual(r.data.places, [{ id: 'J10', name: '계산성당', reason: '성당 이유', sources: [] }, { id: 'J02', name: '약전골목', reason: null, sources: [] }]);
+  const blank = { district: null, type: null, zone: null, hoursText: null, caution: null, address: null };
+  assert.deepEqual(r.data.places, [{ id: 'J10', name: '계산성당', ...blank, reason: '성당 이유', sources: [] }, { id: 'J02', name: '약전골목', ...blank, reason: null, sources: [] }]);
+  assert.deepEqual(r.data.placeReasons, [{ placeId: 'J10', reason: '성당 이유', sources: [] }]);
+  assert.equal(r.data.durationMin, 40);
+  assert.equal(r.data.isNew, true);
   assert.ok(!JSON.stringify(r).includes('비밀'));
   // 프로필을 못 읽어도 코스는 만든다
   const broken = createRunners(deps({ composeRoute, profileStore: { find: async () => { throw new Error('db'); } } }));
@@ -295,4 +299,55 @@ test('꺼진 에이전트는 AGENT_OFF', async () => {
   for (const [name, args] of [['course', { theme: 'history' }], ['mission', { action: 'hint' }], ['talk', { question: 'q' }], ['diary', {}], ['card', { placeId: 'J10' }]]) {
     assert.equal((await run[name](args, request())).error, 'AGENT_OFF', name);
   }
+});
+
+test('코스: 칩 명령은 후보 길을 여러 개(최대 3) 받고, 본 장소를 빼고, 브리핑을 붙인다', async () => {
+  const seen = [];
+  const composeRoute = async (a) => {
+    seen.push(a);
+    const n = seen.length;
+    return { ok: true, title: `길${n}`, reason: '좋아요', durationMin: 30, isNew: true, places: [{ id: `P${n}`, name: `장소${n}`, type: 'outdoor', lat: 35.86 }] };
+  };
+  const harangiLine = async (x) => ({ ok: true, text: `${x.routeTitle} 브리핑`, picker: 'ai' });
+  const run = createRunners(deps({ composeRoute, harangiLine }));
+  const r = await run.course({ theme: 'history', companion: 'kids', count: 3, exclude: ['OLD'], briefing: true }, request({ allPlaces: PLACES }));
+  assert.equal(r.ok, true);
+  assert.equal(r.data.routes.length, 3);
+  assert.deepEqual(r.data.routes.map((x) => x.briefing.text), ['길1 브리핑', '길2 브리핑', '길3 브리핑']);
+  assert.equal(r.data.title, '길1'); // 맨 위 값은 첫 길 (AI가 부를 때와 같은 모양)
+  assert.deepEqual(seen[0].exclude, ['OLD']);
+  assert.equal(seen[0].refresh, true);
+  assert.deepEqual(seen[1].exclude, ['OLD', 'P1']); // 앞 길의 장소는 다음 길에서 뺀다
+  assert.equal(seen[0].prefs.companion, 'kids');
+  assert.ok(!JSON.stringify(r).includes('35.86')); // 좌표는 내보내지 않는다
+});
+
+test('칩 명령: AI 없이 고른 도구 하나만 실행하고, 문지기 규칙은 같다', async () => {
+  const runners = fakeRunners();
+  const model = fakeModel([says('쓰면 안 됨')]);
+  const orch = createOrchestrator({ model, runners });
+  const r = await orch(request({ text: undefined, command: { tool: 'nature_course', args: { companion: 'solo', count: 3, exclude: ['J10'], briefing: true } } }));
+  assert.equal(r.kind, 'command');
+  assert.deepEqual(r.toolsCalled, ['nature_course']);
+  assert.equal(model.calls.length, 0); // AI를 부르지 않는다
+  assert.deepEqual(runners.log[0].args, { companion: 'solo', count: 3, exclude: ['J10'], briefing: true, theme: 'nature' });
+  assert.match(r.reply, /맑은날 근대골목길/);
+  // 목록에 없는 장소는 실행하지 않는다
+  const out = await orch(request({ text: undefined, command: { tool: 'mission', args: { action: 'start', placeId: 'NOPE' } } }));
+  assert.equal(out.results[0].error, 'NOT_IN_LIST');
+  assert.equal(runners.log.length, 1);
+  // 틀에 맞지 않는 값은 실행하지 않는다 (테마는 도구가 정한다, 개수는 3까지)
+  for (const command of [{ tool: 'history_course', args: { count: 9 } }, { tool: 'mission', args: { action: 'submit' } }, { tool: 'nope' }]) {
+    const bad = await orch(request({ text: undefined, command }));
+    assert.equal(bad.error, 'INVALID_COMMAND');
+  }
+  assert.equal(runners.log.length, 1);
+});
+
+test('칩 명령은 AI가 없어도(모델 null) 실행한다', async () => {
+  const runners = fakeRunners();
+  const orch = createOrchestrator({ model: null, runners });
+  const r = await orch(request({ text: undefined, command: { tool: 'mission', args: { action: 'start', placeId: 'J10' } } }));
+  assert.equal(r.kind, 'command');
+  assert.equal(r.results[0].ok, true);
 });

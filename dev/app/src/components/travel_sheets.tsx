@@ -52,12 +52,14 @@ export function ArrivedSheet({
   last,
   onStart,
   onLater,
+  onAsk,
 }: {
   placeNo: number;
   placeName: string;
   last: boolean; // 마지막 장소인가
   onStart: () => void;
   onLater: () => void;
+  onAsk?: () => void; // [하랑이에게 물어보기]: 창을 닫고 여행 지도의 대화를 연다
 }) {
   return (
     <Dialog onClose={onLater} sheetStyle={{ alignItems: 'center' }}>
@@ -69,6 +71,11 @@ export function ArrivedSheet({
         <Btn label="미션 하기" primary onPress={onStart} />
         <Btn label={last ? '나중에 하기' : '나중에 하고 다음 장소로'} onPress={onLater} />
       </View>
+      {onAsk ? (
+        <Pressable onPress={onAsk} accessibilityRole="button" style={{ paddingVertical: 6 }}>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: COLOR.ink, textDecorationLine: 'underline' }}>하랑이에게 물어보기</Text>
+        </Pressable>
+      ) : null}
     </Dialog>
   );
 }

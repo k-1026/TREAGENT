@@ -1,5 +1,6 @@
+import { trackProgress } from '../common/progress.js';
 import { decideMode } from '../../rules/decide_mode.js';
-import { koreaClock } from '../../routes/recommend.js';
+import { briefingFor, composeMany, koreaClock } from '../../routes/recommend.js';
 import { GAME_RULES } from '../chat/game_rules.js';
 import { KST_OFFSET_MS } from '../common/config.js';
 
@@ -8,16 +9,35 @@ import { KST_OFFSET_MS } from '../common/config.js';
 //   사용자 위치(request.position)는 날씨·도착 계산에만 쓰고 결과에 담지 않는다.
 const ok = (data) => ({ ok: true, data });
 const fail = (error) => ({ ok: false, error });
+// 코스 결과의 장소: 앱에 보여 줄 공개 필드만 고른다 (좌표는 넣지 않는다. ai/compose_route.js toPublicPlace와 같은 칸).
+const coursePlace = (p) => ({
+  id: p.id, name: p.name, district: p.district ?? null, type: p.type ?? null, zone: p.zone ?? null,
+  hoursText: p.hoursText ?? null, caution: p.caution ?? null, address: p.address ?? null,
+});
+
+// 코스 결과의 길 한 개 (앱의 길 카드 값). 장소별 이유는 장소마다 붙이고 placeReasons로도 둔다.
+function courseRoute(r) {
+  const why = new Map((r.placeReasons ?? []).map((x) => [x.placeId, x]));
+  return {
+    picker: r.picker ?? 'ai', title: r.title, reason: r.reason,
+    durationMin: r.durationMin ?? null, durationBasis: r.durationBasis ?? null, orderBasis: r.orderBasis ?? null, isNew: r.isNew !== false,
+    places: r.places.map((p) => ({ ...coursePlace(p), reason: why.get(p.id)?.reason ?? null, sources: why.get(p.id)?.sources ?? [] })),
+    placeReasons: (r.placeReasons ?? []).map((x) => ({ placeId: x.placeId, reason: x.reason ?? null, sources: x.sources ?? [] })),
+  };
+}
 
 // profileStore: 이용자 프로필(나이대)을 읽는다 { find(userId) }. 없거나 실패하면 나이대 없이 코스를 만든다.
-export function createRunners({ agents, stores, weatherService, composeRoute = null, profileStore = null, now = () => new Date() }) {
+// harangiLine: 하랑이 "오늘의 길" 브리핑 (있으면 briefing: true일 때 길마다 붙인다). /recommend와 같은 함수.
+export function createRunners({ agents, stores, weatherService, composeRoute = null, profileStore = null, harangiLine = null, now = () => new Date() }) {
   const kstDate = () => new Date(now().getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
   const findPlace = (request, id) => (request.places ?? []).find((p) => p.id === id) ?? null;
   const stampsOf = (request) => stores.stamp.listStamps(request.userKey);
 
   return {
     // theme은 도구가 정해 넣는다 (history_course → history). placeCount는 이용자가 말했을 때만 온다.
-    async course({ theme, companion, placeCount }, request) {
+    // count·exclude·briefing은 앱의 칩(command)만 보낸다: 후보 길 count개(최대 3), 이미 본 장소 빼기, 브리핑 붙이기.
+    // 길 여러 개는 /recommend와 같은 함수(composeMany)로 만든다. 결과의 맨 위 값은 첫 길이고, routes에 전부 담는다.
+    async course({ theme, companion, placeCount, count = 1, exclude = [], briefing = false }, request) {
       if (!composeRoute) return fail('AGENT_OFF');
       if (!request.position) return fail('NEED_POSITION');
       let ageGroup;
@@ -28,21 +48,27 @@ export function createRunners({ agents, stores, weatherService, composeRoute = n
       }
       const weather = await weatherService.getWeather(request.position);
       const { mode } = decideMode(weather);
-      const r = await composeRoute({
+      const clock = koreaClock(now());
+      const temperatureC = weather.status === 'ok' ? (weather.apparentTemperatureC ?? weather.temperatureC) : undefined;
+      const made = await composeMany(composeRoute, {
         mode,
         places: request.allPlaces ?? request.places ?? [],
-        context: koreaClock(now()),
+        context: clock,
         prefs: { theme, companion: companion ?? 'solo', ...(ageGroup ? { ageGroup } : {}) },
         start: request.position,
-        temperatureC: weather.status === 'ok' ? (weather.apparentTemperatureC ?? weather.temperatureC) : undefined,
+        temperatureC,
         placeCount,
-      });
-      if (!r.ok) return fail(r.reason ?? 'COURSE_FAILED');
-      const why = new Map((r.placeReasons ?? []).map((x) => [x.placeId, x]));
-      return ok({
-        mode, title: r.title, reason: r.reason, durationMin: r.durationMin,
-        places: r.places.map((p) => ({ id: p.id, name: p.name, reason: why.get(p.id)?.reason ?? null, sources: why.get(p.id)?.sources ?? [] })),
-      });
+        refresh: exclude.length > 0,
+        exclude,
+      }, Math.min(3, Math.max(1, count)));
+      if (!made.ok) return fail(made.reason ?? 'COURSE_FAILED');
+      // 앱의 길 카드에 필요한 값을 함께 돌려준다: 방문 순서대로 놓인 공개 장소 필드(좌표 없음), 소요 시간, 장소별 이유·출처.
+      const routes = await Promise.all(made.routes.map(async (r) => {
+        const out = courseRoute(r);
+        if (briefing && harangiLine) out.briefing = await trackProgress({ agent: 'course', node: 'briefing' }, () => briefingFor(harangiLine, { mode, hour: clock.hour, temperatureC, theme, route: r }), (b) => ({ ok: b !== null }));
+        return out;
+      }));
+      return ok({ mode, ...routes[0], routes });
     },
 
     async mission({ action, placeId }, request) {

@@ -27,6 +27,7 @@ import { useProfile } from '../lib/profile_context';
 import { SaveResult, saveCardImages, shareCardImage } from '../lib/save_card';
 import { COLOR, pxBox } from '../lib/theme';
 import { doneTrip, SAMPLE_TRIPS } from '../lib/trip_card_data';
+import { useTripTalk } from '../lib/trip_talk_context';
 
 // 공유할 곳 (목업 #tcChips 순서 그대로)
 // app: 공유창에서 고를 앱 이름 (안내 문구용). null이면 공유창 없이 안내만 (링크 복사: 공개 링크가 아직 없다)
@@ -59,6 +60,7 @@ function ChainIcon() {
 export default function TripCardScreen() {
   const params = useLocalSearchParams<{ i?: string; done?: string; title?: string; names?: string; ids?: string; got?: string }>();
   const isDone = params.done === '1';
+  const tripTalk = useTripTalk();
   const idx = Math.max(0, Math.min(SAMPLE_TRIPS.length - 1, parseInt(params.i ?? '0', 10) || 0));
   // 완주 모드: 서버 기록 정리 에이전트(POST /agents/diary)가 쓴 하랑이 일기를 마무리 문단에 넣는다. 방문 사실은 서버 도장 장부가 정한다.
   const [diary, setDiary] = useState<{ state: 'loading' | 'ok' | 'fail'; text: string }>({ state: 'loading', text: '' });
@@ -135,6 +137,11 @@ export default function TripCardScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/ledger'));
   const home = () => (router.canDismiss() ? router.dismissTo('/') : router.replace('/'));
+  const continueTalk = () => {
+    if (!params.ids) return;
+    tripTalk.requestOpen(params.ids); // 여행 지도가 다시 보일 때 대화를 열고 하랑이가 한마디 한다
+    router.dismissTo('/travel');
+  };
 
   return (
     <View style={styles.safe}>
@@ -160,6 +167,12 @@ export default function TripCardScreen() {
         {isDone ? (
           <Pressable onPress={() => router.push('/ledger')} style={[pxBox(), { marginTop: 10, height: 48, alignItems: 'center', justifyContent: 'center' }]}>
             <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>장부에서 보기</Text>
+          </Pressable>
+        ) : null}
+        {/* 완주 뒤 여행 지도 대화로 돌아간다 (설계 harangi_talk_today_design_v2.md 5-6). 카드의 글·그림은 그대로 */}
+        {isDone && params.ids ? (
+          <Pressable onPress={continueTalk} style={[pxBox(), { marginTop: 8, height: 48, alignItems: 'center', justifyContent: 'center' }]}>
+            <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>하랑이와 계속 이야기</Text>
           </Pressable>
         ) : null}
       </View>

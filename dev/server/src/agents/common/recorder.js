@@ -1,3 +1,4 @@
+import { reportProgress } from './progress.js';
 import { randomUUID } from 'node:crypto';
 import { RECORD_MAX_CHARS, RECORD_PROMPT_MAX_CHARS } from './config.js';
 import { sanitize } from './sanitize.js';
@@ -73,6 +74,9 @@ export function createRecorder({
         const startMs = Number.isFinite(meta.startedAtMs) ? meta.startedAtMs : now();
         const inputSummary = clean(meta.summary ?? null);
         const prompt = cleanPrompt(meta.prompt ?? null);
+        // 생각 과정 알림 (요청한 사람에게만, agents/common/progress.js): 단계 이름·결과·시간만 보낸다
+        const progress = { agent, node: meta.node, attempt: meta.attempt ?? 1 };
+        reportProgress({ phase: 'start', ...progress });
 
         // 결과가 나온 뒤에 한 줄만 쓴다.
         const record = (extra) =>
@@ -116,10 +120,12 @@ export function createRecorder({
             outputTokens: count(rec.outputTokens),
             totalTokens: count(rec.totalTokens),
           });
+          reportProgress({ phase: 'end', ...progress, ok: (rec.verdict ?? 'pass') === 'pass', code: rec.reasonCode ?? null, ms: now() - startMs });
           return value;
         } catch (err) {
           // 에러 메시지는 저장하지 않는다. 코드만 남긴다.
           record({ verdict: 'error', reasonCode: typeof err?.code === 'string' ? err.code : 'ERROR' });
+          reportProgress({ phase: 'end', ...progress, ok: false, code: typeof err?.code === 'string' ? err.code : 'ERROR', ms: now() - startMs });
           throw err;
         }
       },
