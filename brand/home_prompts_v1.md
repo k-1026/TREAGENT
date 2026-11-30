@@ -142,53 +142,36 @@ Simple cute pixel art in the same style as the attached reference sheet: chunky 
 
 한국어 참고: 첨부한 시트와 같은 단순하고 귀여운 도트. 굵은 픽셀, 또렷한 가장자리, 디더링 거의 없는 평면 색, 짙은 갈색 윤곽선, 따뜻하고 제한된 팔레트(2절 색 기준). 정면 평면, 원근·그림자·3D·그라데이션·빛 번짐 없음. 배경은 잘라내기 쉬운 단색 마젠타. 글자·숫자·로고·사람·캐릭터 없음.
 
-**S1 · 탭 아이콘 3개 (홈·장부·내 정보), 한 줄, 각 칸 같은 크기**
+**S1 · 탭 아이콘 (생성하지 않음)**: 홈·장부·내 정보 탭 아이콘은 [dev/app/src/components/pixel_icons.tsx](dev/app/src/components/pixel_icons.tsx)에 코드로 이미 있어서 이 시트에서 만들지 않습니다.
 
-```
-[공통 화풍 블록]
-
-A row of three small pixel icons on the magenta background, equal size and spacing, same line weight: left a little house with a round door (home), middle a closed ledger book with a ribbon bookmark (ledger), right a small round-headed figure with a simple shoulder outline (my info). Icons only, no text.
-```
-
-한국어 참고: 한 줄에 아이콘 3개. 왼쪽 집(홈), 가운데 책갈피 달린 닫힌 장부(장부), 오른쪽 둥근 머리 사람(내 정보). 같은 크기·간격·선 굵기. 글자 없음.
-
-**S2 · 장소·날씨 아이콘 세트 (A-09), 2줄 4칸**
-
-```
-[공통 화풍 블록]
-
-A 2 by 4 grid of small pixel icons on the magenta background, equal size and spacing: row 1 = indoor (a small museum building with columns), outdoor (a tree with a sun), shelter (a bench under a small roof), walk (a pair of footprints). Row 2 = sunny (a round sun), cloudy (a cloud), rain (a cloud with 3 drops), heat (a sun with a thermometer). Icons only, no text, no numbers.
-```
-
-한국어 참고: 2줄 4칸. 1줄은 실내(기둥 있는 건물), 야외(나무와 해), 쉼터(지붕 있는 벤치), 걷기(발자국). 2줄은 맑음(해), 흐림(구름), 비(구름과 빗방울), 폭염(해와 온도계). 글자·숫자 없음.
-
-- 주의: 폭염 아이콘은 위험 연출이 아니라 날씨 표시입니다 (CLAUDE.md 민감한 소재).
+**S2 · 장소·날씨 아이콘 (옮김)**: 실내·야외·쉼터는 글자 칩으로 쓰고 아이콘을 만들지 않습니다 (사용자 결정, 2026-11-30). 날씨 아이콘은 7-3절 시트로 옮겼습니다. 흐림·걷기는 명세에 없어서 뺍니다.
 
 **S3 · 날씨 배지와 카드·버튼 틀 (A-10·A-11 바탕), 가로로 긴 틀**
 
 ```
 [공통 화풍 블록]
 
-Three flat pixel frames on the magenta background, each a plain rounded rectangle with a thick dark brown outline and an empty inside (no text, no decoration inside): top = a small pill-shaped badge frame (cream), middle = a wide card frame (cream paper with a thin inner line), bottom = a wide button frame (sage green). Keep the inside completely empty and flat so text can be placed on top. Corners and edges must be clean so the frame can be stretched.
+Flat pixel frames on a plain solid magenta background (#ff00ff). Canvas 1024 x 1024 pixels. Three plain rounded rectangles stacked vertically and centered horizontally, each with a thick dark brown outline (about 12 pixels) and an empty inside, no text, no decoration inside. Top: a pill-shaped badge frame, cream fill, 360 x 120 pixels, top edge at y=150. Middle: a card frame, cream paper fill with a thin inner line, 760 x 260 pixels, top edge at y=380. Bottom: a button frame, sage green fill, 760 x 140 pixels, top edge at y=760. Corner radius: fully round for the badge, 24 pixels for the card and button. Keep the inside completely empty and flat so text can be placed on top. Clean corners and straight edges.
 ```
 
-한국어 참고: 가로로 긴 틀 세 개. 위: 알약 모양 배지 틀(크림), 가운데: 얇은 안쪽 선이 있는 카드 틀(크림 종이), 아래: 버튼 틀(세이지 초록). 안은 비워 두고 모서리·가장자리는 깨끗하게 (늘려 쓸 수 있게).
+한국어 참고: 1024 x 1024 마젠타 배경에 틀 세 개를 세로로 놓고 가로 가운데 맞춤. 위: 알약 모양 배지 틀 360 x 120 (y 150부터, 크림). 가운데: 얇은 안쪽 선이 있는 카드 틀 760 x 260 (y 380부터, 크림 종이). 아래: 버튼 틀 760 x 140 (y 760부터, 세이지 초록). 테두리는 약 12px 굵은 진한 갈색. 배지는 완전한 둥근 끝, 카드·버튼 모서리는 반지름 24px. 안은 비움.
 
 **S4 · 하랑이 말풍선 틀 (A-10), 꼬리는 아래쪽**
 
 ```
 [공통 화풍 블록]
 
-One pixel speech bubble frame on the magenta background: a rounded cream rectangle with a dark brown outline and a small tail pointing down from the bottom center. Inside is empty and flat, no text. Clean corners and straight edges so the bubble can be stretched horizontally and grown upward.
+One pixel speech bubble frame on a plain solid magenta background (#ff00ff). Canvas 1024 x 1024 pixels. A rounded cream rectangle, 640 x 260 pixels, top-left corner at (192, 200), corner radius 40 pixels, with a dark brown outline about 12 pixels thick. A small triangular tail, 60 pixels tall, points down from the bottom center of the rectangle. Inside is empty and flat, no text. Clean corners and straight edges so the bubble can be stretched horizontally and grown upward.
 ```
 
-한국어 참고: 아래 가운데에서 꼬리가 내려오는 크림 말풍선 틀 하나. 안은 비움. 늘려 쓸 수 있게 모서리와 직선을 깨끗하게.
+한국어 참고: 1024 x 1024 마젠타 배경에 크림 말풍선 틀 하나. 640 x 260, 왼쪽 위 모서리 (192, 200), 모서리 반지름 40px, 테두리 약 12px 진한 갈색. 아래 가운데에서 높이 60px 꼬리가 내려옴. 안은 비움.
 
 - 생성 뒤 확인: 말풍선 꼬리가 하랑이 머리 방향에 맞는지는 앱에서 확인합니다 (storyboard/app_home_screen_v1.md 장면 절).
 
 **S5 · 생성 뒤 점검 (UI 시트)**
 
 - [ ] 글자, 숫자, 로고가 없는가
+- [ ] 크기와 위치가 지정대로인가 (S3 배지·카드·버튼 y 150·380·760, S4 말풍선 (192, 200))
 - [ ] 배경이 단색 마젠타로 깨끗하게 분리되는가 (잘라내기 후 가장자리 흰 띠 없음)
 - [ ] 틀 안쪽이 비어 있어 글자를 얹을 수 있는가
 - [ ] 아이콘 선 굵기와 크기가 한 시트 안에서 같은가
