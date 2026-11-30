@@ -118,8 +118,8 @@ cd dev/server; copy .env.example .env
 
 ## 4. PC 브라우저로 개발할 때
 
-- 배포된 서버는 `https://treagent-web.vercel.app`만 허용해서 `http://localhost:8081`은 CORS로 막힙니다.
-- 로컬 서버를 같이 띄웁니다.
+- 배포된 서버는 Railway `CORS_ORIGIN`에 적힌 주소만 허용합니다. `http://localhost:8081`이 없으면 CORS로 막힙니다 (여러 주소는 [README.md](README.md)의 "환경변수" 설명을 따릅니다).
+- 막히면 로컬 서버를 같이 띄웁니다.
 1. `dev/server/.env`에 `CORS_ORIGIN=http://localhost:8081`을 적고 서버를 실행합니다.
 2. `dev/app/.env`에 `EXPO_PUBLIC_SERVER_URL=http://localhost:3000`을 적습니다.
 3. `dev/app`에서 `npx expo start -c --web`을 실행합니다.
@@ -162,7 +162,7 @@ cd dev/server; copy .env.example .env
 | `npm`, `node`를 찾을 수 없음 | 설치 후 터미널을 새로 열었는지 |
 | Cannot find package | pull 후 `npm install`(또는 Docker `--build`)을 했는지 |
 | 앱에 "서버에 연결하지 못했어요" | `dev/app/.env`의 서버 주소, 저장 후 `npx expo start -c`로 재시작했는지 |
-| 웹에서만 서버 오류 | `CORS_ORIGIN`이 웹 주소와 글자 그대로 같은지 |
+| 웹에서만 서버 오류 | `CORS_ORIGIN`에 웹 주소가 글자 그대로 있는지 (여러 개는 쉼표) |
 | 3000 포트 충돌 | `docker ps`로 떠 있는 컨테이너 확인 후 `docker stop <이름>` |
 | Docker가 안 켜짐 | CPU 가상화(BIOS), WSL2. 안 되면 `npm start` |
 
