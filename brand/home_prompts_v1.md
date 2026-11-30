@@ -201,17 +201,17 @@ One pixel speech bubble frame on the magenta background: a rounded cream rectang
 - 없으면 깨지는 것: 아이콘마다 화풍과 선 굵기가 달라지고, 배지 안에서 상태를 한눈에 구분하기 어려워집니다.
 - 범위: 맑음, 약한 비, 폭염, 호우·낙뢰, 확인 불가 5개입니다. 흐림, 강풍, 우박, 눈, 쉼터는 넣지 않습니다 (명세 기준, 쉼터는 MVP 제외).
 - 글자 없음, 단색 진한 갈색.
-- 배경: `[결정 필요]` 마젠타 단색 잘라내기 또는 투명 시험. 7-2절의 마젠타 결정은 UI 시트에만 적용합니다. 날씨 시트 배경은 정하지 않았습니다.
+- 배경: 투명 (사용자 결정, 2026-11-30). GPT가 투명 배경을 깨끗하게 주는지 첫 생성에서 확인하고, 가장자리에 흰 띠나 찌꺼기가 있으면 마젠타 잘라내기(7-2절)로 바꿉니다. 7-2절의 마젠타 결정은 UI 시트에만 적용합니다.
 - 크기와 배치 (창작, 지정함): 시트 1024 x 1024 픽셀 정사각형. 아이콘 하나는 11 x 11 칸 격자이고, 칸 크기는 모든 아이콘이 같습니다. 아이콘 사이 간격은 2칸입니다. 다섯 개는 한 줄에 세로 가운데 맞춤으로 놓고, 전체 폭(5 x 11칸 + 4 x 2칸 = 63칸)이 시트 안에 여백을 두고 들어가야 합니다.
 - 후처리: 생성한 시트를 칸 격자(예: 11x11)에 맞춰 줄였다가 정수 배로 키웁니다. 담당은 `[결정 필요]`.
 
 공통 화풍 블록 (영문, 모든 날씨 시트 앞에 붙임):
 
 ```
-Pixel art icon sheet. Chunky visible square pixels on a coarse grid, crisp hard edges, no anti-aliasing, no gradients, no shadows, no glow, flat front view. Use a single dark brown color (#5b2a22) for all icon pixels and nothing else. [BACKGROUND: plain solid magenta #ff00ff OR transparent. Decide before use.] Square canvas 1024 x 1024 pixels. Each icon is drawn on an 11 x 11 pixel-cell grid, and every cell is the same size for all icons. Keep 2 empty cells between neighboring icons. The five icons form one row, vertically centered on the canvas, with equal gaps and a margin on both sides. NO text, NO letters, NO numbers, NO logos, NO characters.
+Pixel art icon sheet. Chunky visible square pixels on a coarse grid, crisp hard edges, no anti-aliasing, no gradients, no shadows, no glow, flat front view. Use a single dark brown color (#5b2a22) for all icon pixels and nothing else. Transparent background (no fill behind the icons). Square canvas 1024 x 1024 pixels. Each icon is drawn on an 11 x 11 pixel-cell grid, and every cell is the same size for all icons. Keep 2 empty cells between neighboring icons. The five icons form one row, vertically centered on the canvas, with equal gaps and a margin on both sides. NO text, NO letters, NO numbers, NO logos, NO characters.
 ```
 
-한국어 참고: 픽셀아트 아이콘 시트. 굵고 보이는 정사각 픽셀, 거친 격자, 선명한 가장자리, 안티앨리어싱·그라데이션·그림자·빛 번짐 없음, 정면 평면. 모든 아이콘 픽셀은 진한 갈색(#5b2a22) 하나. 배경은 `[결정 필요]`(단색 마젠타 또는 투명). 시트는 1024 x 1024 정사각형. 아이콘 하나는 11 x 11 칸 격자이고, 모든 아이콘의 칸 크기는 같음. 이웃한 아이콘 사이는 빈 칸 2개. 다섯 개는 한 줄로 세로 가운데에 놓고 간격은 같게, 양옆에 여백. 글자·숫자·로고·캐릭터 없음.
+한국어 참고: 픽셀아트 아이콘 시트. 굵고 보이는 정사각 픽셀, 거친 격자, 선명한 가장자리, 안티앨리어싱·그라데이션·그림자·빛 번짐 없음, 정면 평면. 모든 아이콘 픽셀은 진한 갈색(#5b2a22) 하나. 배경은 투명. 시트는 1024 x 1024 정사각형. 아이콘 하나는 11 x 11 칸 격자이고, 모든 아이콘의 칸 크기는 같음. 이웃한 아이콘 사이는 빈 칸 2개. 다섯 개는 한 줄로 세로 가운데에 놓고 간격은 같게, 양옆에 여백. 글자·숫자·로고·캐릭터 없음.
 
 날씨 시트 (한 줄 5칸, 왼쪽부터 순서대로):
 
