@@ -23,6 +23,7 @@ import { createPoiFinder } from './tmap/poi_search.js';
 import { createAdminGuardFromEnv } from './admin/admin_guard.js';
 import { createAdminAuthFromEnv } from './admin/admin_session.js';
 import { createAdminRouter } from './admin/admin_router.js';
+import { createMemoryPlaceStatusStore, createPgPlaceStatusStore } from './admin/place_status.js';
 import { createLoggedStore, createMemoryRunReader, createPgRunReader } from './admin/run_reader.js';
 import { createRecorder } from './agents/common/recorder.js';
 import { createMemoryRunStore } from './agents/common/run_store_memory.js';
@@ -179,6 +180,8 @@ export function createApp({
       limits: AGENT_LIMITS,
       presence,
       presenceConfig: PRESENCE,
+      // 장소 운영 상태: DB가 있으면 places·place_status_log, 없으면 서버 메모리 (목록이 비어 있음)
+      placeStatus: useDb ? createPgPlaceStatusStore({ query }) : createMemoryPlaceStatusStore(),
       ai: {
         pool: aiPool,
         placeDb: agents.placeDb,

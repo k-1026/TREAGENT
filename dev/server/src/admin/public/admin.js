@@ -14,6 +14,7 @@ const state = {
   tryOut: null, tryBusy: null, stats: null, range: 'day', approvals: null, statsAt: 0,
   ai: null, golden: null, places: null, form: { name: '', type: 'indoor', district: '중구', sourceUrl: '', lat: '', lng: '', openHour: '', closeHour: '', caution: '' }, note: null,
   userId: null, // ① 접속 현황에서 누른 사람 (그 사람이 쓰는 에이전트를 아래에 보여 준다)
+  status: null, statusHistory: null, statusDraft: {}, // 장소 운영 상태 (S-12)·변경 이력 (S-13)
 };
 let lastSig = '';
 
@@ -521,6 +522,52 @@ function pageDb() {
         h('tbody', {}, p.candidates.map((c) => candidateRow(c, approvalOf(c.id)))))));
 }
 
+// ---------- 장소 운영 상태 (S-12)·변경 이력 (S-13) ----------
+// 목업 storyboard/operator_web_mockup_v1.html. 상태는 places.status: open(운영)·paused(일시 중단)·unknown(미확인). 추천은 운영만 쓴다.
+const PLACE_STATUS = { open: ['ok', '운영'], paused: ['warn', '일시 중단'], unknown: ['', '미확인'] };
+const placeChip = (st) => { const [cls, label] = PLACE_STATUS[st] ?? ['', st]; return h('span', { class: `chip ${cls}` }, label); };
+const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR') : '-');
+function placeStatusRow(p) {
+  const draft = state.statusDraft[p.id] ?? p.status;
+  return h('tr', {},
+    h('td', {}, p.name, h('span', { class: 'muted' }, ` ${p.id}`)),
+    h('td', {}, placeChip(p.status)),
+    h('td', {}, h('select', { 'aria-label': `${p.name} 바꿀 상태`, disabled: state.busy, onchange: (e) => { state.statusDraft[p.id] = e.target.value; render(true); } },
+      Object.entries(PLACE_STATUS).map(([v, [, label]]) => h('option', { value: v, selected: v === draft }, label)))),
+    h('td', {}, h('span', { class: 'muted' }, fmtDateTime(p.statusUpdatedAt))),
+    h('td', {}, h('button', { type: 'button', class: 'primary', disabled: state.busy || draft === p.status, onclick: () => savePlaceStatus(p, draft) }, '저장')));
+}
+function pageStatus() {
+  const st = state.status;
+  const hist = state.statusHistory;
+  return h('div', {}, h('h2', {}, '장소 운영 상태'),
+    h('p', { class: 'muted' }, '상태를 바꾸고 [저장]을 누르면 기록됩니다. 운영인 장소만 오늘의 길에 추천됩니다. 참여자 앱은 실시간이 아니라 다음 재평가 때 반영돼요 (서버가 장소 목록을 최대 5분 기억합니다).'),
+    st?.storeKind === 'memory' ? h('p', { class: 'notice' }, 'DB가 연결되지 않아 서버 메모리에만 저장됩니다. 서버를 다시 켜면 사라집니다.') : null,
+    state.note ? h('p', { class: 'notice' }, state.note) : null,
+    !st ? h('p', { class: 'muted' }, '불러오는 중…') : st.places.length === 0 ? h('p', { class: 'muted' }, '장소가 없습니다.')
+      : h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['장소', '현재 상태', '바꿀 상태', '마지막 변경', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, st.places.map(placeStatusRow)))),
+    h('h3', {}, '변경 이력'),
+    h('p', { class: 'muted' }, '이력은 추가만 됩니다 (고치거나 지울 수 없음). 최근 50건까지 보입니다.'),
+    !hist ? h('p', { class: 'muted' }, '불러오는 중…')
+      : table(['시각', '운영자', '장소', '변경'], hist.history.map((x) => [fmtDateTime(x.changedAt), x.operator, x.name, `${PLACE_STATUS[x.from]?.[1] ?? x.from} → ${PLACE_STATUS[x.to]?.[1] ?? x.to}`]), '아직 저장한 기록이 없어요.'));
+}
+async function savePlaceStatus(p, to) {
+  const label = (v) => PLACE_STATUS[v]?.[1] ?? v;
+  state.busy = true; state.note = null; render(true);
+  try {
+    const out = await post(`place-status/${encodeURIComponent(p.id)}`, { status: to });
+    state.note = out.unchanged ? `${p.name}은(는) 이미 ${label(to)} 상태예요.`
+      : `${p.name}을(를) ${label(out.from)} → ${label(out.to)}(으)로 저장했어요.${to === 'open' ? '' : ' 다음 재평가부터 오늘의 길 추천에서 빠져요.'}`;
+    delete state.statusDraft[p.id];
+  } catch (err) {
+    state.note = err.status === 404 ? '그 장소를 찾지 못했어요. 목록을 새로 불러올게요.'
+      : `저장하지 못했어요. ${p.name}은(는) 이전 상태(${label(p.status)})를 유지해요. 다시 저장해 주세요.`;
+  }
+  state.busy = false;
+  await refreshPage();
+}
+
 // ---------- AI 키·모델, 골든셋 ----------
 function pageAi() {
   const a = state.ai;
@@ -568,14 +615,14 @@ function pageTest() {
 
 function route() {
   const [page, key] = location.hash.replace(/^#\/?/, '').split('/');
-  const known = ['dashboard', 'agents', 'db', 'ai', 'test'].includes(page) ? page : 'agents';
+  const known = ['dashboard', 'agents', 'db', 'status', 'ai', 'test'].includes(page) ? page : 'agents';
   return { page: known, key: known === 'agents' && key && state.graphs?.[key] ? key : null };
 }
 
 function render(force = false) {
   const { page, key } = route();
   const tick = page === 'agents' && !key ? Math.floor(Date.now() / 5000) : 0; // "n분 전" 글자를 가끔 새로 그린다
-  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.places, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
+  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.places, state.status, state.statusHistory, state.statusDraft, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('active', a.dataset.page === page);
@@ -586,7 +633,7 @@ function render(force = false) {
   else if (state.auth === 'closed') content = pageClosed();
   else if (state.error) content = h('p', { class: 'notice' }, state.error);
   else if (!state.graphs) content = h('p', { class: 'muted' }, '불러오는 중…');
-  else content = page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, ai: pageAi, test: pageTest }[page]();
+  else content = page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, status: pageStatus, ai: pageAi, test: pageTest }[page]();
   main.replaceChildren(content);
 }
 
@@ -612,6 +659,7 @@ async function refreshPage() {
   try {
     if (page === 'ai') [state.ai, state.golden] = await Promise.all([api('ai/status'), api('golden')]);
     if (page === 'db') state.places = await api('place-db/candidates');
+    if (page === 'status') [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
     if (page === 'dashboard') await loadStats(true);
   } catch (err) {
     if (!needLogin(err)) state.note = explain(err);
