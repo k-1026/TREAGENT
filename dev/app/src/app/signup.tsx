@@ -15,7 +15,9 @@
  *  2) signUp()을 호출한다.
  *  3) 오류가 있으면 문구를 보여 준다.
  *  4) 세션이 바로 생기면(이메일 확인이 꺼진 경우) _layout.tsx가 홈으로 보낸다.
- *  5) 세션이 없으면(이메일 확인이 켜진 경우) "메일을 확인해 달라"고 안내한다.
+ *  5) 세션도 없고 identities가 빈 배열이면, 이미 가입한 주소이므로 로그인을 안내한다.
+ *     (Supabase는 인증이 끝난 주소의 재가입에 오류 없이 응답하고 메일을 보내지 않는다.)
+ *  6) 그 밖에 세션이 없으면(이메일 확인이 켜진 경우) "메일을 확인해 달라"고 안내한다.
  *
  * 주의
  *  - 비밀번호와 입력값은 console.log로 출력하지 않는다.
@@ -53,6 +55,8 @@ export default function SignupScreen() {
 
     if (error) {
       setMessage('가입하지 못했어요. 입력한 내용을 확인해 주세요.');
+    } else if (!data.session && data.user?.identities?.length === 0) {
+      setMessage('이미 가입한 주소예요. 로그인해 주세요.');
     } else if (!data.session) {
       setMessage('가입 메일을 보냈어요. 메일의 확인 링크를 누른 뒤 로그인해 주세요.');
     }
