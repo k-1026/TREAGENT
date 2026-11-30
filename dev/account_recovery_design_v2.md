@@ -1,5 +1,7 @@
 # 계정 찾기·비밀번호 변경 설계 v2
 
+> 메일 링크 방식과 닉네임으로 아이디 찾기는 [account_recovery_design_v3.md](account_recovery_design_v3.md)로 대체했습니다.
+
 ## v1에서 바뀐 것
 
 - 비밀번호 찾기를 **코드**에서 **메일 링크**로 바꿉니다.

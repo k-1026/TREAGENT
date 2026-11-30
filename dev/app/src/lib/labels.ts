@@ -41,6 +41,8 @@ export const ERROR_LABEL: Record<string, string> = {
   UNAUTHORIZED: '로그인이 만료됐어요. 다시 로그인해 주세요',
   NICKNAME_TAKEN: '이미 쓰고 있는 이름이에요. 다른 이름을 써 주세요',
   NICKNAME_LOCKED: '닉네임은 한 번 정하면 바꿀 수 없어요',
+  USERNAME_TAKEN: '이미 쓰고 있는 아이디예요. 다른 아이디를 써 주세요',
+  USERNAME_LOCKED: '아이디는 한 번 정하면 바꿀 수 없어요',
   NOT_HOST: '방장만 할 수 있어요',
   PARTY_EXPIRED: '팀이 끝났어요. 새로 만들어 주세요',
   ALREADY_STARTED: '이미 출발한 팀이에요',
