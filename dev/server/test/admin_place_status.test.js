@@ -10,6 +10,7 @@ import { createRecorder } from '../src/agents/common/recorder.js';
 import { createMemoryRunStore } from '../src/agents/common/run_store_memory.js';
 import { createPresence } from '../src/admin/presence.js';
 import { createMemoryPlaceStatusStore, createPgPlaceStatusStore } from '../src/admin/place_status.js';
+import { createRuleStatus, RULE_STATUS_POINT } from '../src/admin/rule_status.js';
 
 // 운영자 웹 S-12(장소 운영 상태)·S-13(변경 이력)
 const PLACES = [
@@ -111,4 +112,37 @@ test('관리자 API: 저장소가 없으면 501, 로그인 전이면 401', async
     assert.equal((await locked.call('/api/place-status')).status, 401);
     assert.equal((await locked.call('/api/place-status/J01', { status: 'paused' })).status, 401);
   } finally { await none.close(); await locked.close(); }
+});
+
+// 규칙 상태 (읽기 전용, F-19): 길 추천과 같은 규칙으로 지금 모드를 보여 준다
+
+test('규칙 상태: 날씨로 모드를 계산하고, 특보는 연결 전이라 null', async () => {
+  const seen = [];
+  const weatherService = { getWeather: async (p) => { seen.push(p); return { status: 'ok', temperatureC: 20, apparentTemperatureC: null, hour: 14, baseTime: '2026-11-30T14:00:00+09:00' }; } };
+  const out = await createRuleStatus({ weatherService })();
+  assert.deepEqual(out, { district: '중구', mode: 'EXPLORE', reason: 'TEMPERATURE', hour: 14, baseTime: '2026-11-30T14:00:00+09:00', alert: null });
+  assert.deepEqual(seen[0], { latitude: RULE_STATUS_POINT.latitude, longitude: RULE_STATUS_POINT.longitude });
+  const unknown = await createRuleStatus({ weatherService: { getWeather: async () => ({ status: 'unavailable' }) } })();
+  assert.equal(unknown.mode, 'UNKNOWN');
+  assert.equal(unknown.hour, null);
+});
+
+test('관리자 API: 규칙 상태는 있으면 200, 없으면 501', async () => {
+  const ruleStatus = async () => ({ district: '중구', mode: 'SHADE', reason: 'TEMPERATURE', hour: 14, baseTime: null, alert: null });
+  const inner = createMemoryRunStore();
+  const loggedStore = createLoggedStore(inner);
+  const auth = createAdminAuth({});
+  const make = (rs) => {
+    const app = express();
+    app.use('/admin', createAdminRouter({ guard: createAdminGuard({ auth, devOpen: true }), auth, reader: createMemoryRunReader(inner), recorder: createRecorder({ store: loggedStore }), loggedStore, storeKind: 'memory', limits: LIMITS, presence: createPresence({ secret: 't', config: PRESENCE_CFG }), presenceConfig: PRESENCE_CFG, ruleStatus: rs, delayMs: 0 }));
+    return http.createServer(app);
+  };
+  for (const [rs, code] of [[ruleStatus, 200], [null, 501]]) {
+    const server = make(rs);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/admin/api/rule-status`);
+    assert.equal(res.status, code);
+    if (code === 200) assert.equal((await res.json()).mode, 'SHADE');
+    await new Promise((r) => server.close(r));
+  }
 });

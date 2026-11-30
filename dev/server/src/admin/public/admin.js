@@ -15,6 +15,7 @@ const state = {
   ai: null, golden: null, places: null, form: { name: '', type: 'indoor', district: '중구', sourceUrl: '', lat: '', lng: '', openHour: '', closeHour: '', caution: '' }, note: null,
   userId: null, // ① 접속 현황에서 누른 사람 (그 사람이 쓰는 에이전트를 아래에 보여 준다)
   status: null, statusHistory: null, statusDraft: {}, // 장소 운영 상태 (S-12)·변경 이력 (S-13)
+  ruleStatus: null, // 규칙 상태 (읽기 전용, F-19)
 };
 let lastSig = '';
 
@@ -547,10 +548,24 @@ function pageStatus() {
     !st ? h('p', { class: 'muted' }, '불러오는 중…') : st.places.length === 0 ? h('p', { class: 'muted' }, '장소가 없습니다.')
       : h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['장소', '현재 상태', '바꿀 상태', '마지막 변경', ''].map((t) => h('th', {}, t)))),
         h('tbody', {}, st.places.map(placeStatusRow)))),
+    ruleStatusCard(),
     h('h3', {}, '변경 이력'),
     h('p', { class: 'muted' }, '이력은 추가만 됩니다 (고치거나 지울 수 없음). 최근 50건까지 보입니다.'),
     !hist ? h('p', { class: 'muted' }, '불러오는 중…')
       : table(['시각', '운영자', '장소', '변경'], hist.history.map((x) => [fmtDateTime(x.changedAt), x.operator, x.name, `${PLACE_STATUS[x.from]?.[1] ?? x.from} → ${PLACE_STATUS[x.to]?.[1] ?? x.to}`]), '아직 저장한 기록이 없어요.'));
+}
+// 규칙 상태 (읽기 전용): 목업 operator_web_mockup_v1.html "규칙 상태" — 모드 · 특보 반영 · 기준 시각
+const RULE_MODE = { EXPLORE: '걷기 좋은 날씨 (야외 길 전체)', SHADE: '그늘 위주', INDOOR: '실내 위주', SAFETY: '안전 우선 (야외 이동 자제)', HOLD: '이동 보류', UNKNOWN: '날씨 확인 불가 (길을 권하지 않음)' };
+function ruleStatusCard() {
+  const r = state.ruleStatus;
+  const row = (k, v) => h('tr', {}, h('th', {}, k), h('td', {}, v));
+  return h('div', { class: 'card' }, h('h3', {}, '규칙 상태 (읽기 전용)'),
+    !r ? h('p', { class: 'muted' }, '불러오는 중…') : r.error ? h('p', { class: 'muted' }, '규칙 상태를 읽지 못했어요.')
+      : h('table', {}, h('tbody', {},
+        row('모드', `${RULE_MODE[r.mode] ?? r.mode} · ${r.district} 기준점`),
+        row('특보 반영', r.alert ?? '아직 연결되지 않았어요 [확인 필요]'),
+        row('기준 시각', r.hour !== null ? `${r.hour}시 날씨 (발표 ${r.baseTime ? fmtDateTime(r.baseTime) : '-'})` : '-'))),
+    h('p', { class: 'muted' }, '모드와 특보는 규칙 엔진이 정합니다. 여기서는 바꾸지 않습니다 (F-19). 길 추천과 같은 규칙으로 계산한 값입니다.'));
 }
 async function savePlaceStatus(p, to) {
   const label = (v) => PLACE_STATUS[v]?.[1] ?? v;
@@ -622,7 +637,7 @@ function route() {
 function render(force = false) {
   const { page, key } = route();
   const tick = page === 'agents' && !key ? Math.floor(Date.now() / 5000) : 0; // "n분 전" 글자를 가끔 새로 그린다
-  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.places, state.status, state.statusHistory, state.statusDraft, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
+  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('active', a.dataset.page === page);
@@ -659,7 +674,10 @@ async function refreshPage() {
   try {
     if (page === 'ai') [state.ai, state.golden] = await Promise.all([api('ai/status'), api('golden')]);
     if (page === 'db') state.places = await api('place-db/candidates');
-    if (page === 'status') [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
+    if (page === 'status') {
+      [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
+      state.ruleStatus = await api('rule-status').catch(() => ({ error: true })); // 날씨를 못 읽어도 장소 상태 화면은 보인다
+    }
     if (page === 'dashboard') await loadStats(true);
   } catch (err) {
     if (!needLogin(err)) state.note = explain(err);
@@ -699,7 +717,7 @@ async function submitManual() {
 }
 async function decide(approvalId, decision) {
   state.busy = true; state.note = null; render(true);
-  try { await post('place-db/decide', { approvalId, decision }); state.note = decision === 'approve' ? '승인했습니다. 코드가 places에 반영했습니다 (status는 unknown이라 담당자가 확인한 뒤 open으로 바꿉니다).' : '거절해서 보류했습니다.'; }
+  try { await post('place-db/decide', { approvalId, decision }); state.note = decision === 'approve' ? '승인했습니다. 코드가 places에 반영했습니다. 상태는 미확인이라 추천에 나오지 않아요. 확인한 뒤 [장소 상태] 탭에서 운영으로 바꿔 주세요.' : '거절해서 보류했습니다.'; }
   catch (err) { state.note = explain(err); }
   state.busy = false;
   await refreshPage();
