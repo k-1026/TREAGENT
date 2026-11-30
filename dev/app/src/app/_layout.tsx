@@ -63,11 +63,7 @@ function Gate() {
 
   // 지금 화면이 맞지 않으면 이동할 곳을 정한다. 맞으면 null (서로 겹치지 않는 경우만 있다).
   let redirectTo: Href | null = null;
-  // 개발용 미리보기: 개발 빌드에서만 로그인 없이 연다 (배지 미리보기 화면, 또는 홈 주소에 ?state= 를 붙인 경우)
-  const devHomePreview = __DEV__ && (segments as string[]).length === 0 && typeof window !== 'undefined' && window.location.search.includes('state=');
-  if ((__DEV__ && segments[0] === 'badge_preview') || devHomePreview) {
-    redirectTo = null;
-  } else if (!session) {
+  if (!session) {
     if (!onAuthScreen) redirectTo = '/title';
   } else if (onAuthScreen) {
     redirectTo = status === 'ready' ? '/' : '/welcome';
