@@ -11,7 +11,8 @@
  *  3) 로그인 했는데 로그인 전 화면이면                                       -> 홈(또는 첫 만남)으로 이동
  *  4) 그 외에는 그대로 화면을 보여 준다.
  *  예외) 비밀번호 찾기(forgot_password)는 로그인 여부와 상관없이 그대로 보여 준다.
- *        코드를 확인하면 로그인 상태가 되는데, 이때 화면을 비우거나 옮기면 새 비밀번호를 저장할 수 없다.
+ *        메일의 링크를 확인하면 로그인 상태가 되는데, 이때 화면을 비우거나 옮기면 새 비밀번호를 저장할 수 없다.
+ *        재설정 링크가 다른 주소(웹 첫 주소)로 들어오면 비밀번호 찾기로 옮긴다.
  *
  * 왜 Gate를 따로 두나
  *  - useAuth()는 <AuthProvider> 안쪽 컴포넌트에서만 쓸 수 있다.
@@ -28,6 +29,7 @@ import { Pressable, SafeAreaView, Text } from 'react-native';
 import { AuthProvider, useAuth } from '../lib/auth_context';
 import { PlaceProvider } from '../lib/place_context';
 import { ProfileProvider, useProfile } from '../lib/profile_context';
+import { peekRecoveryLink } from '../lib/recovery_link';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { PhoneColumn } from '../components/phone_column';
@@ -62,8 +64,12 @@ function Gate() {
   // 비밀번호 찾기: 도중에 로그인 상태가 바뀌어도 프로필을 기다리거나 다른 화면으로 보내지 않는다
   const onRecovery = segments[0] === 'forgot_password';
 
-  if (!onRecovery && session && status === 'loading') return null;
-  if (!onRecovery && session && status === 'error') return <ProfileError onRetry={retry} />;
+  // 아직 처리하지 않은 재설정 링크가 있으면 비밀번호 찾기로 가야 한다
+  const linkWaiting = peekRecoveryLink() !== null;
+  const forRecovery = onRecovery || linkWaiting;
+
+  if (!forRecovery && session && status === 'loading') return null;
+  if (!forRecovery && session && status === 'error') return <ProfileError onRetry={retry} />;
 
   // 지금 화면이 맞지 않으면 이동할 곳을 정한다. 맞으면 null (서로 겹치지 않는 경우만 있다).
   let redirectTo: Href | null = null;
@@ -71,6 +77,8 @@ function Gate() {
   const devHomePreview = __DEV__ && (segments as string[]).length === 0 && typeof window !== 'undefined' && window.location.search.includes('state=');
   if (onRecovery || (__DEV__ && segments[0] === 'badge_preview') || devHomePreview) {
     redirectTo = null;
+  } else if (linkWaiting) {
+    redirectTo = '/forgot_password';
   } else if (!session) {
     if (!onAuthScreen) redirectTo = '/title';
   } else if (onAuthScreen) {
