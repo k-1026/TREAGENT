@@ -10,6 +10,7 @@ import { sameOriginOnly } from './admin_guard.js';
 import { sessionCookie, clearedCookie } from './admin_session.js';
 import { isPlaceId, isPlaceStatus, OPERATOR } from './place_status.js';
 import { readRounds, MAX_ROUNDS } from '../agents/orchestrator/eval/store.js';
+import { readLive, readSummary } from '../agents/eval/agent_eval.js';
 
 // 관리자 화면(/admin)의 정적 페이지와 JSON API. 읽기 전용이다 (시나리오 실행만 기록을 만든다).
 //   화면 파일(html·js·css)은 로그인 없이 내려 준다 (안에 비밀 값이 없다). /api/* 는 guard를 통과해야 한다.
@@ -27,7 +28,7 @@ const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이�
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
-export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds }) {
+export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
   const router = express.Router();
   const active = new Map(); // runId → run (아직 안 끝난 시나리오)
   let demoSeq = 0;
@@ -191,6 +192,14 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
   // tool calling 정확도: scripts/eval_toolcall.mjs가 남긴 회차 목록 (읽기만 한다).
   router.get('/api/toolcall-eval', async (req, res) => {
     res.json({ rounds: await toolcallEval(), maxRounds: MAX_ROUNDS });
+  });
+
+  // 에이전트 반복 시험 (scripts/eval_agents.mjs): 터미널마다 남기는 진행 기록을 읽어 모델 × 에이전트 표로 낸다 (읽기만 한다).
+  //   진행 기록(eval_runs/)이 없으면(배포 서버) 저장소에 올린 요약(admin/data/agent_eval.json)을 낸다.
+  router.get('/api/agent-eval/live', async (req, res) => {
+    const live = await agentEval().catch(() => ({ cells: [] }));
+    if (live.cells.length > 0) return res.json({ source: 'live', ...live });
+    res.json({ source: 'summary', ...(await agentEvalSummary()) });
   });
 
   // 골든셋: mock은 가짜 LLM(비용 0원), live는 진짜 LLM(호출 비용이 든다. 키가 있어야 한다).

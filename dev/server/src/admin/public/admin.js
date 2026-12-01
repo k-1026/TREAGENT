@@ -657,6 +657,58 @@ function pageAi() {
             h('td', {}, h('span', { class: `chip ${r.ok ? 'ok' : 'fail'}` }, r.ok ? '통과' : '실패'), r.detail ? h('span', { class: 'muted' }, ` ${r.detail}`) : null), h('td', {}, fmtMs(r.ms)))))))]));
 }
 
+// ---------- 에이전트 반복 시험 (scripts/eval_agents.mjs가 터미널마다 남기는 진행 기록) ----------
+const EVAL_AGENTS = [['conductor', '지휘자'], ['course', '코스 설계'], ['mission', '미션 (퀴즈 출제)'], ['chat', '이야기하기'], ['diary', '기록 정리'], ['place_db', '장소 DB 갱신']];
+const EVAL_STATUS = { running: ['실행 중', 'running'], done: ['완료', 'ok'], budget: ['몫 다 씀', 'ok'], quota: ['429로 멈춤', 'fail'], stopped: ['멈춤', 'warn'], stalled: ['5분째 소식 없음', 'warn'], waiting: ['대기', ''] };
+const sec = (ms) => (ms == null ? '-' : `${(ms / 1000).toFixed(1)}초`);
+const pctText = (v) => (v == null ? '-' : `${v}%`);
+
+function agentEvalCard() {
+  const e = state.agentEval;
+  const mode = state.evalMode ?? 'live';
+  const cells = (e?.cells ?? []).filter((c) => (c.mode ?? 'live') === mode);
+  const models = [...new Set(cells.map((c) => c.model))].sort();
+  const cellOf = (agent, model) => cells.find((c) => c.agent === agent && c.model === model);
+  const picked = cells.find((c) => c.file === state.evalCell) ?? null;
+  const head = h('div', { class: 'card-head' }, h('h3', {}, '에이전트 반복 시험 (모델 비교)'),
+    h('span', { class: 'chip' }, e?.source === 'summary' ? '저장된 요약' : '실시간 (5초마다)'),
+    h('div', { class: 'seg' }, [['live', '진짜 LLM'], ['mock', '가짜 LLM']].map(([k, label]) =>
+      h('button', { type: 'button', class: mode === k ? 'primary' : '', onclick: () => { state.evalMode = k; state.evalCell = null; render(true); } }, label))));
+  const intro = h('p', { class: 'muted' }, '모델 하나 × 에이전트 하나를 터미널 하나에서 반복해 돌린 결과입니다. 합격 기준은 모두 코드가 확인합니다 (후보 밖·닫힌 장소, 금칙어, 근거에 없는 정답·숫자, 출처 등). 통과율은 AI 답을 받은 회차 중 합격 비율이고, 괄호는 95% 신뢰구간입니다. 429·5xx처럼 답을 못 받은 회차는 "호출 오류"로 따로 셉니다. "1차 통과"는 AI 첫 답이 되돌이 없이 바로 통과한 비율입니다.');
+  if (!e) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '불러오는 중…'));
+  if (cells.length === 0) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '아직 결과가 없습니다. dev/server에서 scripts/eval_agents.mjs를 실행하면 여기에 나옵니다.'));
+  const usage = models.map((m) => {
+    const cs = cells.filter((c) => c.model === m);
+    const calls = cs.reduce((n, c) => n + c.llmCalls, 0);
+    const budget = cs.reduce((n, c) => n + (c.budget ?? 0), 0);
+    return h('span', { class: 'chip' }, `${m}: AI 호출 ${calls}${budget ? ` / 몫 ${budget}` : ''}`);
+  });
+  const cellView = (c) => {
+    if (!c) return h('td', { class: 'muted' }, '-');
+    const [label, cls] = EVAL_STATUS[c.status] ?? [c.status, 'warn'];
+    return h('td', { style: 'cursor:pointer', onclick: () => { state.evalCell = c.file; render(true); } },
+      h('div', {}, h('span', { class: `chip ${cls}` }, label), h('span', { class: 'muted' }, `${c.done}${c.planned ? `/${c.planned}` : ''}회`)),
+      h('div', {}, h('strong', {}, pctText(c.passRate)), c.ci95 ? h('span', { class: 'muted' }, ` (${c.ci95[0]}~${c.ci95[1]})`) : null, h('span', { class: 'muted' }, ` · 1차 ${pctText(c.firstPassRate)}`)),
+      h('div', { class: 'muted' }, `중앙값 ${sec(c.msMedian)} · 최대 ${sec(c.msMax)}`),
+      h('div', {}, c.failed > 0 ? h('span', { class: 'chip fail' }, `실패 ${c.failed}`) : null, c.infraErrors > 0 ? h('span', { class: 'chip warn' }, `호출 오류 ${c.infraErrors}`) : null, c.retries > 0 ? h('span', { class: 'chip' }, `재시도 ${c.retries}`) : null));
+  };
+  return h('div', { class: 'card' }, head, intro, h('p', {}, usage),
+    h('div', { class: 'table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, '에이전트'), models.map((m) => h('th', {}, m)))),
+      h('tbody', {}, EVAL_AGENTS.map(([k, label]) => h('tr', {}, h('td', {}, h('strong', {}, label)), models.map((m) => cellView(cellOf(k, m)))))))),
+    picked ? h('div', { style: 'margin-top:10px' },
+      h('h3', {}, `${EVAL_AGENTS.find(([k]) => k === picked.agent)?.[1] ?? picked.agent} · ${picked.model}`),
+      h('p', { class: 'muted' }, `프롬프트 ${picked.promptVersions ?? '-'} · 시작 ${fmtTime(picked.startedAt)}${picked.endedAt ? ` · 끝 ${fmtTime(picked.endedAt)}` : ''} · AI 호출 ${picked.llmCalls}번 (호출 1번 중앙값 ${sec(picked.llmMsMedian)}) · 조정 문제 ${picked.groups.tuning.passed}/${picked.groups.tuning.total} · 남겨 둔 문제 ${picked.groups.holdout.passed}/${picked.groups.holdout.total}`),
+      h('div', { class: 'table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['실패 사유', '호출 에러', '결과 종류', '최근 실패'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, h('tr', {},
+          h('td', {}, picked.failCodes.length ? picked.failCodes.map((x) => h('div', {}, `${x.code} × ${x.count}`)) : '-'),
+          h('td', {}, picked.errorCodes.length ? picked.errorCodes.map((x) => h('div', {}, `${x.code} × ${x.count}`)) : '-'),
+          h('td', {}, picked.outcomes.map((x) => h('div', {}, `${x.code} × ${x.count}`))),
+          h('td', {}, picked.recentFails.length ? picked.recentFails.map((x) => h('div', {}, `${x.caseId} · ${x.code} · ${fmtTime(x.at)}`)) : '-'))))))
+      : h('p', { class: 'muted' }, '칸을 누르면 실패 사유와 최근 실패를 봅니다.'));
+}
+
 // ---------- tool calling 정확도 (scripts/eval_toolcall.mjs가 남긴 결과) ----------
 const ratio = (v) => (v ? `${v.passed}/${v.total}` : '-');
 const callText = (calls) => (calls.length === 0 ? '도구 안 부름' : calls.map((c) => `${c.name ?? c.tool} ${c.args && Object.keys(c.args).length > 0 ? JSON.stringify(c.args) : ''}`.trim()).join(' + '));
@@ -692,6 +744,7 @@ function toolCallCard() {
 
 function pageTest() {
   return h('div', {}, h('h2', {}, '테스트'),
+    agentEvalCard(),
     toolCallCard(),
     h('h3', {}, '시나리오 실행'),
     h('p', { class: 'muted' }, '가짜 LLM으로 구조도를 따라 도는 시연입니다. 실제 LLM은 부르지 않고 비용은 0원입니다. 토큰 수와 프롬프트도 가짜입니다. 실행하면 시연 유저(가짜)가 에이전트를 쓰는 것으로 기록됩니다.'),
@@ -712,7 +765,7 @@ function route() {
 function render(force = false) {
   const { page, key } = route();
   const tick = page === 'agents' && !key ? Math.floor(Date.now() / 5000) : 0; // "n분 전" 글자를 가끔 새로 그린다
-  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
+  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.agentEval, state.evalMode, state.evalCell, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('active', a.dataset.page === page);
@@ -748,7 +801,7 @@ async function refreshPage() {
   const { page } = route();
   try {
     if (page === 'ai') [state.ai, state.golden] = await Promise.all([api('ai/status'), api('golden')]);
-    if (page === 'test') state.toolEval = await api('toolcall-eval');
+    if (page === 'test') [state.toolEval, state.agentEval] = await Promise.all([api('toolcall-eval'), api('agent-eval/live')]);
     if (page === 'db') state.places = await api('place-db/candidates');
     if (page === 'status') {
       [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
@@ -853,6 +906,10 @@ async function poll() {
     state.presence = presence;
     if (state.userId && !presence.users.some((u) => u.id === state.userId)) state.userId = null; // 접속 목록에서 사라진 사람은 선택을 푼다
     if (route().page === 'dashboard') loadStats();
+    if (route().page === 'test' && Date.now() - (state.agentEvalAt ?? 0) >= 5000) { // 에이전트 반복 시험 표는 5초마다
+      state.agentEvalAt = Date.now();
+      state.agentEval = await api('agent-eval/live').catch(() => state.agentEval);
+    }
     if (state.runId) state.detail = (await api(`runs/${state.runId}`).catch(() => null))?.run ?? null;
     if (state.error && state.error.startsWith('서버')) state.error = null;
   } catch (err) {
