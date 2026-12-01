@@ -5,14 +5,18 @@ import { useCallback, useRef, useState } from 'react';
 import type { TalkCard } from './talk_input';
 import { applyStep, ProgressEvent, ThinkStep } from './think_steps';
 
-export type Thinking = { steps: ThinkStep[]; startedAt: number };
+// task: 앱이 아는 "지금 하는 일" (서버 단계가 아직 없거나 오지 않을 때 보인다)
+export type Thinking = { steps: ThinkStep[]; startedAt: number; task: string };
+
+// 지금 하는 일: 서버가 하고 있는 단계(⟳)가 있으면 그 이름, 없으면 앱이 아는 일
+export const currentTask = (t: Thinking) => [...t.steps].reverse().find((s) => s.status === 'run')?.label ?? t.task;
 
 export function useThinking() {
   const [thinking, setThinking] = useState<Thinking | null>(null);
   const ref = useRef<Thinking | null>(null);
 
-  const begin = useCallback(() => {
-    ref.current = { steps: [], startedAt: Date.now() };
+  const begin = useCallback((task = '하랑이가 생각하는 중') => {
+    ref.current = { steps: [], startedAt: Date.now(), task };
     setThinking(ref.current);
   }, []);
 
