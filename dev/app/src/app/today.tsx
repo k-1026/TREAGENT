@@ -31,7 +31,7 @@ import { line } from '../lib/talk_lines';
 import { COLOR, pxBox } from '../lib/theme';
 import { useToday } from '../lib/today_context';
 import { PartyEvent, useChatParty } from '../lib/use_chat_party';
-import { useThinking } from '../lib/use_thinking';
+import { currentTask, useThinking } from '../lib/use_thinking';
 import type { OnStep } from '../lib/agents_api';
 
 type Step = TodayStep | PartyStep;
@@ -203,7 +203,7 @@ export default function TodayScreen() {
     setStep('searching');
     say(line('search', { companion: companionLabel(comp) }));
     const ticket = ++searchTicket.current;
-    think.begin();
+    think.begin('첫 번째 길을 고르는 중');
     const r = await fetchRoutes(comp, undefined, 1, think.onStep);
     if (!alive.current) return;
     finishThinking();
@@ -232,7 +232,7 @@ export default function TodayScreen() {
       return;
     }
     searchTicket.current += 1;
-    think.begin();
+    think.begin('다른 길 3개를 찾는 중');
     const r = await fetchRoutes(companion, shown, 3, think.onStep);
     if (!alive.current) return;
     finishThinking();
@@ -442,7 +442,7 @@ export default function TodayScreen() {
     const visible = step === 'brief' || step === 'pbrief'
       ? (step === 'pbrief' ? team.candidates?.routes[teamPick] : routes[picked])?.places.map((p) => p.id) ?? []
       : routes.flatMap((r) => r.places.map((p) => p.id));
-    think.begin();
+    think.begin('하랑이가 답을 준비하는 중');
     const a = await sayToHarangi(text, { step: 'routes', placeIds: visible.slice(0, 7), theme }, place ? { latitude: place.latitude, longitude: place.longitude } : undefined, think.onStep);
     if (!alive.current) return;
     finishThinking();
@@ -527,7 +527,11 @@ export default function TodayScreen() {
     ready: ['팀', '방장이 출발했어요'],
     expired: ['팀', '팀이 끝났어요'],
   };
-  const [stage, nowText] = NOW[step];
+  // 일하는 동안에는 지금 하는 일(서버 단계 또는 앱이 아는 일)을 먼저 보인다
+  const [baseStage, baseText] = NOW[step];
+  const doing = busy && think.thinking ? currentTask(think.thinking) : null;
+  const stage = doing ? '하는 중' : baseStage;
+  const nowText = doing ?? baseText;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

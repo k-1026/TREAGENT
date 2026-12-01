@@ -15,7 +15,7 @@ import type { TodayRoute } from '../lib/server_api';
 import { ANSWER_MAX, InputMode, QUESTION_MAX, TalkCard, TalkChoice, TalkMessage } from '../lib/talk_input';
 import { COLOR } from '../lib/theme';
 import { secText, ThinkStep } from '../lib/think_steps';
-import type { Thinking } from '../lib/use_thinking';
+import { currentTask, type Thinking } from '../lib/use_thinking';
 import { Tag } from './chip';
 import { PixelSprite } from './pixel_book';
 
@@ -51,7 +51,8 @@ function StepLine({ s }: { s: ThinkStep }) {
   );
 }
 
-// 하는 중: "생각 중 (12초)"와 지금까지의 단계 (서버가 보낸 단계만)
+// 하는 중: "지금 하는 일 · 12초"와 지금까지의 단계 (서버가 보낸 단계만)
+//   지금 하는 일은 서버가 하고 있는 단계, 없으면 화면이 begin(task)에 넘긴 일이다.
 function ThinkingBubble({ thinking }: { thinking: Thinking }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -63,8 +64,9 @@ function ThinkingBubble({ thinking }: { thinking: Thinking }) {
     <View style={[styles.bubble, styles.bubbleHara, { gap: 5, maxWidth: 300 }]}>
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
         <ActivityIndicator size="small" color={COLOR.red} />
-        <Text style={[styles.bubbleText, { fontWeight: '800' }]}>{`생각 중 (${sec}초)`}</Text>
+        <Text style={[styles.bubbleText, { fontWeight: '800', flexShrink: 1 }]}>{`${currentTask(thinking)} · ${sec}초`}</Text>
       </View>
+      {thinking.steps.length === 0 && sec >= 3 ? <Text style={styles.stepText}>단계 정보 없이 결과를 기다리는 중이에요</Text> : null}
       {thinking.steps.map((s, i) => <StepLine key={`${s.key}-${i}`} s={s} />)}
     </View>
   );
