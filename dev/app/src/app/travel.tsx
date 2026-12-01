@@ -20,6 +20,7 @@ import { useChatMission } from '../lib/use_chat_mission';
 import { useThinking } from '../lib/use_thinking';
 import type { TodayRoute } from '../lib/server_api';
 import { getCurrentLocation } from '../lib/location';
+import { takeReplanRequest } from '../lib/replan_request';
 import { MODE_LABEL } from '../lib/labels';
 import { usePlace } from '../lib/place_context';
 import { getPlaceStatus, getWalk, getWeatherMode, PlaceStatus, WalkPlace, WalkResult } from '../lib/server_api';
@@ -305,7 +306,8 @@ export default function TravelScreen() {
     snoozeUntil.current = nowMs() + SNOOZE_SEC * 1000;
   };
   const acceptReroute = async () => {
-    if (!all || !me) return;
+    if (!all) return;
+    if (!me) { showToast('지금 위치를 못 읽어서 길을 다시 짤 수 없어요'); return; }
     setOffRoute(false);
     setRerouting(true);
     // 아직 도착하지 않은 장소들로, 지금 내 위치에서 새 경로를 받는다
@@ -322,6 +324,17 @@ export default function TravelScreen() {
     setSimAlong(0);
     offSince.current = null;
   };
+
+  // 경로 변경 화면에서 [여기서 길 다시 짜기]를 누르고 돌아오면, 경로가 준비된 뒤 한 번 다시 길을 받는다
+  // 화면에 돌아오면 onScreen이 true로 바뀌므로 그때 요청을 확인한다. 처음 여는 화면이면 경로가 준비된(ready) 뒤에 실행한다.
+  const replanAsked = useRef(false);
+  useFocusEffect(useCallback(() => { if (takeReplanRequest()) replanAsked.current = true; }, []));
+  useEffect(() => {
+    if (!replanAsked.current || !ready || !onScreen) return;
+    replanAsked.current = false;
+    void acceptReroute();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 요청이 들어온 그 렌더의 최신 위치로 한 번만 실행한다
+  }, [ready, onScreen]);
 
   // 도착 처리: 진동을 울리고 "도착했어요" 창을 띄운 뒤 다음 장소로 넘어간다. 위치가 다시 흔들려도 되돌리지 않는다.
   const arrive = useCallback((i: number) => {
