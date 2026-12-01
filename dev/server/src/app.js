@@ -177,8 +177,17 @@ export function createApp({
   });
 
   // ③ 라우트
+  // 배포 서버에서 지도·대화가 안 될 때 키 값을 보지 않고도 무엇이 빠졌는지 알 수 있게, 설정 여부만 true/false로 알린다 (키 값은 내보내지 않는다)
   app.get('/health', (req, res) => {
-    res.json({ status: 'ok' });
+    const env = process.env;
+    res.json({
+      status: 'ok',
+      config: {
+        tmap: Boolean(env.TMAP_APP_KEY),
+        ai: Boolean(env.GOOGLE_API_KEYS ?? env.GOOGLE_API_KEY) && Boolean(env.GEMINI_MODELS ?? env.GEMINI_MODEL),
+        talk: env.AGENT_TALK === 'on',
+      },
+    });
   });
   // /health와 /account의 일부(아이디 확인, 아이디 로그인) 말고는 모두 로그인이 있어야 들어온다. LLM·T맵·기상청 호출 비용을 아무나 쓰지 못하게 하는 첫 방어선이다.
   // /parties와 /profile은 라우터 안에서 같은 검사를 이미 하므로 여기서 또 하지 않는다 (Supabase에 두 번 묻지 않기 위해).
