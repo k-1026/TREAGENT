@@ -344,3 +344,22 @@ test('장소를 하나씩 직접 고치는 주소(/recommend/swap)는 없다 (40
     assert.equal(res.status, 404);
   });
 });
+test('placeCount를 보내면 그 수만큼 장소가 든 길을 주고, 범위(2~5) 밖이면 400', async () => {
+  await withServer('ok', okLoader, createComposeRoute({ llm: null }), async (base) => {
+    const json = await (await call(base, { ...COORD, theme: 'history', placeCount: 4 })).json();
+    assert.equal(json.route.places.length, 4);
+    for (const bad of [1, 6, 2.5, '3']) {
+      const res = await call(base, { ...COORD, theme: 'history', placeCount: bad });
+      assert.equal(res.status, 400, String(bad));
+    }
+  });
+});
+
+test('코스 설계 에이전트의 장소별 이유(placeReasons)를 route에 싣는다', async () => {
+  const agent = async () => ({ source: 'agent', route: { title: '맑은날 근대골목길', placeIds: ['b', 'a', 'c'], reason: '이유', placeReasons: [{ placeId: 'b', reason: 'B 이유', evidenceIds: ['E2'] }] }, durationBasis: 'estimate', walkMin: 5 });
+  await withServer('ok', okLoader, createComposeRoute({ llm: null, courseAgent: agent }), async (base) => {
+    const json = await (await call(base, { ...COORD, theme: 'history' })).json();
+    assert.deepEqual(json.route.placeReasons, [{ placeId: 'b', reason: 'B 이유', sources: [] }]);
+    assert.deepEqual(ids(json.route.places), ['b', 'a', 'c']);
+  });
+});

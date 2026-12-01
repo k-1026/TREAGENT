@@ -5,11 +5,12 @@ import { MODES } from '../rules/rule_config.js';
 import { selectPlaces } from '../places/select_places.js';
 import { readRouteOptions } from '../ai/read_route_options.js';
 import { createRateLimiter } from '../auth/rate_limiter.js';
+import { PLACE_COUNT } from '../agents/course/config.js';
 
 const MODE_VALUES = Object.values(MODES);
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 // 이 중 하나라도 보내면 AI 길 구성(route)을 함께 돌려준다. 하나도 없으면 예전 응답 그대로다.
-const ROUTE_OPTION_KEYS = ['ageGroup', 'theme', 'companion', 'zone', 'variant', 'refresh', 'briefing', 'excludePlaceIds', 'count'];
+const ROUTE_OPTION_KEYS = ['ageGroup', 'theme', 'companion', 'zone', 'variant', 'refresh', 'briefing', 'excludePlaceIds', 'count', 'placeCount'];
 const MAX_ROUTE_COUNT = 3; // 한 번에 받을 수 있는 후보 길 개수 (목업: 오늘의 길 3개)
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_EXCLUDE = 12; // 새로고침 때 "이미 본 장소"로 보낼 수 있는 최대 개수
@@ -35,16 +36,18 @@ export function readOptions(body) {
 // 새로고침·브리핑·후보 개수 입력을 검사한다. 이상하면 null.
 //   refresh: true면 새로고침, excludePlaceIds: 이미 본 장소 id들(이 장소를 뺀 새 조합을 받는다),
 //   briefing: true면 하랑이 브리핑도 받는다, count: 받을 후보 길 개수(1~3, 기본 1)
+//   placeCount: 한 길의 장소 수(2~5, 기본 3). count(길 개수)와 다르다.
 export function readRefreshOptions(body) {
-  const { refresh, excludePlaceIds, briefing, count } = body;
+  const { refresh, excludePlaceIds, briefing, count, placeCount } = body;
   if (count !== undefined && (!Number.isInteger(count) || count < 1 || count > MAX_ROUTE_COUNT)) return null;
+  if (placeCount !== undefined && (!Number.isInteger(placeCount) || placeCount < PLACE_COUNT.min || placeCount > PLACE_COUNT.max)) return null;
   if (refresh !== undefined && typeof refresh !== 'boolean') return null;
   if (briefing !== undefined && typeof briefing !== 'boolean') return null;
   if (excludePlaceIds !== undefined) {
     if (!Array.isArray(excludePlaceIds) || excludePlaceIds.length > MAX_EXCLUDE) return null;
     if (!excludePlaceIds.every((id) => typeof id === 'string' && ID_PATTERN.test(id))) return null;
   }
-  return { refresh: refresh === true, exclude: excludePlaceIds ?? [], briefing: briefing === true, count: count ?? 1 };
+  return { refresh: refresh === true, exclude: excludePlaceIds ?? [], briefing: briefing === true, count: count ?? 1, placeCount: placeCount ?? PLACE_COUNT.default };
 }
 
 // 길 구성을 부른다. 어떤 이유로든 실패해도 추천 응답 전체가 깨지지 않게 { ok: false }로 바꾼다. (에러 내용은 숨긴다)
@@ -82,6 +85,7 @@ function publicRoute(c) {
     durationMin: c.durationMin,
     durationBasis: c.durationBasis,
     isNew: c.isNew,
+    ...(c.placeReasons ? { placeReasons: c.placeReasons } : {}), // 장소별 이유 (코스 설계 에이전트가 만든 길만)
   };
 }
 
@@ -174,6 +178,7 @@ export function createRecommendRouter({
           temperatureC,
           refresh: refreshOptions.refresh,
           exclude: refreshOptions.exclude,
+          placeCount: refreshOptions.placeCount,
         },
         refreshOptions.count,
       );

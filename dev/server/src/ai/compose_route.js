@@ -6,6 +6,7 @@ import { createComposeGraph, runComposeGraph } from './compose_graph.js';
 import { makeCacheKey } from './route_cache.js';
 import { AI_CANDIDATE_LIMIT, AI_MODES, ROUTE_PLACE_COUNT } from './ai_config.js';
 import { KEYWORDS } from './route_options.js';
+import { clampPlaceCount } from '../agents/course/config.js';
 
 // 응답에 내보낼 장소 정보. 필요한 항목만 담고 좌표는 내보내지 않는다.
 export function toPublicPlace(place) {
@@ -31,14 +32,16 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
   // places: 장소 전체, context: { hour, dayOfWeek, district }, prefs: { ageGroup, theme, companion, zone, variant }
   // start: 사용자 위치 { latitude, longitude } (순서 계산에만 쓰고 저장하지 않는다)
   // refresh: true면 "새로고침". 기억해 둔 길을 건너뛰고 새로 구성한다. exclude: 이미 보여 준 장소 id들 (이 장소를 뺀 새 조합을 찾는다)
-  return async function composeRoute({ mode, places, context = {}, prefs = {}, start, temperatureC, refresh = false, exclude = [] }) {
+  // placeCount: 한 길의 장소 수 (2~5, 기본 3). 기존 AI 선택(compose_graph)은 3곳 전용이라 3곳이 아니면 건너뛴다.
+  return async function composeRoute({ mode, places, context = {}, prefs = {}, start, temperatureC, refresh = false, exclude = [], placeCount }) {
+    const count = clampPlaceCount(placeCount);
     // 0) 새로고침: 이미 보여 준 장소를 뺀 후보로 구성한다. 빼고 나면 후보가 모자라면 빼지 않고 전체에서 고른다.
     const excluded = new Set(exclude);
     let usable = places;
     if (excluded.size > 0) {
       const all = rankCandidates(mode, places, context, prefs);
       if (all.reason === 'OK') {
-        const need = Math.min(ROUTE_PLACE_COUNT, all.places.length);
+        const need = Math.min(count, all.places.length);
         const rest = places.filter((p) => !excluded.has(p.id));
         const restRanked = rankCandidates(mode, rest, context, prefs);
         if (restRanked.reason === 'OK' && restRanked.places.length >= need) usable = rest;
@@ -51,7 +54,7 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
     if (usable.some((p) => !hasCoord(p))) {
       const withCoord = usable.filter(hasCoord);
       const r = rankCandidates(mode, withCoord, context, prefs);
-      if (r.reason === 'OK' && r.places.length >= ROUTE_PLACE_COUNT) usable = withCoord;
+      if (r.reason === 'OK' && r.places.length >= count) usable = withCoord;
     }
 
     // 1) 규칙: 지금 갈 수 있는 후보를 정렬한다. 후보가 없으면 여기서 끝.
@@ -60,7 +63,7 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
     const candidates = ranked.places.slice(0, AI_CANDIDATE_LIMIT);
 
     // 2) 폴백으로 쓸 규칙 선택 (AI를 쓰지 못할 때 이 결과를 쓴다)
-    const rulePick = pickByRules(mode, usable, context, prefs);
+    const rulePick = pickByRules(mode, usable, context, { ...prefs, count });
     const fallbackRoute = buildFallbackRoute({ mode, theme: prefs.theme, places: rulePick.places });
 
     // 3) AI를 쓸 수 있는 경우: 키가 있고, AI 모드이고, 허용된 테마가 있을 때
@@ -68,12 +71,14 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
     let picker = 'rules';
     let attempts = 0;
     let agentUsed = false;
+    let agentOrder = false; // 에이전트가 걷는 시간으로 순서를 정했는가
+    let placeReasons = null;
     if ((graph || courseAgent) && AI_MODES.includes(mode) && Object.hasOwn(KEYWORDS, prefs.theme ?? '')) {
-      const key = makeCacheKey({ mode, ...prefs, district: context.district });
+      const key = makeCacheKey({ mode, ...prefs, district: context.district, placeCount: count });
       const ids = new Set(candidates.map((p) => p.id));
       const cached = refresh ? undefined : cache?.get(key);
       // 기억해 둔 길은 지금도 갈 수 있는 장소일 때만 다시 쓴다. (닫힌 곳이 생기면 새로 만든다)
-      if (cached && cached.placeIds.every((id) => ids.has(id))) {
+      if (cached && cached.placeIds.length === Math.min(count, candidates.length) && cached.placeIds.every((id) => ids.has(id))) {
         route = cached;
         picker = 'ai';
       } else {
@@ -90,6 +95,8 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
               dayOfWeek: context.dayOfWeek,
               temperatureC,
               candidates,
+              placeCount: count,
+              start, // 순서 계산에만 쓰고 AI·기록·T맵에는 보내지 않는다
             },
             { substitute: fallbackRoute },
           );
@@ -97,6 +104,7 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
             route = out.route;
             picker = 'ai'; // 앱의 picker 타입('ai' | 'rules')을 바꾸지 않는다 [확인 필요: 'agent'를 새로 둘지]
             agentUsed = true;
+            agentOrder = true;
             handled = true;
             cache?.set(key, route);
           } else if (out.source === 'substitute') {
@@ -104,7 +112,7 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
           }
         }
         // 3-2) 기존 AI 선택 (에이전트가 없거나 막혔을 때)
-        if (!handled && graph) {
+        if (!handled && graph && count === ROUTE_PLACE_COUNT) {
           const result = await runComposeGraph(graph, {
             mode,
             temperatureC,
@@ -125,8 +133,11 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
     }
 
     // 4) 방문 순서는 코드가 정한다. AI가 준 순서는 쓰지 않는다.
+    //    코스 설계 에이전트가 만든 길은 걷는 시간 기준으로 이미 정한 순서를 그대로 쓴다.
     const byId = new Map(places.map((p) => [p.id, p]));
-    const ordered = orderPlaces(route.placeIds.map((id) => byId.get(id)), { start });
+    const picked = route.placeIds.map((id) => byId.get(id));
+    const ordered = agentOrder ? { places: picked, basis: 'walk' } : orderPlaces(picked, { start });
+    if (Array.isArray(route.placeReasons)) placeReasons = route.placeReasons.map(({ placeId, reason, sources }) => ({ placeId, reason, sources: sources ?? [] }));
     const duration = estimateDurationMin(ordered.places, { ageGroup: prefs.ageGroup });
 
     return {
@@ -142,6 +153,7 @@ export function createComposeRoute({ llm = null, cache = null, maxAttempts, time
       isNew: !(excluded.size > 0 && route.placeIds.every((id) => excluded.has(id))),
       attempts,
       agentUsed,
+      ...(placeReasons ? { placeReasons } : {}), // 장소별 이유 (코스 설계 에이전트가 만든 길만)
     };
   };
 }

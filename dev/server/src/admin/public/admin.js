@@ -16,6 +16,7 @@ const state = {
   userId: null, // ① 접속 현황에서 누른 사람 (그 사람이 쓰는 에이전트를 아래에 보여 준다)
   status: null, statusHistory: null, statusDraft: {}, // 장소 운영 상태 (S-12)·변경 이력 (S-13)
   ruleStatus: null, // 규칙 상태 (읽기 전용, F-19)
+  toolEval: null, evalRound: null, // tool calling 정확도 회차와 골라 본 회차 번호
 };
 let lastSig = '';
 
@@ -116,13 +117,20 @@ async function logout() {
 // ---------- 구조도 ----------
 // 노드는 한 줄에 5개씩 놓는다. 되돌이 화살표는 줄마다 높이를 달리해서 서로 겹치지 않게 하고,
 // 글자에는 배경(윤곽선)을 깔아서 화살표·노드 위에 올라가도 읽히게 한다.
+// 노드에 at: [열, 줄]이 있으면 그 자리에 놓는다 (코스 설계처럼 갈래가 나란히 있는 구조도).
 let graphSeq = 0;
 function renderGraph(graph, view) {
-  const COLS = 5, W = 116, H = 44, GX = 28, GY = 124, PAD = 16, TOP = 64, BOTTOM = 64;
-  const rows = Math.ceil(graph.nodes.length / COLS);
+  const grid = graph.nodes.every((n) => Array.isArray(n.at));
+  const COLS = grid ? Math.max(...graph.nodes.map((n) => n.at[0])) + 1 : 5;
+  const W = 116, H = 44, GX = 28, GY = grid ? 36 : 124, PAD = 16, TOP = 64, BOTTOM = 64;
+  const rows = grid ? Math.max(...graph.nodes.map((n) => n.at[1])) + 1 : Math.ceil(graph.nodes.length / COLS);
   const width = PAD * 2 + COLS * (W + GX) - GX;
   const height = TOP + rows * (H + GY) - GY + BOTTOM;
-  const pos = new Map(graph.nodes.map((n, i) => [n.id, { x: PAD + (i % COLS) * (W + GX), y: TOP + Math.floor(i / COLS) * (H + GY), row: Math.floor(i / COLS) }]));
+  const place = (n, i) => (grid ? { col: n.at[0], row: n.at[1] } : { col: i % COLS, row: Math.floor(i / COLS) });
+  const pos = new Map(graph.nodes.map((n, i) => {
+    const { col, row } = place(n, i);
+    return [n.id, { x: PAD + col * (W + GX), y: TOP + row * (H + GY), row, col }];
+  }));
   const stats = view?.nodeStats ?? {};
   const current = new Set(view?.currentNodes ?? []);
   const markerId = `arrow${(graphSeq += 1)}`;
@@ -134,7 +142,10 @@ function renderGraph(graph, view) {
   // 흐름 화살표 (도움말 노드는 화살표가 없다)
   for (const e of graph.edges) {
     const a = pos.get(e.from), b = pos.get(e.to);
-    const d = a.row === b.row
+    const mx = (a.x + W + b.x) / 2;
+    const d = grid && a.col !== b.col
+      ? `M${a.x + W},${a.y + H / 2} C${mx},${a.y + H / 2} ${mx},${b.y + H / 2} ${b.x},${b.y + H / 2}`
+      : a.row === b.row
       ? `M${a.x + W},${a.y + H / 2} L${b.x},${b.y + H / 2}`
       : `M${a.x + W / 2},${a.y + H} C${a.x + W / 2},${a.y + H + 40} ${b.x + W / 2},${b.y - 40} ${b.x + W / 2},${b.y}`;
     svg.append(s('path', { class: 'edge', d, 'marker-end': `url(#${markerId})` }));
@@ -157,7 +168,9 @@ function renderGraph(graph, view) {
     const hgt = 30 + loopLanes[i] * 18; // 곡선 높이
     const d = sameRow
       ? `M${x1},${a.y} C${x1},${a.y - hgt} ${x2},${b.y - hgt} ${x2},${b.y}`
-      : `M${x1},${a.y} C${x1},${a.y - 44} ${x2},${b.y + H + 44} ${x2},${b.y + H}`;
+      : b.row < a.row
+      ? `M${x1},${a.y} C${x1},${a.y - 44} ${x2},${b.y + H + 44} ${x2},${b.y + H}`
+      : `M${x1},${a.y + H} C${x1},${a.y + H + 44} ${x2},${b.y - 44} ${x2},${b.y}`; // 되돌아갈 노드가 아래 줄
     const cls = hit.count > 0 ? 'loop hit' : 'loop';
     svg.append(s('path', { class: cls, d, 'marker-end': `url(#${markerId})` }, s('title', {}, `${label(l.from)} 실패 → ${label(l.to)} (${l.label})`)));
     if (hit.count > 0) {
@@ -503,14 +516,41 @@ function candidateRow(c, approvalId) {
       ? [h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: act('approve') }, '승인'), ' ', h('button', { type: 'button', disabled: state.busy, onclick: act('reject') }, '거절')]
       : null));
 }
+// 기존 정보 갱신의 변경 후보 한 줄 (지금 값 → 새 값, 출처)
+const FIELD_TEXT = { openHour: '여는 시', closeHour: '닫는 시', hoursText: '운영 시간 글', closedText: '휴관 안내', address: '주소' };
+function updateRow(u, approvalId) {
+  const [cls, label] = CAND_STATE[u.status] ?? ['', u.status];
+  const act = (decision) => () => decide(approvalId, decision);
+  return h('tr', {},
+    h('td', {}, u.placeId),
+    h('td', {}, FIELD_TEXT[u.field] ?? u.field),
+    h('td', {}, `${u.oldValue || '(비어 있음)'} → ${u.newValue}`),
+    h('td', {}, h('span', { class: 'muted' }, u.sourceUrl)),
+    h('td', {}, h('span', { class: `chip ${cls}` }, label)),
+    h('td', {}, u.status === 'pending' && approvalId
+      ? [h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: act('approve') }, '승인'), ' ', h('button', { type: 'button', disabled: state.busy, onclick: act('reject') }, '거절')]
+      : null));
+}
 function pageDb() {
   const p = state.places;
   const f = state.form;
-  const field = (key, label, attrs = {}) => h('label', { class: 'field' }, label, h('input', { value: f[key], ...attrs, oninput: (e) => { f[key] = e.target.value; } }));
-  const approvalOf = (id) => p?.pending.find((x) => x.candidateIds.includes(id))?.approvalId ?? null;
+  const field = (key, label, attrs = {}) => h('label', { class: 'field' }, label, h('input', { value: f[key] ?? '', ...attrs, oninput: (e) => { f[key] = e.target.value; } }));
+  const approvalOf = (id) => p?.pending.find((x) => (x.candidateIds ?? []).includes(id))?.approvalId ?? null;
+  const updateApprovalOf = (id) => p?.pending.find((x) => (x.updateIds ?? []).includes(id))?.approvalId ?? null;
+  const updates = p?.updates ?? [];
   return h('div', {}, h('h2', {}, 'DB · 장소 후보 승인'),
-    h('p', { class: 'muted' }, '에이전트(LLM)는 places에 직접 쓰지 못합니다. 후보 보관소에 올리면 확인자(코드)가 출처·운영 시간·좌표·중복을 검사하고, 사람이 승인한 것만 코드가 places에 반영합니다. 웹 검색이 연결되기 전에는 아래에서 출처를 붙여 직접 올립니다.'),
+    h('p', { class: 'muted' }, '에이전트(LLM)는 places에 직접 쓰지 못합니다. 후보 보관소에 올리면 확인자(코드)가 출처·운영 시간·좌표·중복을 검사하고, 사람이 승인한 것만 코드가 places에 반영합니다. 웹 검색은 서버에 TAVILY_API_KEY가 있을 때만 됩니다.'),
     state.note ? h('p', { class: 'notice' }, state.note) : null,
+    h('div', { class: 'card' }, h('h3', {}, '웹 검색으로 찾기'),
+      h('div', { class: 'form-grid' },
+        field('area', '새 장소: 지역 이름 (예: 동성로)', { maxlength: 40 }),
+        field('refreshIds', '기존 정보 갱신: 장소 id (쉼표로 최대 5곳, 예: J10,J02)', { maxlength: 60 })),
+      h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: submitDiscover }, '새 장소 찾기'), ' ',
+      h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: submitRefresh }, '기존 정보 확인')),
+    h('h3', {}, '변경 후보 (기존 정보 갱신)'),
+    !p ? h('p', { class: 'muted' }, '불러오는 중…') : updates.length === 0 ? h('p', { class: 'muted' }, '아직 변경 후보가 없습니다.')
+      : h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['장소', '항목', '지금 → 새 값', '출처', '상태', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, updates.map((u) => updateRow(u, updateApprovalOf(u.id)))))),
     h('div', { class: 'card' }, h('h3', {}, '후보 직접 올리기 (수동 등록)'),
       h('div', { class: 'form-grid' },
         field('name', '이름', { maxlength: 60 }), field('type', '유형 (outdoor·shade·indoor·exhibit)', { maxlength: 20 }), field('district', '구·군', { maxlength: 20 }),
@@ -617,8 +657,43 @@ function pageAi() {
             h('td', {}, h('span', { class: `chip ${r.ok ? 'ok' : 'fail'}` }, r.ok ? '통과' : '실패'), r.detail ? h('span', { class: 'muted' }, ` ${r.detail}`) : null), h('td', {}, fmtMs(r.ms)))))))]));
 }
 
+// ---------- tool calling 정확도 (scripts/eval_toolcall.mjs가 남긴 결과) ----------
+const ratio = (v) => (v ? `${v.passed}/${v.total}` : '-');
+const callText = (calls) => (calls.length === 0 ? '도구 안 부름' : calls.map((c) => `${c.name ?? c.tool} ${c.args && Object.keys(c.args).length > 0 ? JSON.stringify(c.args) : ''}`.trim()).join(' + '));
+const expectText = (alts) => alts.map(callText).join(' 또는 ');
+
+function toolCallCard() {
+  const t = state.toolEval;
+  const rounds = t?.rounds ?? [];
+  const shown = rounds.find((r) => r.round === state.evalRound) ?? rounds.at(-1);
+  const head = h('div', { class: 'card-head' }, h('h3', {}, 'tool calling 정확도'), rounds.length > 0 ? h('span', { class: 'chip' }, `${rounds.length}/${t.maxRounds}회차`) : null);
+  const intro = h('p', { class: 'muted' }, '하랑이(AI)가 말에 맞는 에이전트 도구를 골랐는지 진짜 LLM으로 시험한 결과입니다. 점수는 답을 받은 문제 중 맞은 비율이고, 에이전트는 실행하지 않습니다. "남겨 둔 문제"는 지시문을 고칠 때 보지 않은 문제입니다.');
+  if (!t) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '불러오는 중…'));
+  if (rounds.length === 0) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '아직 시험 결과가 없습니다. dev/server에서 scripts/eval_toolcall.mjs를 실행하면 여기에 나옵니다.'));
+  return h('div', { class: 'card' }, head, intro,
+    h('div', { class: 'table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, ['회차', '점수', '조정 문제', '남겨 둔 문제', '안전', '호출 오류', '모델 · 지시문', '시각', '바꾼 것'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, rounds.map((r) => h('tr', {},
+        h('td', {}, h('button', { type: 'button', class: r.round === shown.round ? 'primary' : '', onclick: () => { state.evalRound = r.round; render(true); } }, `${r.round}회`)),
+        h('td', {}, h('strong', {}, r.summary.score == null ? '-' : `${r.summary.score}점`)),
+        h('td', {}, ratio(r.summary.tuning)), h('td', {}, ratio(r.summary.holdout)),
+        h('td', {}, h('span', { class: `chip ${r.summary.safety.passed === r.summary.safety.total ? 'ok' : 'fail'}` }, ratio(r.summary.safety))),
+        h('td', {}, r.summary.errors > 0 ? h('span', { class: 'chip warn' }, String(r.summary.errors)) : '0'),
+        h('td', {}, `${r.model ?? '-'} · ${r.promptVersion ?? '-'}`), h('td', {}, fmtTime(r.ranAt)), h('td', {}, r.note || '-')))))),
+    h('h3', {}, `${shown.round}회차 문제별 결과`),
+    h('div', { class: 'table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, ['결과', '묶음', '이용자 말', '정답', 'AI가 고른 것'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, [...shown.cases].sort((a, b) => Number(a.ok) - Number(b.ok)).map((c) => h('tr', {},
+        h('td', {}, h('span', { class: `chip ${c.error ? 'warn' : c.ok ? 'ok' : 'fail'}` }, c.error ? '오류' : c.ok ? '통과' : '실패')),
+        h('td', {}, `${c.group === 'holdout' ? '남겨 둔' : '조정'}${c.safety ? ' · 안전' : ''}`),
+        h('td', {}, c.text), h('td', {}, expectText(c.expected)),
+        h('td', {}, c.error ? c.error : `${callText(c.got)}${c.by === 'safety' ? ' (안전 점검 코드)' : ''}`)))))));
+}
+
 function pageTest() {
-  return h('div', {}, h('h2', {}, '테스트 (시나리오 실행)'),
+  return h('div', {}, h('h2', {}, '테스트'),
+    toolCallCard(),
+    h('h3', {}, '시나리오 실행'),
     h('p', { class: 'muted' }, '가짜 LLM으로 구조도를 따라 도는 시연입니다. 실제 LLM은 부르지 않고 비용은 0원입니다. 토큰 수와 프롬프트도 가짜입니다. 실행하면 시연 유저(가짜)가 에이전트를 쓰는 것으로 기록됩니다.'),
     healthLine(),
     h('div', { class: 'card' }, state.scenarios.map((sc) => h('div', { class: 'scenario' },
@@ -637,7 +712,7 @@ function route() {
 function render(force = false) {
   const { page, key } = route();
   const tick = page === 'agents' && !key ? Math.floor(Date.now() / 5000) : 0; // "n분 전" 글자를 가끔 새로 그린다
-  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
+  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('active', a.dataset.page === page);
@@ -673,6 +748,7 @@ async function refreshPage() {
   const { page } = route();
   try {
     if (page === 'ai') [state.ai, state.golden] = await Promise.all([api('ai/status'), api('golden')]);
+    if (page === 'test') state.toolEval = await api('toolcall-eval');
     if (page === 'db') state.places = await api('place-db/candidates');
     if (page === 'status') {
       [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
@@ -702,7 +778,7 @@ async function runGoldenSet(mode) {
   catch (err) { state.note = err.body?.error === 'NO_AI_KEY' ? 'AI 키가 없어서 진짜 LLM으로는 실행할 수 없습니다.' : explain(err); }
   state.busy = false; render(true);
 }
-const CODE_TEXT = { NO_SOURCE: '출처 주소가 https가 아닙니다', SOURCE_NOT_FOUND: '출처를 찾지 못했습니다', BAD_HOURS: '운영 시간이 맞지 않습니다', OUT_OF_AREA: '좌표가 대구 중구 범위 밖입니다', DUPLICATE: '이미 있는 이름입니다', BAD_FIELDS: '입력이 비었거나 형식이 맞지 않습니다' };
+const CODE_TEXT = { NO_SOURCE: '출처 주소가 https가 아닙니다', SOURCE_NOT_FOUND: '출처를 찾지 못했습니다', BAD_HOURS: '운영 시간이 맞지 않습니다', OUT_OF_AREA: '좌표가 대구 중구 범위 밖입니다', DUPLICATE: '이미 있는 이름입니다', BAD_FIELDS: '입력이 비었거나 형식이 맞지 않습니다', WEB_SEARCH_NOT_CONFIGURED: '서버에 웹 검색 키(TAVILY_API_KEY)가 없습니다', NO_SEARCH_RESULT: '웹 검색 결과가 없습니다', NO_UPDATE_STORE: '변경 후보 저장소가 없습니다' };
 async function submitManual() {
   const f = state.form;
   const num = (v) => (String(v).trim() === '' ? null : Number(v));
@@ -715,6 +791,18 @@ async function submitManual() {
   state.busy = false;
   await refreshPage();
 }
+const PLACE_DB_RESULT = { waiting_approval: '찾은 것을 아래 목록에 올렸습니다. 승인하거나 거절하세요.', no_change: '바뀐 정보를 찾지 못했습니다.', discarded: '찾은 후보가 확인자(코드)를 통과하지 못해 폐기했습니다.' };
+async function runPlaceDb(path, body) {
+  state.busy = true; state.note = null; render(true);
+  try {
+    const out = await post(path, body);
+    state.note = out.ok === false ? `하지 못했습니다: ${CODE_TEXT[out.reason] ?? out.reason ?? '이유 미상'}` : (PLACE_DB_RESULT[out.status] ?? out.status);
+  } catch (err) { state.note = err.status === 400 ? '입력을 확인해 주세요.' : err.status === 404 ? '그 id의 장소가 없습니다.' : explain(err); }
+  state.busy = false;
+  await refreshPage();
+}
+const submitDiscover = () => runPlaceDb('place-db/discover', { area: String(state.form.area ?? '').trim() });
+const submitRefresh = () => runPlaceDb('place-db/refresh', { placeIds: String(state.form.refreshIds ?? '').split(',').map((x) => x.trim()).filter(Boolean) });
 async function decide(approvalId, decision) {
   state.busy = true; state.note = null; render(true);
   try { await post('place-db/decide', { approvalId, decision }); state.note = decision === 'approve' ? '승인했습니다. 코드가 places에 반영했습니다. 상태는 미확인이라 추천에 나오지 않아요. 확인한 뒤 [장소 상태] 탭에서 운영으로 바꿔 주세요.' : '거절해서 보류했습니다.'; }

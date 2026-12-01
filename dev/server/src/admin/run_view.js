@@ -27,6 +27,8 @@ export function describeRun(run, graph, { now = Date.now(), staleAfterMs = 60_00
   }
 
   // 되돌이: 실패한 단계 바로 다음 단계가 되돌아갈 노드(to)면 되돌아간 것, 소진 노드(exhaustTo)면 소진된 것
+  //   한 노드에서 되돌아갈 곳이 여럿이면(코스 설계의 테마 AI 3개) 이번 실행에서 실제로 돈 노드의 되돌이만 소진으로 본다.
+  const ran = new Set(steps.map((s) => s.node));
   const loopHits = graph.loops.map((l) => ({ from: l.from, to: l.to, count: 0, exhausted: false }));
   for (let i = 0; i + 1 < steps.length; i += 1) {
     const a = steps[i];
@@ -35,7 +37,7 @@ export function describeRun(run, graph, { now = Date.now(), staleAfterMs = 60_00
     graph.loops.forEach((l, idx) => {
       if (l.from !== a.node) return;
       if (b.node === l.to) loopHits[idx].count += 1;
-      else if (b.node === l.exhaustTo) loopHits[idx].exhausted = true;
+      else if (b.node === l.exhaustTo && ran.has(l.to)) loopHits[idx].exhausted = true;
     });
   }
 

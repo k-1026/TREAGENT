@@ -134,7 +134,7 @@ test('구조도·시나리오 목록·상태를 돌려준다', async () => {
   const s = await start();
   try {
     const g = await s.get('/api/graphs');
-    assert.equal(Object.keys(g.body.graphs).length, 8);
+    assert.equal(Object.keys(g.body.graphs).length, 9); // 장소 DB 갱신 · 기존 정보가 늘었다
     assert.equal(g.body.graphs.mission_photo.group, '미션');
     assert.equal(g.body.limits.maxLoopAttempts, 2);
     const sc = await s.get('/api/scenarios');
@@ -157,11 +157,11 @@ test('시나리오를 돌리면 202와 실행 id가 오고, 목록과 상세에 
     assert.equal(list.length, 1);
     assert.equal(list[0].id, r.body.runId);
     assert.deepEqual([list[0].agent, list[0].outcome, list[0].view.status], ['course', 'normal', 'ended']);
-    assert.equal(list[0].stepCount, 10);
-    assert.deepEqual(list[0].totals, { llmCalls: 5, totalTokens: 800 }); // 목록에서 LLM 호출 수와 토큰 합을 볼 수 있다 (LLM 단계 5개 × 160)
+    assert.equal(list[0].stepCount, 7); // 준비, 역사 AI, 순서, 확인(거부), 역사 AI, 순서, 확인
+    assert.deepEqual(list[0].totals, { llmCalls: 2, totalTokens: 320 }); // 목록에서 LLM 호출 수와 토큰 합을 볼 수 있다 (LLM 단계 2개 × 160)
     assert.equal(list[0].steps, undefined); // 목록에는 단계 내용을 넣지 않는다
     const detail = (await s.get(`/api/runs/${r.body.runId}`)).body.run;
-    assert.equal(detail.steps.length, 10);
+    assert.equal(detail.steps.length, 7);
     assert.ok(detail.steps.filter((s) => s.kind === 'llm').every((s) => s.prompt?.user)); // 상세에는 프롬프트가 들어 있다
     assert.equal(list[0].steps, undefined);
     assert.equal(detail.view.loopHits.find((l) => l.from === 'checker').count, 1);
