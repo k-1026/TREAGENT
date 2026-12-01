@@ -18,6 +18,8 @@
  *     (Supabase는 인증이 끝난 주소의 재가입에 오류 없이 응답하고 메일을 보내지 않는다.)
  *  4) 세션이 없으면 코드 입력 단계로 간다. verifyOtp()가 성공하면 세션이 생기고 _layout.tsx가 다음 화면으로 보낸다.
  *  5) 세션이 바로 생기면(이메일 확인이 꺼진 경우) _layout.tsx가 보낸다.
+ *  6) [구글로 가입하기]는 로그인 화면과 같은 구글 로그인이다 (social_buttons.tsx).
+ *     처음 가입한 계정은 _layout.tsx가 가입 마무리(/set_username)로 보내 아이디·비밀번호를 정하게 한다.
  *
  * 주의
  *  - 비밀번호, 코드, 입력값은 console.log로 출력하지 않는다.
@@ -29,15 +31,19 @@ import { Text } from '../components/app_text';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PasswordCheck, PxButton, PxInput, PxMessage } from '../components/auth_ui';
+import { SocialButtons, useSocialSignIn } from '../components/social_buttons';
 import { useCaptcha } from '../components/use_captcha';
 import { CAPTCHA_FAILED } from '../lib/captcha';
 import { ERROR_LABEL } from '../lib/labels';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
 import { MIN_PASSWORD } from '../lib/password';
+import { logAuthError } from '../lib/auth_debug';
 import { checkUsernameAvailable } from '../lib/server_api';
 import { readUsername, USERNAME_HINT, USERNAME_MAX } from '../lib/username';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
+// 가입 화면에서는 간편 로그인 성공 연출을 따로 하지 않는다 (가입 마무리로 바로 간다)
+const NOTHING = () => {};
 
 export default function SignupScreen() {
   const [step, setStep] = useState<'form' | 'code'>('form');
@@ -49,6 +55,7 @@ export default function SignupScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const captcha = useCaptcha();
+  const social = useSocialSignIn(NOTHING);
 
   const fail = (text: string) => {
     setNotice({ tone: 'error', text });
@@ -70,6 +77,7 @@ export default function SignupScreen() {
     setNotice(null);
 
     const check = await checkUsernameAvailable(name);
+    if (!check.ok) logAuthError('아이디 중복 확인(POST /account/username/check)', check.error);
     if (!check.ok) return fail(check.error === 'RATE_LIMIT' ? '확인을 너무 자주 했어요. 잠시 뒤 다시 해 주세요.' : (ERROR_LABEL[check.error] ?? ERROR_LABEL.SERVER));
     if (!check.data.available) return fail(ERROR_LABEL.USERNAME_TAKEN);
 
@@ -80,6 +88,7 @@ export default function SignupScreen() {
     });
     captcha.reset();
 
+    logAuthError('가입(signUp)', error);
     if (error) return fail(mailError(error, '가입하지 못했어요. 입력한 내용을 확인해 주세요.'));
     if (!data.session && data.user?.identities?.length === 0) return fail('이미 가입한 주소예요. 로그인해 주세요.');
     if (!data.session) {
@@ -94,6 +103,7 @@ export default function SignupScreen() {
     setSubmitting(true);
     setNotice(null);
     const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+    logAuthError('가입 코드 확인(verifyOtp)', error);
     if (error) return fail(CODE_WRONG);
     setSubmitting(false);
   };
@@ -103,6 +113,7 @@ export default function SignupScreen() {
     setNotice(null);
     const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { captchaToken: captcha.token } });
     captcha.reset();
+    logAuthError('가입 코드 다시 보내기(resend)', error);
     if (error) return fail(mailError(error, '코드를 보내지 못했어요. 잠시 뒤 다시 해 주세요.'));
     setCode('');
     setNotice({ tone: 'ok', text: '인증 코드를 다시 보냈어요.' });
@@ -110,7 +121,7 @@ export default function SignupScreen() {
   };
 
   const formStep = step === 'form';
-  const disabled = submitting || (formStep
+  const disabled = submitting || social.busy || (formStep
     ? !captcha.ready || [username, email, password, confirm].some((v) => v.length === 0)
     : code.trim().length === 0);
   // Enter: 지금 단계의 버튼(가입하기/인증하기)을 누를 수 있을 때만 누른다
@@ -182,6 +193,9 @@ export default function SignupScreen() {
         onPress={formStep ? onSignup : verifyCode}
         disabled={disabled}
       />
+
+      {formStep && social.error !== '' && <PxMessage tone="error">{social.error}</PxMessage>}
+      {formStep && <SocialButtons verb="가입하기" onPress={social.start} disabled={submitting || social.busy} />}
 
       {!formStep && (
         <Pressable onPress={resendCode} disabled={submitting || !captcha.ready}>

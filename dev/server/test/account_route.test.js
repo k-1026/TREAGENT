@@ -24,6 +24,8 @@ function memoryStore(initial = [[OTHER_ID, 'harang01']]) {
     findEmailByUsername: async (name) => (name === 'harang01' ? EMAIL : null),
     isUsernameTaken: async (name) => taken(name),
     getUsername: async (userId) => byUser.get(userId) ?? null,
+    signup: { hasPassword: true, emailVerified: true },
+    async getSignupStatus() { return this.signup; },
     createUsername: async (userId, name) => {
       if (byUser.has(userId) || taken(name)) throw Object.assign(new Error('duplicate'), { code: '23505' });
       byUser.set(userId, name);
@@ -182,15 +184,22 @@ test('내 아이디 읽기와 정하기는 로그인이 필요하다', async () 
   });
 });
 
+test('간편 로그인으로만 가입한 계정은 비밀번호·이메일 인증 여부를 함께 알려 준다 (가입 마무리용)', async () => {
+  await withServer(async (call, store) => {
+    store.signup = { hasPassword: false, emailVerified: false };
+    assert.deepEqual(await call('/username', { method: 'GET', headers: AUTH }), { status: 200, body: { username: null, hasPassword: false, emailVerified: false } });
+  });
+});
+
 test('내 아이디는 처음엔 null이고, 한 번 정하면 바꿀 수 없다 (본문의 다른 id는 무시)', async () => {
   await withServer(async (call, store) => {
-    assert.deepEqual(await call('/username', { method: 'GET', headers: AUTH }), { status: 200, body: { username: null } });
+    assert.deepEqual(await call('/username', { method: 'GET', headers: AUTH }), { status: 200, body: { username: null, hasPassword: true, emailVerified: true } });
     assert.deepEqual(await call('/username', { body: { username: 'NewName1', userId: OTHER_ID }, headers: AUTH }), { status: 200, body: { username: 'newname1' } });
     assert.equal(store.byUser.get(MY_ID), 'newname1');
     // 같은 값을 다시 보내면 성공으로 본다 (앱이 다시 시도할 수 있게)
     assert.equal((await call('/username', { body: { username: 'newname1' }, headers: AUTH })).status, 200);
     assert.deepEqual(await call('/username', { body: { username: 'other222' }, headers: AUTH }), { status: 409, body: { error: 'USERNAME_LOCKED' } });
-    assert.deepEqual(await call('/username', { method: 'GET', headers: AUTH }), { status: 200, body: { username: 'newname1' } });
+    assert.deepEqual(await call('/username', { method: 'GET', headers: AUTH }), { status: 200, body: { username: 'newname1', hasPassword: true, emailVerified: true } });
   });
 });
 
@@ -401,4 +410,13 @@ test('저장소의 아이디 읽기·확인·추가는 값을 파라미터로 �
   assert.match(calls[0].sql, /insert into public\.account_usernames/);
   assert.doesNotMatch(calls[0].sql, /update|on conflict/i);
   assert.equal(calls[0].sql.includes('harang01'), false);
+});
+
+test('저장소의 가입 마무리 확인은 auth.users에서 비밀번호·이메일 인증 여부만 읽는다', async () => {
+  const { store, calls } = recording([{ has_password: true, email_verified: false }]);
+  assert.deepEqual(await store.getSignupStatus(MY_ID), { hasPassword: true, emailVerified: false });
+  assert.deepEqual(calls[0].params, [MY_ID]);
+  assert.match(calls[0].sql, /from auth\.users/);
+  assert.equal(calls[0].sql.includes(MY_ID), false);
+  assert.deepEqual(await recording([]).store.getSignupStatus(MY_ID), { hasPassword: false, emailVerified: false });
 });
