@@ -22,6 +22,11 @@ export function checkOut(text) {
   return text.replace(COORD, '(위치 숨김)').slice(0, OUT_MAX);
 }
 
+// 출구 검사를 값에 바로 적용한다 (조금씩 보내는 응답의 마지막 결과에 쓴다. res.json을 거치지 않으므로)
+export function cleanOutput(value) {
+  return walk(value);
+}
+
 function walk(value) {
   if (Array.isArray(value)) return value.map(walk);
   if (value === null || typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) return value; // 날짜 같은 값은 그대로

@@ -1,9 +1,10 @@
+import { reportProgress } from '../common/progress.js';
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { validateLine } from '../../ai/harangi_validate.js';
 import { isDanger, SAFETY_REPLY, FIXED_REPLY } from '../chat/agent.js';
-import { createAgentTools } from './tools.js';
+import { createAgentTools, runCommand } from './tools.js';
 import { SYSTEM_PROMPT, buildUserMessage, REPLY_MAX } from './prompt.js';
 
 // 지휘자: 안전 점검(코드) → 하랑이(AI) ⇄ 도구(기존 에이전트) → 답 검증(코드).
@@ -64,9 +65,15 @@ function buildGraph({ model, tools, results, limits, deadline }) {
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('TIMEOUT')), ms);
     });
+    // 생각 과정 알림: 하랑이(AI)가 할 일을 고르는 단계
+    const t0 = Date.now();
+    reportProgress({ phase: 'start', agent: 'talk', node: 'think', attempt: state.rounds + 1 });
     try {
-      return { messages: [await Promise.race([call(state.messages, { signal }), timeout])] };
+      const msg = await Promise.race([call(state.messages, { signal }), timeout]);
+      reportProgress({ phase: 'end', agent: 'talk', node: 'think', attempt: state.rounds + 1, ok: true, ms: Date.now() - t0 });
+      return { messages: [msg] };
     } catch {
+      reportProgress({ phase: 'end', agent: 'talk', node: 'think', attempt: state.rounds + 1, ok: false, code: 'AI_FAILED', ms: Date.now() - t0 });
       return { failed: true }; // 에러 내용(키가 들어 있을 수 있음)은 버린다
     } finally {
       clearTimeout(timer);
@@ -122,6 +129,12 @@ export function createOrchestrator({ model, runners, limits = ORCH_LIMITS }) {
         toolsCalled: [],
         results: [{ tool: 'mission_submit', ok: out.ok, data: out.data ?? null, error: out.error ?? null }],
       };
+    }
+    // 칩 명령: 앱이 고른 도구 하나를 AI 없이 실행한다. 답은 도구 결과로 만든 틀 문장이다.
+    if (request.command) {
+      const out = await runCommand({ runners, request, command: request.command });
+      if (!out.ok) return { reply: FIXED_REPLY, kind: 'command', toolsCalled: [], results: [], error: out.error };
+      return { reply: templateReply([out.result]), kind: 'command', toolsCalled: [out.result.tool], results: [out.result] };
     }
     if (isDanger(request.text ?? '')) return { reply: SAFETY_REPLY, kind: 'safety', toolsCalled: [], results: [] };
     if (!model) return { reply: FIXED_REPLY, kind: 'off', toolsCalled: [], results: [] };

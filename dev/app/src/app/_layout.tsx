@@ -35,6 +35,7 @@ import { COLOR } from '../lib/theme';
 import { PhoneColumn } from '../components/phone_column';
 import { KeyOverlayProvider } from '../components/key_overlay';
 import { TodayProvider } from '../lib/today_context';
+import { TripTalkProvider } from '../lib/trip_talk_context';
 
 // 프로필을 불러오지 못했을 때. 첫 만남 화면으로 보내면 이미 있는 프로필을 덮어쓸 수 있어서, 다시 해 보기만 준다.
 function ProfileError({ onRetry }: { onRetry: () => void }) {
@@ -106,12 +107,15 @@ export default function RootLayout() {
         <ProfileProvider>
           <PlaceProvider>
             <TodayProvider>
-              <PhoneColumn>
-                {/* 로그인 성공 열쇠 연출은 모든 화면 위에 그린다 (key_overlay.tsx) */}
-                <KeyOverlayProvider>
-                  <Gate />
-                </KeyOverlayProvider>
-              </PhoneColumn>
+              {/* 여행 중 하랑이 대화·대화 미션 상태 (길마다 메모리에만, trip_talk_context.tsx) */}
+              <TripTalkProvider>
+                <PhoneColumn>
+                  {/* 로그인 성공 열쇠 연출은 모든 화면 위에 그린다 (key_overlay.tsx) */}
+                  <KeyOverlayProvider>
+                    <Gate />
+                  </KeyOverlayProvider>
+                </PhoneColumn>
+              </TripTalkProvider>
             </TodayProvider>
           </PlaceProvider>
         </ProfileProvider>

@@ -185,7 +185,7 @@ export async function checkSubmission({ kind, submission, prepareImage, limits =
   if (raw.length > limits.imageMaxChars) return { ok: false, code: 'IMAGE_TOO_LARGE' };
   const prepared = await prepareImage(raw, { kind });
   if (!prepared?.ok) return { ok: false, code: prepared?.code ?? 'IMAGE_PREP_FAILED' };
-  return { ok: true, imageBase64: prepared.base64, imageHash: prepared.hash };
+  return { ok: true, imageBase64: prepared.base64, imageHash: prepared.hash, imageMime: prepared.mime ?? 'image/jpeg' };
 }
 
 // 도장 전 확인(코드, 거부권): 과제를 통과했어도 GPS 반경, 한 장소 한 번만 도장, 같은 사진 중복을 다시 본다.

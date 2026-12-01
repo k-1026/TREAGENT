@@ -34,7 +34,7 @@ import { createLoggedStore, createMemoryRunReader, createPgRunReader } from './a
 import { createRecorder } from './agents/common/recorder.js';
 import { createMemoryRunStore } from './agents/common/run_store_memory.js';
 import { createPgRunStore } from './agents/common/run_store_pg.js';
-import { AGENT_LIMITS, PRESENCE } from './agents/common/config.js';
+import { AGENT_LIMITS, PRESENCE, dailyMaxFromEnv } from './agents/common/config.js';
 import { createPresence } from './admin/presence.js';
 import { isCourseAgentOn } from './agents/course/config.js';
 import { createAgents } from './agents/index.js';
@@ -139,7 +139,7 @@ export function createApp({
     process.env.AGENT_TALK === 'on'
       ? createOrchestrator({
           model: createOrchestratorModel(aiPool),
-          runners: createRunners({ agents, stores: gameStores, weatherService, composeRoute, profileStore }),
+          runners: createRunners({ agents, stores: gameStores, weatherService, composeRoute, profileStore, harangiLine }),
         })
       : null;
   tokenVerifier = tokenVerifier === undefined ? createTokenVerifierFromEnv() : tokenVerifier;
@@ -197,7 +197,10 @@ export function createApp({
   );
   app.use('/profile', createProfileRouter({ store: profileStore, verifier: tokenVerifier, now }));
   app.use('/courses', requireLogin, createCoursesRouter({ weatherService, placeLoader, courseLoader, now }));
-  app.use('/agents', requireLogin, gate.in, gate.out, createDailyLimit({ max: AGENT_LIMITS.dailyMax }), createAgentsRouter({ agents, stores: gameStores, placeLoader, orchestrator }));
+  // 하루 요청 상한: AGENT_DAILY_MAX를 넣었을 때만 켠다 (기본 상한 없음, 사용자 결정 2026-12-01).
+  const dailyMax = dailyMaxFromEnv();
+  const dailyLimit = dailyMax ? createDailyLimit({ max: dailyMax }) : (_req, _res, next) => next();
+  app.use('/agents', requireLogin, gate.in, gate.out, dailyLimit, createAgentsRouter({ agents, stores: gameStores, placeLoader, orchestrator }));
   app.use('/walk', requireLogin, createWalkRouter({ placeLoader, poiFinder: createPoiFinder() }));
   // 여행 중인 장소의 운영 상태 (여행 지도의 "다음 장소 일시 중단"). 운영자 웹에서 바꾼 places.status를 알려 준다.
   app.use('/place-status', requireLogin, createPlaceStatusRouter({ placeLoader }));

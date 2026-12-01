@@ -73,3 +73,49 @@ test('talk: 잘못된 입력은 400이고 지휘자를 부르지 않는다', asy
   for (const body of bad) assert.deepEqual(await s.post(body), { status: 400, body: { error: 'INVALID_INPUT' } }, JSON.stringify(body).slice(0, 60));
   assert.equal(orch.seen.length, 0);
 });
+
+test('talk: 칩 명령(command)은 도구 이름이 목록에 있을 때만 지휘자에게 넘긴다', async (t) => {
+  const orch = spy();
+  const s = await serve(t, orch);
+  assert.equal((await s.post({ command: { tool: 'history_course', args: { count: 3 } }, context: { step: 'routes' } })).status, 200);
+  assert.deepEqual(orch.seen[0].command, { tool: 'history_course', args: { count: 3 } });
+  for (const command of [{ tool: 'hack' }, { tool: 'mission', args: [] }, 'history_course', null]) {
+    assert.deepEqual(await s.post({ command }), { status: 400, body: { error: 'INVALID_INPUT' } });
+  }
+  assert.equal(orch.seen.length, 1);
+});
+
+test('talk: stream이면 단계를 한 줄씩 보내고 마지막 줄에 결과를 보낸다 (단계에는 이름·결과·시간만)', async (t) => {
+  const { reportProgress } = await import('../src/agents/common/progress.js');
+  const orch = async () => {
+    reportProgress({ phase: 'start', agent: 'course', node: 'history', attempt: 1 });
+    reportProgress({ phase: 'end', agent: 'course', node: 'history', attempt: 1, ok: false, code: 'NO_EVIDENCE', ms: 1234, prompt: '비밀 프롬프트' });
+    return { reply: '좋아요!', kind: 'command', toolsCalled: [], results: [] };
+  };
+  const app = express();
+  app.use((req, _res, next) => { req.userId = 'user-1'; next(); });
+  app.use('/agents', createAgentsRouter({ agents: {}, stores: createMemoryGameStores(), placeLoader: async () => ({ ok: true, places: PLACES }), orchestrator: orch }));
+  const server = http.createServer(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/agents/talk`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '역사 길', stream: true }) });
+  assert.match(res.headers.get('content-type'), /ndjson/);
+  const lines = (await res.text()).trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(lines[0], { type: 'step', phase: 'start', agent: 'course', node: 'history', attempt: 1 });
+  assert.deepEqual(lines[1], { type: 'step', phase: 'end', agent: 'course', node: 'history', attempt: 1, ok: false, code: 'NO_EVIDENCE', ms: 1234 });
+  assert.deepEqual(lines[2], { type: 'done', body: { reply: '좋아요!', kind: 'command', toolsCalled: [], results: [] } });
+  assert.ok(!JSON.stringify(lines).includes('비밀'));
+});
+
+test('progress: 알릴 곳이 없으면 아무것도 하지 않고, 요청마다 따로 묶인다', async () => {
+  const { withProgress, reportProgress } = await import('../src/agents/common/progress.js');
+  reportProgress({ phase: 'start', node: 'history' }); // 알릴 곳 없음: 에러 없음
+  const a = [];
+  const b = [];
+  await Promise.all([
+    withProgress((e) => a.push(e.node), async () => { await new Promise((r) => setTimeout(r, 5)); reportProgress({ phase: 'start', node: 'order' }); }),
+    withProgress((e) => b.push(e.node), async () => { reportProgress({ phase: 'start', node: 'checker' }); }),
+  ]);
+  assert.deepEqual(a, ['order']);
+  assert.deepEqual(b, ['checker']);
+});

@@ -8,16 +8,21 @@ const SQL = `
   where status = 'reviewed'
   order by place_id, id`;
 
-export function createStoryLoader({ query, ttlMs = 5 * 60 * 1000, now = () => Date.now() }) {
+// failTtlMs: 실패도 잠깐(기본 1분) 기억한다. 길 3개를 만들 때 길마다 실패한 읽기를 다시 기다리지 않게 한다 (임시값).
+export function createStoryLoader({ query, ttlMs = 5 * 60 * 1000, failTtlMs = 60 * 1000, now = () => Date.now() }) {
   let cache = null; // { at, byPlace }
+  let failedAt = null;
   return async function loadStories() {
     if (cache && now() - cache.at < ttlMs) return cache.byPlace;
+    if (failedAt !== null && now() - failedAt < failTtlMs) return new Map();
     let rows = [];
     try {
       rows = await query(SQL);
     } catch {
-      return new Map(); // 실패는 기억하지 않는다 (다음 요청에서 다시 읽는다)
+      failedAt = now(); // 실패는 1분만 기억한다 (그 뒤 요청에서 다시 읽는다)
+      return new Map();
     }
+    failedAt = null;
     const byPlace = new Map();
     for (const r of rows) {
       const list = byPlace.get(r.placeId) ?? [];

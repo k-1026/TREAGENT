@@ -166,6 +166,7 @@ export type TodayRoute = {
   durationMin: number | null;
   isNew: boolean;
   briefing?: { text: string; picker: 'ai' | 'rules' } | null;
+  placeReasons?: { placeId: string; reason: string | null; sources: string[] }[]; // 장소별 이유·출처 (코스 설계 에이전트가 만든 길만)
 };
 
 export type TodayResult = {
@@ -350,11 +351,12 @@ export function choosePartyRoute(accessToken: string, partyId: string, pick: { m
 }
 
 // 팀이 정한 길을 읽는다. 좌표는 날씨와 방문 순서 계산에만 쓰이고 저장되지 않는다.
-export function getPartyRoute(accessToken: string, partyId: string, latitude: number, longitude: number) {
+// briefing을 false로 주면 하랑이 브리핑(AI)을 부르지 않는다. 대화 화면에서 몇 초마다 다시 읽을 때 쓴다.
+export function getPartyRoute(accessToken: string, partyId: string, latitude: number, longitude: number, briefing = true) {
   return request<PartyRoute>(`/parties/${encodeURIComponent(partyId)}/recommend`, {
     method: 'POST',
     headers: authHeaders(accessToken),
-    body: JSON.stringify({ latitude, longitude, briefing: true }),
+    body: JSON.stringify({ latitude, longitude, briefing }),
   });
 }
 

@@ -1,3 +1,4 @@
+import { trackProgress } from '../common/progress.js';
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { PLACE_COUNT } from '../course/config.js';
@@ -54,6 +55,35 @@ export const TOOL_DEFS = Object.freeze([
 
 export const TOOL_NAMES = Object.freeze(TOOL_DEFS.map((d) => d.name));
 
+// ---- 칩 명령 (command): 앱의 칩이 "어느 도구를 어떤 값으로" 부를지 정해서 보낸다 ----
+// AI가 도구를 고르지 않는다 (결과가 늘 같고 AI 비용이 들지 않는다). 실행기와 문지기(장소는 목록 안)는 AI가 부를 때와 같다.
+// 코스 도구만 칩 전용 값(후보 길 수·뺄 장소·브리핑)을 더 받는다. 모르는 값은 버린다.
+const ID = /^[A-Za-z0-9_-]{1,60}$/;
+const courseCommand = courseSchema.extend({
+  count: z.number().int().min(1).max(3).optional(),
+  exclude: z.array(z.string().regex(ID)).max(15).optional(),
+  briefing: z.boolean().optional(),
+});
+const COMMAND_SCHEMAS = Object.freeze(Object.fromEntries(TOOL_DEFS.map((d) => [d.name, d.runner === 'course' ? courseCommand : d.schema])));
+
+// 결과: { ok: true, result } | { ok: false, error }  (result는 createAgentTools의 results 한 줄과 같은 모양)
+export async function runCommand({ runners, request, command }) {
+  const def = TOOL_DEFS.find((d) => d.name === command?.tool);
+  if (!def) return { ok: false, error: 'INVALID_COMMAND' };
+  const parsed = COMMAND_SCHEMAS[def.name].safeParse(command.args ?? {});
+  if (!parsed.success) return { ok: false, error: 'INVALID_COMMAND' };
+  const args = parsed.data;
+  const allowed = new Set((request.places ?? []).map((p) => p.id));
+  const row = (out) => ({ tool: def.name, ok: out.ok, data: out.data ?? null, error: out.error ?? null });
+  if (args.placeId !== undefined && args.placeId !== '' && !allowed.has(args.placeId)) return { ok: true, result: row({ ok: false, error: 'NOT_IN_LIST' }) };
+  try {
+    const out = await trackProgress({ agent: 'talk', node: `tool:${def.name}` }, () => runners[def.runner]({ ...args, ...(def.fixed ?? {}) }, request), (o) => ({ ok: o.ok, code: o.error ?? null }));
+    return { ok: true, result: row(out) };
+  } catch {
+    return { ok: true, result: row({ ok: false, error: 'TOOL_FAILED' }) }; // 원본 에러 메시지는 버린다
+  }
+}
+
 const HIDDEN = new Set(['ticketId', 'image', 'imageBase64', 'base64']);
 // AI에게 돌려주는 결과에서 서버 전용 값과 큰 값을 뺀다.
 export function forModel(value) {
@@ -81,7 +111,8 @@ export function createAgentTools({ runners, request }) {
         used.add(def.runner);
         if (args.placeId !== undefined && args.placeId !== '' && !allowed.has(args.placeId)) return done({ ok: false, error: 'NOT_IN_LIST' });
         try {
-          return done(await runners[def.runner]({ ...args, ...(def.fixed ?? {}) }, request));
+          const node = `tool:${def.name}`;
+          return done(await trackProgress({ agent: 'talk', node }, () => runners[def.runner]({ ...args, ...(def.fixed ?? {}) }, request), (o) => ({ ok: o.ok, code: o.error ?? null })));
         } catch {
           return done({ ok: false, error: 'TOOL_FAILED' }); // 원본 에러 메시지는 버린다
         }

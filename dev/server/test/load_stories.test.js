@@ -35,3 +35,15 @@ test('잠깐 기억해 두고 시간이 지나면 다시 읽는다', async () =>
   await load();
   assert.equal(n, 2);
 });
+
+test('실패도 1분 동안 기억해서 바로 다시 읽지 않고, 1분 뒤에는 다시 읽는다', async () => {
+  let n = 0;
+  let t = 0;
+  const load = createStoryLoader({ query: async () => { n += 1; throw new Error('timeout'); }, failTtlMs: 60000, now: () => t });
+  assert.equal((await load()).size, 0);
+  assert.equal((await load()).size, 0);
+  assert.equal(n, 1);
+  t = 60000;
+  await load();
+  assert.equal(n, 2);
+});
