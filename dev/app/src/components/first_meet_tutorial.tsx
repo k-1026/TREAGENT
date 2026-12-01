@@ -39,7 +39,7 @@ const POSE: Record<Pose, ImageSourcePropType> = {
   ledger: require('../../assets/tutorial/pose_ledger.png'),
 };
 const BG_ALLEY = require('../../assets/tutorial/alley_bg_v1.webp');
-const BG_HOME = require('../../assets/home_room_day_v2.webp');
+const BG_HOME = require('../../assets/tutorial/home_room_v1.webp');
 const BG_SHADE = require('../../assets/tutorial/shade_bg_v1.webp');
 const WALK = [
   require('../../assets/tutorial/walk_01.png'),
@@ -61,9 +61,8 @@ const APPLE_W = 0.24;
 // 능금이 구르는 높이 (화면 높이 비율, 아래에서부터)
 const APPLE_BOTTOM = 0.3;
 // 하랑이 발 위치 (화면 높이 비율, 아래에서부터)
-const SPRITE_BOTTOM = 0.31;
-// 그늘 배경의 하랑이 발 위치 (새 그림을 받은 뒤 화면에서 맞춘다)
-const SHADE_SPRITE_BOTTOM = 0.14;
+// 모든 배경에서 하랑이 발은 같은 높이 (화면 높이의 30%)
+const SPRITE_BOTTOM = 0.3;
 // 능금이 굴러 오는 시간 (ms). 끝나면 첫 대사가 뜬다
 const APPLE_MS = 2000;
 // 하랑이 등장 이동 시간 (ms). 이전 700의 2배. 끝난 뒤에 대사가 뜬다
@@ -74,11 +73,6 @@ const SPRITE_DELAY = 800;
 const KEY_DELAY = 1300;
 // 대사 고정 높이
 const DIALOG_H = 120;
-// 집 배경: 폭에 맞춰 줄이고 위쪽 비율에 둔다. 발은 바닥(이미지 높이 비율)에 맞춘다
-const HOME_IMG_RATIO = 1024 / 1536;
-const HOME_TOP = 0.2;
-const HOME_FLOOR = 0.92;
-const HOME_BG = '#f6e3c6';
 
 type Overlay = { card?: boolean; input?: boolean; preview?: boolean; cards3?: boolean; homeNote?: boolean };
 export type SaveResult = { ok: true } | { ok: false; error: string };
@@ -225,13 +219,9 @@ export function FirstMeetTutorial({
 
   const TALL = 583 / 345; // 손수건·열쇠 그림의 세로/가로
   const isHome = bg === 'home';
-  // 집 배경에서는 하랑이를 방 크기에 맞게 작게 한다 (방 그림 높이의 약 62%)
-  const stage = isHome ? W * HOME_IMG_RATIO * 0.62 : H * 0.3;
-  const spriteBottom = isHome
-    ? H - (H * HOME_TOP + W * HOME_IMG_RATIO * HOME_FLOOR)
-    : bg === 'shade'
-      ? H * SHADE_SPRITE_BOTTOM
-      : H * SPRITE_BOTTOM;
+  // 하랑이 크기는 모든 배경에서 화면 높이의 26%
+  const stage = H * 0.26;
+  const spriteBottom = H * SPRITE_BOTTOM;
 
   // 능금: 화면 오른쪽 밖에서 아래쪽으로 굴러 들어온다. 굴러가며 세 번 통통 튀고, 도착하면 한 번 더 튄다.
   const runApple = () => {
@@ -529,12 +519,12 @@ export function FirstMeetTutorial({
   const hintText = waitKind ? WAIT_HINT[waitKind] : '';
 
   return (
-    <View style={[styles.root, isHome && { backgroundColor: HOME_BG }]}>
+    <View style={styles.root}>
       {isHome ? (
         <Image
           source={BG_HOME}
-          style={{ position: 'absolute', left: 0, top: H * HOME_TOP, width: W, height: W * HOME_IMG_RATIO }}
-          resizeMode="contain"
+          style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }}
+          resizeMode="cover"
         />
       ) : (
         // 그늘 배경은 한 단계 키워서 하랑이가 상대적으로 작아 보이게 한다 (가운데 기준)
@@ -542,7 +532,7 @@ export function FirstMeetTutorial({
           source={bg === 'shade' ? BG_SHADE : BG_ALLEY}
           style={
             bg === 'shade'
-              ? { position: 'absolute', left: -W * 0.2, top: -H * 0.2, width: W * 1.4, height: H * 1.4 }
+              ? { position: 'absolute', left: -W * 0.3, top: -H * 0.55, width: W * 1.6, height: H * 1.6 }
               : { position: 'absolute', left: 0, top: 0, width: W, height: H }
           }
           resizeMode="cover"
