@@ -34,8 +34,33 @@ test('GET /health 는 200과 ok를 돌려준다', async () => {
   await withServer(async (base) => {
     const res = await fetch(`${base}/health`);
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { status: 'ok' });
+    const body = await res.json();
+    assert.equal(body.status, 'ok');
+    // 설정 여부는 true/false만 담는다 (키 값이 새지 않게)
+    for (const k of ['tmap', 'ai', 'talk']) assert.equal(typeof body.config[k], 'boolean');
   });
+});
+
+test('GET /health 는 키가 있어도 값 대신 true만 보여 준다', async () => {
+  const keys = ['TMAP_APP_KEY', 'GOOGLE_API_KEYS', 'GOOGLE_API_KEY', 'GEMINI_MODELS', 'GEMINI_MODEL', 'AGENT_TALK'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  for (const k of keys) delete process.env[k];
+  Object.assign(process.env, { TMAP_APP_KEY: 'secret-tmap', GOOGLE_API_KEY: 'secret-ai', GEMINI_MODEL: 'm', AGENT_TALK: 'on' });
+  try {
+    await withServer(async (base) => {
+      const text = await (await fetch(`${base}/health`)).text();
+      assert.deepEqual(JSON.parse(text).config, { tmap: true, ai: true, talk: true });
+      assert.ok(!text.includes('secret'));
+    });
+    delete process.env.TMAP_APP_KEY;
+    delete process.env.GEMINI_MODEL;
+    delete process.env.AGENT_TALK;
+    await withServer(async (base) => {
+      assert.deepEqual((await (await fetch(`${base}/health`)).json()).config, { tmap: false, ai: false, talk: false });
+    });
+  } finally {
+    for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+  }
 });
 
 test('없는 경로는 404', async () => {

@@ -11,6 +11,7 @@
  *
  * 아직 연결하지 않은 것
  *  - 대체 길로 바꾸기: 경로 버전 번호 확인이 필요한 서버 기능이다 (dev 절대 규칙 5). 지금은 준비 중(/soon)으로 보낸다.
+ *    (위치 이탈의 [여기서 길 다시 짜기]는 연결함: 여행 화면으로 돌아가 지금 위치에서 남은 장소까지 길을 다시 받는다. lib/replan_request.ts)
  *  - 쉼터 버튼: 쉼터 화면은 만들지 않기로 해서 목업의 [쉼터 보기]는 넣지 않았다 (2026-11-24 팀 결정)
  *  - 하랑이 대사: 목업의 초안이다. 승인 전 [확인 필요], 문구는 창작 항목이라 팀이 정한다.
  * 하랑이는 제안만 한다. 이용자가 고르기 전에는 경로가 바뀌지 않고, 도장과 방문 기록은 그대로 남는다.
@@ -20,11 +21,12 @@ import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { WxButton } from '../components/weather_ui';
+import { requestReplan } from '../lib/replan_request';
 import { COLOR, pxBox } from '../lib/theme';
 
 type Sit = 'closed' | 'heat' | 'storm' | 'wind' | 'crowd' | 'off' | 'none';
 type Tone = 'warn' | 'storm' | 'ok' | 'grey';
-type Act = { label: string; primary?: boolean; go: 'soon' | 'travel' | 'home' };
+type Act = { label: string; primary?: boolean; go: 'soon' | 'travel' | 'home' | 'replan' };
 
 const HARA = require('../../assets/harangi_reroute_v1.webp');
 
@@ -66,7 +68,7 @@ const SITS: Record<Sit, { tone: Tone; banner: string; quote: string; acts: Act[]
   off: {
     tone: 'grey', banner: '길에서 조금 벗어났어요',
     quote: '어라, 길이 달라졌네요! 괜찮아요, 다시 찾아볼까요?',
-    acts: [{ label: '원래 길로 돌아가기', primary: true, go: 'travel' }, { label: '여기서 길 다시 짜기', go: 'soon' }],
+    acts: [{ label: '원래 길로 돌아가기', primary: true, go: 'travel' }, { label: '여기서 길 다시 짜기', go: 'replan' }],
   },
   none: {
     tone: 'grey', banner: '오늘은 이어 갈 길이 없어요',
@@ -90,6 +92,12 @@ export default function RerouteScreen() {
   const press = (a: Act) => {
     if (a.go === 'travel') router.replace('/travel');
     else if (a.go === 'home') router.replace('/');
+    else if (a.go === 'replan') {
+      // 여행 화면으로 돌아가서 지금 위치에서 길을 다시 받는다 (trip_card.tsx와 같은 돌아가기 방식)
+      requestReplan();
+      if (router.canDismiss()) router.dismissTo('/travel');
+      else router.replace('/travel');
+    }
     else router.push({ pathname: '/soon', params: { what: a.label } });
   };
 

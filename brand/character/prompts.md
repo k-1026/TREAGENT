@@ -344,3 +344,40 @@ Composition: the scene fills the entire frame edge to edge, no white margins. Ke
 
 - 후보 A·B 중 하나, 미션 종류별 동작 문구.
 - 민감한 소재 장소(식민지·전쟁 등)는 틀을 쓰지 않고 고정 카드 틀로 갑니다 (코드에서 걸러냄).
+
+## P17 · 손수건 스프라이트 (2026-12-01, 생성 전 초안, 홍보영상 컨셉 2용)
+
+용도: 튜토리얼 장면 2의 손수건. 접힌 상태로 하랑이에게 건네는 아이템. 펼치면 열쇠가 나오므로 **열쇠는 그리지 않습니다**. 열쇠는 `brand/images/items/key_sprite_v1.png`를 씁니다.
+참고 이미지: `brand/images/items/key_sprite_v1.png` (같은 도트 스타일과 굵기 맞춤용) 첨부.
+
+영문 프롬프트:
+"Pixel-art RPG style sprite of a single folded cloth handkerchief, a small square cotton handkerchief folded into a neat rectangle, cream fabric with soft two-tone shading, a thin apple-red stitched border along one edge, no pattern, no letters, no embroidery. Same thick dark brown outline (#5b2a22) and flat warm palette as the reference key sprite (cream, apple red, warm brown). Front-facing, centered, fully visible, background fully transparent (alpha 0 everywhere outside the handkerchief; true alpha-channel PNG; no white, cream, or checkerboard fill), no ground shadow, no text, no logos, no brand marks, no people. Output 256x256 px PNG with alpha, handkerchief about 160 px wide, centered."
+
+한국어 참고: 접힌 손수건 한 장. 크림색 천, 한쪽 가장자리에 능금 빨강 박음질 선 하나. 무늬, 글자, 자수 없음. 열쇠나 다른 물건을 넣지 않음. 배경은 투명, 바닥 그림자 없음.
+
+- 확인할 것: 열쇠와 같은 테두리 굵기인지, 크기가 열쇠와 비슷한지 봅니다. 펼친 손수건은 장면 2에서 열쇠가 나오는 연출용이라 이 파일과 별도로 만들지 않습니다 `[확인 필요]`.
+- 채택 전: 투명 배경과 천 질감이 도트 스타일과 맞는지 확인합니다. 채택하면 `brand/images/items/handkerchief_sprite_v1.png`로 저장합니다.
+- 1차 결과 (2026-12-01, 보류): 1254x1254 PNG, 배경 투명(알파 0 확인), 진한 갈색 외곽선과 크림색 천, 빨간 점선 박음질은 기준과 맞음. 문제: ① 접힌 손수건으로 읽히지 않고 카드·상자처럼 보임 (대각선 접힘 자국이나 모서리 없음), ② 크기가 256x256이 아니라 열쇠(345x583)와 축척이 맞지 않음, ③ 박음질이 한쪽 가장자리의 점선이라 "가장자리 선" 조건과 대체로 맞지만 굵기 확인 필요. 수정 요청은 아래 P17-2.
+
+### P17-2 · 손수건 수정본 (1차 보류 반영)
+
+영문 프롬프트:
+"Pixel-art RPG style sprite of a single folded handkerchief, a square cotton handkerchief folded diagonally into a triangle, clearly showing one diagonal fold line and two visible corner points, cream fabric with soft two-tone shading and a thin dark brown fold crease, a small apple-red stitched border along the two outer edges, no pattern, no letters, no embroidery. Same thick dark brown outline (#5b2a22) and flat warm palette as the reference key sprite. Front-facing, centered, fully visible, background fully transparent (alpha 0 outside the handkerchief; true alpha-channel PNG), no ground shadow, no text, no logos, no people. Output 345x583 px PNG with alpha, a portrait canvas, handkerchief about 260 px wide, centered, pixel size matching the reference key sprite."
+
+한국어 참고: 손수건을 대각선으로 접은 삼각형 모양. 접힌 선이 보이고 모서리 두 개가 분명해야 손수건으로 읽힘. 상자나 카드처럼 보이면 안 됨. 캔버스는 열쇠와 같은 세로형(345x583)으로 맞춤.
+
+- 확인할 것: 접힌 선과 모서리가 보이는지, 열쇠 옆에 놓았을 때 크기와 픽셀 굵기가 비슷한지, 알파 0 배경 유지.
+- 채택 기록 (2026-12-01, 1차 결과를 축소해 사용): 팀 요청으로 1차 결과(1254x1254)를 그대로 쓰고 크기만 줄였습니다. 물체 영역(알파 128 이상)을 잘라 가로 260 px로 줄이고(최근접 이웃), 열쇠와 같은 345x583 투명 캔버스 가운데에 놓았습니다. 저장 위치 `brand/images/items/handkerchief_sprite_v1.png`. 접힌 모양이 카드나 상자로 읽힌다는 점은 그대로 남아 있습니다 `[확인 필요]`. 원본 가장자리에 반투명 픽셀이 많아(약 33만 개) 테두리가 흐릴 수 있습니다.
+
+## P18 · 튜토리얼 골목 배경 (2026-12-01, 채택, 세로 9:16)
+
+용도: 튜토리얼 첫 만남 장면의 배경 (`storyboard/tutorial_first_meet_v1.md` 4절). 세로 전체 화면용. 하랑이 스프라이트와 대사창은 앱이 따로 올립니다.
+저장 위치: `brand/images/scenes/tutorial_alley_bg_v1.webp` (원본 1080×1920 기준 비율, 생성본 크기 약 941×1672).
+참고 이미지: 사용자 제공 골목 사진 5장 (분위기 참고용, 저장소에 넣지 않음. 사진 1 워터마크, 사진 5 실존 상호 간판은 프롬프트에서 제외).
+
+영문 프롬프트:
+"Pixel art background, a narrow alley street in Jung-gu, Daegu, bright midday summer. Red-brown brick walls on both sides, with small gray tiled roof eaves peeking over the top of a low wall. Under a cream canvas awning, a small shop front with a wooden bench and clay planters of green plants and yellow chrysanthemums along the wall. Ivy and small trees hang over the edges. Thin power lines cross the sky, and one round white lantern hangs from a wall. The ground is concrete or brick paving, with a patch of deep tree shade on one side and faint heat haze over the sunlit road. In the far distance, a few modern high-rise buildings fade into a pale blue sky. Warm muted palette: beige, brick red, sage green, with one accent of apple red on a single planter or awning. No readable signs or text, no people, no vehicles. Tall 9:16 portrait composition for a phone screen (1080x1920), with the alley running up the frame, sky and trees at the top, the walkable path in the middle, and the bottom third kept simple for a dialogue box. Low-resolution pixel art with chunky, clearly visible pixel blocks (about 4 px per pixel at 1080x1920), limited palette of around 32 colors, no anti-aliasing, no smooth gradients, no fine detail smaller than one pixel block. Thin 1-pixel dark brown outline on the main shapes (walls, roof eaves, awning, pots, bench, lamp), matching the outline of the character sprite; no outline on the sky, the ground, or the foliage. Soft even lighting."
+
+한국어 참고: 대구 중구의 좁은 골목, 한낮 여름. 양옆 붉은 벽돌 담장, 담 위로 회색 기와 처마. 크림색 차양 아래 작은 가게 앞에 나무 의자와 화분 (초록 식물, 노란 국화). 덩굴과 작은 나무가 가장자리에 늘어짐. 전깃줄, 둥근 흰 등. 바닥은 시멘트 또는 벽돌 포장, 한쪽의 나무 그늘과 아지랑이. 멀리 고층 빌딩이 연한 파란 하늘에 흐림. 베이지, 벽돌 빨강, 세이지 초록에 능금 빨강 포인트 하나. 읽을 수 있는 글자, 사람, 차량 없음. 1080×1920 기준 픽셀 한 칸 약 4px, 색 32색 안팎, 주요 형태에 1픽셀 짙은 갈색 외곽선, 하늘·바닥·나뭇잎은 외곽선 없음.
+
+- 채택 기록 (2026-12-01): 세로 비율, 저해상도 픽셀, 외곽선 조건을 모두 확인한 결과입니다. 목업 확인 전 기록이며, 하랑이 크기와 대사창 배치는 목업에서 확인합니다 (`storyboard/tutorial_first_meet_mockup_v1.html`).
