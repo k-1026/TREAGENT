@@ -2,8 +2,8 @@
 
 대프리카 히든 퀘스트(가칭) 저장소에서 한 작업을 날짜순으로 정리한 기록입니다. 개발뿐 아니라 리서치·기획·브랜드·발표 작업도 포함합니다.
 
-- 기간: 2026-11-03 ~ 2026-11-30 (한국 시간)
-- 기준: 2026-11-30 조회, `origin/dev` `59a97a8` (이 로그를 올리는 PR은 제외)
+- 기간: 2026-11-03 ~ 2026-12-01 (한국 시간)
+- 기준: 2026-12-01 조회, `origin/dev` `2cc33e7` (이 로그를 올리는 PR은 제외)
 - PR별 변경 내용: [dev_log_detail_v1.md](dev_log_detail_v1.md)
 - 병합·커밋 기록입니다. 기능이 동작한다는 확인이 아닙니다.
 
@@ -11,17 +11,17 @@
 
 | 항목 | 값 |
 |---|---|
-| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 416 |
-| 커밋 (`origin/dev`) | 341 |
-| PR | 273 (병합 266, 열림 0, 닫힘 7) |
-| 병합 PR 중 자동 승격(`dev → main`) | 8 |
+| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 450 |
+| 커밋 (`origin/dev`) | 377 |
+| PR | 300 (병합 293, 열림 0, 닫힘 7) |
+| 병합 PR 중 자동 승격(`dev → main`) | 10 |
 
 | 담당 | GitHub 계정 | 병합 PR |
 |---|---|---|
-| 소형 | `lovechoi527` | 111 |
-| 소정 | `so-jung0729` | 79 |
-| 민지 | `pmj1124` | 68 |
-| 자동 | `app/github-actions` | 8 |
+| 소형 | `lovechoi527` | 113 |
+| 소정 | `so-jung0729` | 96 |
+| 민지 | `pmj1124` | 74 |
+| 자동 | `app/github-actions` | 10 |
 
 - 담당은 PR을 연 계정 기준입니다. 실제 작업 분담과 다를 수 있습니다.
 - PR 도입(2026-11-12) 전 작업은 커밋 작성자 기준입니다.
@@ -35,7 +35,8 @@
 | 11/15~11/19 | 앱·서버 뼈대 | 로그인·위치, 날씨·추천 API, 장소·코스 DB, AI 길 구성, 브랜치 3개 체계 |
 | 11/20~11/24 | 배포·화면 구현 | Railway·Vercel, 자동 승격, 팀 모드, T맵, 목업의 앱 이식, 에이전트 설계 |
 | 11/25~11/27 | 에이전트·다듬기 | 에이전트 6개와 `/admin`, 앱 연결, 화면 정리, 카드 저장·공유, 11/27 발표 |
-| 11/30 | 보강 | 코스 후보 113개, 도착·미션 흐름 수정, 기획 확정 반영, 조사 자료 Supabase 연동 |
+| 11/30 | 보강 | 코스 후보 113개, 도착·미션 흐름 수정, 조사 자료 Supabase 연동, 운영자 장소 상태, 계정 찾기·탈퇴, 홍보 영상 |
+| 12/01 | 대화형 전환 | 에이전트 지휘자·문지기 구조, 하랑이 대화로 오늘의 길·여행·미션 진행, 모델별 반복 시험 |
 
 ## 날짜별 기록
 
@@ -526,6 +527,12 @@
 - 여행 지도 도착 유지·안내, 미션 나중에 하기 분리
 - A5 명세 확정 반영, 역사 소재 규칙, 장소별 미션 초안, 도트 UI 프롬프트
 - 조사 자료 Supabase 연동 SQL(장소 이야기·밥집·코스 후보), 밥집 55곳·이야기 보강
+- 개발 로그 v1과 갱신 규칙
+- 여행 지도: 다음 장소 일시 중단·운영 상태, 날씨 변경 띠·알림창 / 오늘의 길 빈 화면
+- 관리자 화면 장소 운영 상태·변경 이력·규칙 상태 탭
+- 계정: 아이디 로그인, 메일 코드 방식 계정 찾기, 비밀번호 변경, 회원 탈퇴, CAPTCHA, CORS 여러 주소 허용
+- 하랑이 대화 데모, 게임형 홍보 영상 v1, 날씨 아이콘 연결
+- `main`에만 있던 PR을 `dev`에 합쳐 자동 승격 충돌 해소, 자동 승격 1회([370](https://github.com/k-1026/TREAGENT/pull/370))
 - PR [350](https://github.com/k-1026/TREAGENT/pull/350) 본문 기록: 마이그레이션 15~23번은 2026-11-30에 공유 Supabase DB에 실행했습니다. DB 상태는 직접 확인하지 않았습니다 `[확인 필요]`.
 
 | PR | 담당 | 대상 | 제목 |
@@ -537,8 +544,45 @@
 | [348](https://github.com/k-1026/TREAGENT/pull/348) | 소형 | `dev` | docs/기획: 장소별 미션 초안(B4)을 할 일 v1에 반영 |
 | [349](https://github.com/k-1026/TREAGENT/pull/349) | 소형 | `dev` | docs/브랜드: 도트 UI 에셋 시트 프롬프트 초안 (C2) |
 | [350](https://github.com/k-1026/TREAGENT/pull/350) | 민지 | `dev` | feat/개발부분: 조사 자료를 Supabase에 연동 (장소 이야기·밥집·코스 후보), 밥집 55곳·이야기 보강 |
+| [351](https://github.com/k-1026/TREAGENT/pull/351) | 소정 | `dev` | docs/개발부분: 개발 로그 v1과 갱신 규칙 추가 |
+| [352](https://github.com/k-1026/TREAGENT/pull/352) | 민지 | `dev` | feat/개발부분: 여행 지도에 다음 장소 일시 중단 안내와 도착 확인 막기 |
+| [353](https://github.com/k-1026/TREAGENT/pull/353) | 민지 | `dev` | feat/개발부분: 관리자 화면에 장소 운영 상태와 변경 이력 탭 추가 (운영자 웹 S-12·S-13) |
+| [354](https://github.com/k-1026/TREAGENT/pull/354) | 민지 | `dev` | feat/개발부분: 오늘의 길을 못 받았을 때 빈 화면과 다시 확인·구·군 바꾸기 버튼 |
+| [355](https://github.com/k-1026/TREAGENT/pull/355) | 소형 | `dev` | feat/앱: 홈 날씨 배지에 상태 아이콘(GPT 원본 시트) 연결 |
+| [356](https://github.com/k-1026/TREAGENT/pull/356) | 민지 | `dev` | feat/개발부분: 여행 지도에 다음 장소 운영 상태 표시와 날씨 변경 띠·알림창 |
+| [357](https://github.com/k-1026/TREAGENT/pull/357) | 민지 | `dev` | feat/개발부분: 관리자 장소 상태 탭에 규칙 상태(읽기 전용) 추가, 승인 후 안내 연결 |
+| [359](https://github.com/k-1026/TREAGENT/pull/359) | 소정 | `dev` | feat/개발부분: 아이디·비밀번호 찾기와 내 정보 비밀번호 변경 추가 |
+| [358](https://github.com/k-1026/TREAGENT/pull/358) | 소정 | `dev` | fix/개발부분: 이미 가입한 주소로 다시 가입하면 로그인 안내 표시 |
+| [360](https://github.com/k-1026/TREAGENT/pull/360) | 소정 | `dev` | feat/개발부분: 내 정보에 회원 탈퇴 추가 |
+| [361](https://github.com/k-1026/TREAGENT/pull/361) | 소정 | `dev` | fix/개발부분: 서버가 CORS 허용 주소를 쉼표로 여러 개 받도록 수정 |
+| [362](https://github.com/k-1026/TREAGENT/pull/362) | 소정 | `dev` | fix/개발부분: 비밀번호 찾기를 메일 코드에서 메일 링크 방식으로 변경 |
+| [363](https://github.com/k-1026/TREAGENT/pull/363) | 소정 | `dev` | feat/스토리보드: 하랑이 대화 데모 추가 (하랑이대화데모) |
+| [364](https://github.com/k-1026/TREAGENT/pull/364) | 소정 | `dev` | feat/개발부분: 하랑이 대화의 게임 규칙 질문에 규칙 근거 전달 |
+| [366](https://github.com/k-1026/TREAGENT/pull/366) | 소정 | `dev` | chore/도구: main을 dev에 합쳐 자동 승격 충돌 해소 |
+| [365](https://github.com/k-1026/TREAGENT/pull/365) | 소정 | `dev` | feat/개발부분: 아이디 로그인, 메일 코드 방식 계정 찾기, CAPTCHA 추가 |
+| [367](https://github.com/k-1026/TREAGENT/pull/367) | 소형 | `dev` | docs/브랜드: 날씨 상태 아이콘·홈 배경 GPT 시트 프롬프트 정리 |
+| [369](https://github.com/k-1026/TREAGENT/pull/369) | 소정 | `dev` | chore/도구: main 이력을 dev에 합쳐 자동 승격 충돌 해소 |
+| [368](https://github.com/k-1026/TREAGENT/pull/368) | 민지 | `dev` | feat/스토리보드: 게임형 홍보 영상 v1과 스토리보드 추가 |
 
-## 아직 병합되지 않은 작업 (2026-11-30 조회)
+### 2026-12-01 (화)
+
+- 에이전트를 tool calling 지휘자(`POST /agents/talk`)와 문지기 구조로 변경, 장소 DB 갱신은 사람 승인 후 반영
+- 하랑이 대화로 오늘의 길·여행·미션 진행, 생각 과정 표시
+- 에이전트 모델별 반복 시험과 관리자 비교 표, 영수증 미션 가능 열·장소 변경 후보 표 SQL
+- 개발 상태 패널은 `?dev=1`일 때만, '이 길로 갈래' 뒤 여행 지도로 바로 이동 (결정 필요 2, 팀 확인 전)
+- 자동 승격 1회([371](https://github.com/k-1026/TREAGENT/pull/371), 한국 시간 00:11)
+- PR [373](https://github.com/k-1026/TREAGENT/pull/373)의 SQL 27·28번은 PR 본문 기준 아직 실행하지 않았습니다 `[확인 필요]`.
+
+| PR | 담당 | 대상 | 제목 |
+|---|---|---|---|
+| [372](https://github.com/k-1026/TREAGENT/pull/372) | 소정 | `dev` | feat/개발부분: 에이전트를 tool calling 지휘자와 문지기 구조로 변경 |
+| [373](https://github.com/k-1026/TREAGENT/pull/373) | 소정 | `dev` | feat/개발부분: 영수증 미션 가능 열과 장소 변경 후보 표 SQL 추가 |
+| [374](https://github.com/k-1026/TREAGENT/pull/374) | 소정 | `dev` | docs/개발부분: 에이전트 검증 규칙 변경 메모와 카드 장면 틀 후보 기록 |
+| [375](https://github.com/k-1026/TREAGENT/pull/375) | 소정 | `dev` | feat/개발부분: 하랑이 대화로 오늘의 길·여행·미션 진행 (지휘자 연결, 생각 과정) |
+| [376](https://github.com/k-1026/TREAGENT/pull/376) | 소정 | `dev` | feat/개발부분: 서버 에이전트 모델별 반복 시험과 관리자 화면 비교 표 추가 |
+| [377](https://github.com/k-1026/TREAGENT/pull/377) | 소정 | `dev` | fix/개발부분: 개발 상태 패널은 ?dev=1일 때만 표시, '이 길로 갈래' 뒤 여행 지도로 바로 이동 |
+
+## 아직 병합되지 않은 작업 (2026-12-01 조회)
 
 ### 열린 PR
 
@@ -565,9 +609,11 @@
 | `chore/storyboard-wip-backup` | chore/스토리보드: 미커밋 작업 보관 (홈 목업 변경, 장부 일기 배치 비교, 카드 뒤집기 목업) | 2026-11-24 |
 | `chore/wip-backup-map-district` | chore/지도: 미커밋 작업 보관 (구역 지도 프롬프트, 홈 목업 수정, 지도 에셋) | 2026-11-25 |
 | `docs/기획-ai-작동방식-흐름` | Merge remote-tracking branch 'origin/dev' into docs/기획-ai-작동방식-흐름 | 2026-11-19 |
+| `docs/기획-날씨-시트-결과-기록` | docs/브랜드: 날씨 아이콘 GPT 시트 원본 저장 (7-3 최종 시트) | 2026-11-30 |
 | `docs/기획-장소선택-기준` | docs/기획: AI 장소 선택 기준 설명 페이지 추가 | 2026-11-19 |
 | `feat/storyboard-stop-gps-fail` | feat/스토리보드: 방문 인증 실패 상태 추가 (S-06 권한·측위·거리·응답 누락) | 2026-11-20 |
 | `fix/app-default-place` | fix/개발부분: 새로고침해도 시작 위치가 비지 않게 기본 중구로 시작 | 2026-11-25 |
+| `발표` | docs/발표: 11/27 발표 머리표 배치와 글꼴 정리 (#313) | 2026-11-26 |
 
 ## 이 로그에 없는 것
 
@@ -585,7 +631,7 @@
 
 ## 출처
 
-- `git log --remotes`, `git rev-list --count` (2026-11-30 조회)
-- GitHub PR 목록과 본문: `gh pr list --state all` (2026-11-30 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
+- `git log --remotes`, `git rev-list --count` (2026-12-01 조회)
+- GitHub PR 목록과 본문: `gh pr list --state all` (2026-12-01 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
 - 담당 이름과 역할: `README.md` "누가 무엇을", `plan/team_roles_v1.md`
 - 날짜별 요약은 커밋·PR 제목을 줄여 쓴 것입니다.
