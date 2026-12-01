@@ -4,7 +4,7 @@ index.html의 render(t)를 프레임마다 불러 Chrome으로 찍고, ffmpeg로
 같은 입력이면 같은 영상이 나온다 (시간 값으로만 그림을 정함).
 
   python render.py snap 0 3.3 7.6 ...   # 원하는 시각의 정지 화면 (qa/ 폴더)
-  python render.py video                # 전체 영상 (game_ad_v1.mp4, 소리 포함)
+  python render.py video                # 전체 영상 (game_ad_v2.mp4, 소리 포함)
 
 필요: Playwright(파이썬), Google Chrome, imageio-ffmpeg (ffmpeg 실행 파일)
 """
@@ -17,7 +17,7 @@ from playwright.async_api import async_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
 FPS = 30
-DURATION = 29.0
+DURATION = 29.9
 W, H = 1080, 1920
 
 
@@ -47,7 +47,7 @@ async def snap(times):
 
 async def video():
     n = int(round(DURATION * FPS))
-    silent = HERE / "game_ad_v1_silent.mp4"
+    silent = HERE / "game_ad_v2_silent.mp4"
     ff = subprocess.Popen(
         [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-i", "-",
          "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(silent)],
@@ -63,8 +63,8 @@ async def video():
         await b.close()
     ff.stdin.close()
     ff.wait()
-    audio = HERE / "audio" / "game_ad_mix_v1.wav"
-    final = HERE / "game_ad_v1.mp4"
+    audio = HERE / "audio" / "game_ad_mix_v2.wav"
+    final = HERE / "game_ad_v2.mp4"
     if audio.exists():
         subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(silent), "-i", str(audio),
                         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(final)], check=True)

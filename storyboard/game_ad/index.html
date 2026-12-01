@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>대프리카 히든 퀘스트 게임형 홍보 영상 v1 (작업 파일)</title>
-<meta name="description" content="하랑이가 길을 고르고, 걷고, 미션을 깨고 도장을 받는 29초 세로 영상의 장면 파일. render(t)로 프레임을 그립니다.">
+<title>대프리카 히든 퀘스트 게임형 홍보 영상 v2 (작업 파일)</title>
+<meta name="description" content="하랑이가 길을 고르고, 걷고, 미션을 깨고 도장을 받는 30초 이내 세로 영상의 장면 파일. render(t)로 프레임을 그립니다.">
 <style>
   /* 색은 dev/app/src/lib/theme.ts 값 그대로 */
   :root{
@@ -73,6 +73,47 @@
   .hara b{color:var(--beam);font-weight:800}
   .input{height:52px;padding:0 12px;font-size:16px;background:var(--paper);border:2px solid var(--ink);display:flex;align-items:center}
   .wxbtn{height:56px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;box-shadow:none!important}
+  /* 하랑이 대화 (components/talk_panel.tsx) */
+  .col{position:absolute;left:0;top:100px;width:390px;height:593px;display:flex;flex-direction:column}
+  .nowl{display:flex;align-items:center;gap:8px;padding:6px 14px;background:var(--cream2);border-bottom:1.5px solid var(--shade);flex-shrink:0}
+  .nowl .st{font-size:11px;font-weight:800;color:#fff;background:var(--red);padding:2px 6px;border-radius:4px;line-height:15px}
+  .nowl .tx{flex:1;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;line-height:18px}
+  .spin{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--red);border-top-color:transparent;flex-shrink:0}
+  .spin.mu{border-color:var(--muted);border-top-color:transparent;width:14px;height:14px}
+  .log{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:12px 12px 6px;gap:10px}
+  .msg{display:flex;align-items:flex-end;gap:8px;flex-shrink:0;transform-origin:0 100%}
+  .msg.me{justify-content:flex-end;transform-origin:100% 100%}
+  .av{width:36px;height:36px;border-radius:6px;border:1.5px solid var(--ink);background:var(--paper);flex-shrink:0;object-fit:cover}
+  .hcol{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;min-width:0}
+  .bb{max-width:280px;padding:9px 11px;border-radius:6px;border:1.5px solid var(--ink);background:var(--paper);font-size:14px;line-height:21px}
+  .msg.me .bb{background:#ffe1d6}
+  .nt{font-size:12px;font-weight:800;color:var(--muted);background:#fff;padding:2px 6px;border-radius:6px;border:1px solid var(--shade)}
+  .thought{padding:4px 8px;border-radius:6px;border:1px solid var(--shade);background:#fff;font-size:12px;font-weight:800;color:var(--muted)}
+  .thk{display:flex;flex-direction:column;gap:5px;max-width:300px}
+  .thk .hd{display:flex;gap:6px;align-items:center;font-weight:800}
+  .stp{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:17px;color:var(--muted)}
+  .stp i{font-style:normal;width:14px;text-align:center;font-weight:800;font-size:13px;color:var(--sageInk)}
+  .stp.run{color:var(--ink)}
+  .cw{align-self:stretch;display:flex;flex-direction:column;gap:8px}
+  .rc{display:flex;gap:10px;padding:8px;min-height:76px}
+  .rc .no{width:58px;height:58px;background:var(--cream2);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:var(--muted);flex-shrink:0}
+  .rc .tx{flex:1;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:15px}
+  .tg{display:inline-block;font-size:12px;font-weight:700;padding:1px 5px;margin-right:4px;background:var(--sage);color:var(--sageInk)}
+  .tg.bl{background:#bcd3e6;color:#27425a} .tg.ye{background:var(--yellow);color:var(--ink)}
+  .bc{background:var(--paper);border-radius:6px;border:1.5px solid var(--ink);padding:10px;display:flex;flex-direction:column;gap:8px}
+  .bc .pl{display:flex;gap:8px;align-items:flex-start}
+  .bc .n{width:22px;height:22px;border-radius:11px;background:var(--red);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .ctl{flex-shrink:0}
+  .chs{display:flex;flex-direction:column;gap:6px;padding:7px 12px;background:var(--cream2);border-top:2px solid var(--ink)}
+  .crow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .ctitle{width:100%;font-size:12px;font-weight:800;color:var(--muted)}
+  .pk{border-radius:6px;border:1.5px solid var(--ink);background:var(--paper);box-shadow:0 3px 0 0 var(--shade);margin-bottom:3px;padding:7px 10px;font-size:13px;font-weight:800;line-height:17px}
+  .pk.main{background:var(--red);border-color:var(--redDark);box-shadow:0 3px 0 0 var(--redDark);color:#fff}
+  .ibar{display:flex;gap:8px;padding:8px 12px 12px;background:var(--cream)}
+  .ibox{flex:1;min-width:0;height:46px;border-radius:6px;border:1.5px solid var(--ink);background:var(--paper);padding:0 12px;font-size:15px;display:flex;align-items:center;color:var(--ink)}
+  .ibox.quiz{border:2.5px solid var(--red)}
+  .ibox .ph{color:var(--muted)}
+  .isend{width:46px;height:46px;border-radius:6px;border:1.5px solid var(--ink);background:var(--red);display:flex;align-items:center;justify-content:center;flex-shrink:0}
   /* 영상 위에 얹는 것 (자막, 손가락, 전환) — 1080 x 1920 좌표 */
   #over{position:absolute;left:0;top:0;width:1080px;height:1920px;pointer-events:none}
   .cap{position:absolute;left:50%;top:352px;transform-origin:50% 50%;white-space:nowrap;
@@ -106,19 +147,52 @@
       </div>
     </div>
 
-    <!-- ===== 오늘의 길 (today.tsx) ===== -->
+    <!-- ===== 오늘의 길: 하랑이 대화 (today.tsx + components/talk_panel.tsx). data-on/off는 영상 시각(초) ===== -->
     <div class="screen" id="sToday">
-      <div class="head"><div class="nb" style="left:12px">‹ 뒤로</div><div class="t">오늘의 길</div><div class="s">하랑이가 오늘 날씨에 맞는 길 3개를 골라 줘요</div></div>
-      <div class="abs" style="left:0;top:118px;width:390px;height:575px;padding:16px;display:flex;flex-direction:column;gap:12px;justify-content:center">
-        <div class="lbl">테마</div>
-        <div class="chips"><div class="chip" id="cT0">역사</div><div class="chip" id="cT1">문화</div><div class="chip" id="cT2">자연</div></div>
-        <div class="lbl" style="margin-top:8px">누구와 가나요</div>
-        <div class="chips"><div class="chip" id="cC0">혼자</div><div class="chip" id="cC1">친구와</div><div class="chip" id="cC2">아이와 함께</div></div>
-        <div id="tGo" class="redbox" style="padding:16px;margin-top:16px;text-align:center;color:#fff;font-weight:800;font-size:16px">하랑이에게 오늘의 길 추천받기</div>
-        <img id="tThink" class="px" src="../../dev/app/assets/harangi_think_v1.webp" style="width:200px;height:210px;align-self:center;margin-top:4px" alt="">
-        <div id="tLoad" style="display:flex;flex-direction:column;align-items:center;gap:6px;height:44px">
-          <div id="tSpin" style="width:22px;height:22px;border-radius:50%;border:3px solid var(--red);border-top-color:transparent"></div>
-          <div style="color:var(--muted);font-size:12px">하랑이가 길 3개를 고르는 중이에요. 조금 걸릴 수 있어요.</div>
+      <div class="head"><div class="nb" style="left:12px">‹ 뒤로</div><div class="t">오늘의 길</div><div class="s">하랑이와 대화하며 골라요</div></div>
+      <div class="col">
+        <div class="nowl"><span class="st" id="tStage">테마</span><span class="tx" id="tNow">테마를 기다리는 중</span><span class="spin" id="tSpin"></span></div>
+        <div class="log" id="tLog">
+          <div class="msg"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">중구 기준으로 볼게요! 우와, 오늘 바람 좋은데요?! 오늘 여행 테마는 어떻게 할래요?</div></div></div>
+          <div class="msg me" data-on="4.12"><div class="bb">문화</div></div>
+          <div class="msg" data-on="4.32"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">문화! 좋아요. 오늘은 누구랑 가요?</div></div></div>
+          <div class="msg me" data-on="4.77"><div class="bb">혼자</div></div>
+          <div class="msg" data-on="4.95"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">혼자 가는 길이네요. 잠깐만요, 3개 골라 볼게요!</div></div></div>
+          <!-- 생각 과정: 서버가 보내는 단계(lib/think_steps.ts 문구). 영상에서는 시간을 줄여 보여 줌 -->
+          <div class="msg" data-on="5.12" data-off="5.82"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt="">
+            <div class="bb thk"><div class="hd"><span class="spin"></span><span id="tSec" data-sec="5.12">생각 중 (0초)</span></div>
+              <div class="stp" data-step="5.18,5.32"><i>✓</i><span>문화 길 짜기</span></div>
+              <div class="stp" data-step="5.32,5.44"><i>✓</i><span>장소 후보와 근거 모으기</span></div>
+              <div class="stp" data-step="5.44,5.56"><i>✓</i><span>문화 AI가 장소 고르기</span></div>
+              <div class="stp" data-step="5.56,5.68"><i>✓</i><span>걷는 순서 계산 (T맵)</span></div>
+              <div class="stp" data-step="5.68,5.8"><i>✓</i><span>확인: 운영·걷는 시간·근거</span></div>
+            </div></div>
+          <div class="msg" data-on="5.82"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol">
+            <div class="thought">생각 과정 5단계 · 9.6초 ▸</div>
+            <div class="bb">골랐어요! 마음에 드는 길 있어요?</div>
+            <!-- 길 후보 3개: plan 단계 코스 후보 자료 dev/supabase/inputs/course_candidates_v1.csv K08·K04·K02 (제목은 작업명, `주의` 장소 J04·J09·J19가 든 후보는 뺌) -->
+            <div class="cw">
+              <div class="rc pxbox" id="tRc1"><div class="no">1</div><div class="tx"><b>대구약령시한의약박물관에서 동성로까지</b><span style="color:var(--muted)">3곳 · 약 90분</span><div><span class="tg bl">전시</span><span class="tg">야외</span></div><span>대구약령시한의약박물관 → 약전골목 → 동성로</span></div></div>
+              <div class="rc pxbox"><div class="no">2</div><div class="tx"><b>약전골목에서 봉산문화거리까지</b><span style="color:var(--muted)">3곳 · 약 90분</span><div><span class="tg">야외</span></div><span>약전골목 → 동성로 → 봉산문화거리</span></div></div>
+              <div class="rc pxbox"><div class="no">3</div><div class="tx"><b>동성로에서 청라언덕·선교사 스윗즈 주택까지</b><span style="color:var(--muted)">3곳 · 약 90분</span><div><span class="tg">야외</span></div><span>동성로 → 약전골목 → 청라언덕·선교사 스윗즈 주택</span></div></div>
+            </div></div></div>
+          <div class="msg me" data-on="6.32"><div class="bb">1번 길</div></div>
+          <div class="msg" data-on="6.45"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol">
+            <div class="bb">대구약령시한의약박물관에서 시작해 약전골목을 지나 동성로까지 걸어요.</div>
+            <div class="cw"><div class="bc">
+              <div style="display:flex;align-items:center;gap:6px"><b style="font-size:15px">대구약령시한의약박물관에서 동성로까지</b></div>
+              <div><span class="tg ye">약 90분</span></div>
+              <div class="pl"><div class="n">1</div><div><b style="font-size:14px">대구약령시한의약박물관</b><div style="font-size:12px;color:var(--muted)">전시</div></div></div>
+              <div class="pl"><div class="n">2</div><div><b style="font-size:14px">약전골목</b><div style="font-size:12px;color:var(--muted)">야외</div></div></div>
+              <div class="pl"><div class="n">3</div><div><b style="font-size:14px">동성로</b><div style="font-size:12px;color:var(--muted)">야외</div></div></div>
+            </div></div></div></div>
+          <div class="msg me" data-on="6.8"><div class="bb">이 길로 갈래</div></div>
+        </div>
+        <div class="ctl">
+          <div class="chs" id="tChs">
+            <div class="crow" id="tChips"></div>
+          </div>
+          <div class="ibar"><div class="ibox"><span class="ph" id="tPh">하랑이에게 물어보기</span></div><div class="isend"><svg width="21" height="21" viewBox="0 0 7 7" shape-rendering="crispEdges" style="margin-left:7.6px"><path fill="#fff" d="M0 0h2v1h-2zM1 1h2v1h-2zM2 2h2v1h-2zM3 3h2v1h-2zM2 4h2v1h-2zM1 5h2v1h-2zM0 6h2v1h-2z"/></svg></div></div>
         </div>
       </div>
     </div>
@@ -158,25 +232,45 @@
             <div id="arGo" class="btn redbox" style="color:#fff">미션 하기</div>
             <div class="btn pxbox">나중에 하고 다음 장소로</div>
           </div>
+          <div style="padding:6px 0;font-size:13px;font-weight:800;text-decoration:underline">하랑이에게 물어보기</div>
         </div>
       </div>
     </div>
 
-    <!-- ===== 미션 (mission.tsx + live_mission.tsx) ===== -->
+    <!-- ===== 대화 미션: 여행 지도 화면의 대화 (travel.tsx 미션 중 + lib/use_chat_mission.ts). 지도는 접힘. data-on/off는 v1 기준 시각 ===== -->
     <div class="screen" id="sMission">
-      <div class="head"><div class="nb" style="left:12px">‹ 뒤로</div><div class="t solo">미션</div><div class="nb" style="right:12px;padding:6px 9px"><img src="../../dev/app/assets/tab_home.png" class="px" alt=""></div></div>
-      <div class="mbody" id="mQuiz">
-        <div class="tag">퀴즈형</div>
-        <div class="card pxbox"><div class="big">대구약령시한의약박물관</div><div class="small">입장 마감은 폐관 30분 전이에요.</div></div>
-        <div class="hara"><b>하랑이 </b>이 박물관이 쉬는 요일은?</div>
-        <div class="input" id="mInput"><span id="mTyped"></span><span id="mCaret" style="display:inline-block;width:2px;height:20px;background:var(--ink);margin-left:1px"></span><span id="mPh" style="color:var(--muted)">답을 적어 주세요</span></div>
-        <div id="mSend" class="wxbtn redbox" style="color:#fff">답 내기</div>
-        <div class="wxbtn pxbox">힌트 보기</div>
-      </div>
-      <div class="mbody" id="mDone">
-        <img id="mStamp" class="px" src="../../dev/app/assets/stamp_nungeum.webp" style="width:160px;height:160px;align-self:center;margin-top:12px" alt="">
-        <div class="card pxbox" style="align-items:center"><div class="big">도장을 받았어요</div><div class="small">도장은 서버 장부에 기록됐어요.</div></div>
-        <div class="wxbtn redbox" style="color:#fff">지도로 돌아가기</div>
+      <div class="head"><div class="nb" style="left:12px">‹ 뒤로</div><div class="t solo">여행 지도</div><div class="nb" style="right:12px;padding:6px 9px"><img src="../../dev/app/assets/tab_home.png" class="px" alt=""></div></div>
+      <div class="col">
+        <div class="nowl"><span class="st" id="mStage">미션</span><span class="tx" id="mNow">미션 준비 중</span><span class="spin" id="mSpin"></span></div>
+        <div class="log" id="mLog" style="padding-top:22px">
+          <div class="msg"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">다음은 대구약령시한의약박물관. 도착하면 알려 줘요!</div></div></div>
+          <div class="msg" data-on="15.95"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">좋아요, 미션은 여기서 같이 해요!</div><div class="nt">1번 대구약령시한의약박물관</div></div></div>
+          <div class="msg" data-on="16.08" data-off="16.6"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt="">
+            <div class="bb thk"><div class="hd"><span class="spin"></span><span data-sec="16.08">생각 중 (0초)</span></div>
+              <div class="stp" data-step="16.12,16.24"><i>✓</i><span>장소 가까이 왔는지 확인</span></div>
+              <div class="stp" data-step="16.24,16.36"><i>✓</i><span>미션 종류 고르기</span></div>
+              <div class="stp" data-step="16.36,16.5"><i>✓</i><span>퀴즈 내기 (AI)</span></div>
+              <div class="stp" data-step="16.5,16.58"><i>✓</i><span>과제 만들기</span></div>
+            </div></div>
+          <div class="msg" data-on="16.6"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="thought">생각 과정 4단계 · 6.2초 ▸</div></div></div>
+          <div class="msg" data-on="16.68"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">대구약령시한의약박물관에 도착했어요!</div></div></div>
+          <div class="msg" data-on="16.8"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">이 박물관이 쉬는 요일은?</div></div></div>
+          <div class="msg me" data-on="18.55"><div class="bb">월요일</div></div>
+          <div class="msg" data-on="18.62" data-off="19.45"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt="">
+            <div class="bb thk"><div class="hd"><span class="spin"></span><span data-sec="18.62">생각 중 (0초)</span></div>
+              <div class="stp" data-step="18.68,18.85"><i>✓</i><span>제출 확인</span></div>
+              <div class="stp" data-step="18.85,19.05"><i>✓</i><span>답 채점</span></div>
+              <div class="stp" data-step="19.05,19.25"><i>✓</i><span>도장 찍기</span></div>
+              <div class="stp" data-step="19.25,19.42"><i>✓</i><span>기록 저장</span></div>
+            </div></div>
+          <div class="msg" data-on="19.45"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="thought">생각 과정 4단계 · 2.4초 ▸</div></div></div>
+          <div class="msg" data-on="19.45"><img class="av" src="../../dev/app/assets/harangi_face_v1.png" alt=""><div class="hcol"><div class="bb">찍었다! 한 칸 채웠어요!!</div>
+            <img id="mStamp" class="px" src="../../dev/app/assets/stamp_nungeum.webp" style="width:96px;height:96px" alt=""></div></div>
+        </div>
+        <div class="ctl">
+          <div class="chs" id="mChs"><div class="crow" id="mChips"></div></div>
+          <div class="ibar"><div class="ibox quiz" id="mInput"><span id="mTyped"></span><span id="mCaret" style="display:inline-block;width:2px;height:20px;background:var(--ink);margin-left:1px"></span><span class="ph" id="mPh">퀴즈 답 적기</span></div><div class="isend" id="mSend"><svg width="21" height="21" viewBox="0 0 7 7" shape-rendering="crispEdges" style="margin-left:7.6px"><path fill="#fff" d="M0 0h2v1h-2zM1 1h2v1h-2zM2 2h2v1h-2zM3 3h2v1h-2zM2 4h2v1h-2zM1 5h2v1h-2zM0 6h2v1h-2z"/></svg></div></div>
+        </div>
       </div>
     </div>
   </div>
@@ -246,7 +340,7 @@ const CAPS = [
   [6.55, 9.35, '문을 나서면 <em>출발!</em>'],
   [10.15, 13.4, '지도 따라 <em>함께</em> 걸어요', false, 1190],
   [14.15, 16.05, '도착하면 <em>미션</em> 시작!'],
-  [16.55, 19.3, '정답을 맞히면?'],
+  [16.55, 19.3, '정답을 맞히면?', false, 640],
   [19.85, 22.85, '도장 <em>꾹!</em> 한 칸 채웠어요'],
   [23.35, 25.85, '걸은 만큼 <em>장부</em>가 채워져요', false, 1190],
 ];
@@ -265,18 +359,23 @@ function caption(t) {
 }
 
 // ---------- 손가락 누름 ----------
-// [나타남, 누름 시각, 앱 x, 앱 y]
+// [나타남, 누름 시각, 앱 x, 앱 y] 또는 [나타남, 누름 시각, 요소 id | 'chip:줄id:글자'] — 영상 시각(v2) 기준
 const TAPS = [
-  [3.0, 3.3, 150, 321], [3.85, 4.1, 195, 0], [4.35, 4.6, 0, 0], [4.85, 5.1, 195, 0],
-  [6.45, 6.8, 44, 133], [9.1, 9.35, 320, 240], [13.35, 13.65, 195, 618],
-  [15.35, 15.65, 195, 0], [16.75, 17.0, 195, 0], [18.25, 18.5, 195, 0], [21.0, 21.0, -1, -1],
+  [3.0, 3.3, 150, 321], [3.8, 4.05, 'chip:tChips:문화'], [4.42, 4.7, 'chip:tChips:혼자'], [5.95, 6.25, 'tRc1'], [6.55, 6.75, 'chip:tChips:이 길로 갈래'],
+  [7.35, 7.7, 44, 133], [10.0, 10.25, 320, 240], [14.25, 14.55, 195, 618],
+  [16.25, 16.55, 'arGo'], [17.65, 17.9, 'mInput'], [19.15, 19.4, 'mSend'],
 ];
-let TAPXY = {};   // 실행 중에 화면 요소 위치로 채움
 function finger(t) {
   const f = $('finger'), r = $('ripple');
-  const tp = TAPS.find((p) => t >= p[0] && t < p[1] + 0.3 && p[2] >= 0);
+  const tp = TAPS.find((p) => t >= p[0] && t < p[1] + 0.3);
   if (!tp) { show(f, false); show(r, false); return; }
-  const key = tp[1].toFixed(2), xy = TAPXY[key] || [tp[2], tp[3]];
+  let xy = [tp[2], tp[3]];
+  if (typeof tp[2] === 'string') {
+    const el = tp[2].startsWith('chip:') ? chipEl(tp[2].split(':')[1], tp[2].split(':').slice(2).join(':')) : $(tp[2]);
+    if (!el) { show(f, false); show(r, false); return; }
+    const a = $('app').getBoundingClientRect(), s = a.width / 390, b = el.getBoundingClientRect();
+    xy = [(b.left + b.width / 2 - a.left) / s, (b.top + b.height / 2 - a.top) / s];
+  }
   const [x, y] = toScreen(xy[0], xy[1]);
   const kin = eOut(P(t, tp[0], tp[0] + 0.22));
   const down = t >= tp[1] && t < tp[1] + 0.12;
@@ -291,6 +390,71 @@ function finger(t) {
   r.style.opacity = 1 - rk;
 }
 function pressed(el, t, at) { const d = t >= at && t < at + 0.14; el.style.transform = d ? 'translateY(3px)' : ''; el.style.boxShadow = d ? '0 1px 0 0 var(--redDark)' : ''; }
+
+// ---------- 하랑이 대화 (components/talk_panel.tsx 모양) ----------
+// data-on/off: 말풍선이 나타나고 사라지는 시각. data-step: 생각 과정 한 줄 [나타남, 끝남]. data-sec: 생각 중 초 세기 시작
+function chatAt(root, t) {
+  root.querySelectorAll('[data-on]').forEach((el) => {
+    const on = +el.dataset.on, off = el.dataset.off ? +el.dataset.off : 1e9, vis = t >= on && t < off;
+    show(el, vis);
+    if (vis) { el.style.transform = `scale(${lerp(0.85, 1, eBack(P(t, on, on + 0.18)))})`; el.style.opacity = Math.min(1, P(t, on, on + 0.08) + (on <= 0 ? 1 : 0)); }
+  });
+  root.querySelectorAll('[data-step]').forEach((el) => {
+    const [a, b] = el.dataset.step.split(',').map(Number), done = t >= b;
+    show(el, t >= a);
+    el.classList.toggle('run', !done);
+    const mark = done ? '✓' : '<span class="spin mu" style="display:inline-block;vertical-align:-2px"></span>';
+    const i = el.querySelector('i'); if (i.dataset.m !== String(done)) { i.innerHTML = mark; i.dataset.m = String(done); }
+  });
+  root.querySelectorAll('[data-sec]').forEach((el) => { el.textContent = `생각 중 (${Math.max(0, Math.floor((t - +el.dataset.sec) * 8))}초)`; });
+  root.querySelectorAll('.spin').forEach((el) => { el.style.transform = `rotate(${t * 420}deg)`; });
+}
+// 칩 줄: [제목, [[글자, 빨간 칩?], ...]]. 바뀔 때만 다시 만든다
+function chips(rowId, boxId, title, list) {
+  const row = $(rowId), key = title + '|' + list.map((c) => c[0]).join(',');
+  show($(boxId), list.length > 0);
+  if (row.dataset.k === key) return;
+  row.dataset.k = key;
+  row.innerHTML = (title ? `<div class="ctitle">${title}</div>` : '') + list.map((c) => `<div class="pk${c[1] ? ' main' : ''}">${c[0]}</div>`).join('');
+}
+function chipEl(rowId, label) { return [...$(rowId).querySelectorAll('.pk')].find((e) => e.textContent === label); }
+function chipPress(rowId, label, t, at) { const el = chipEl(rowId, label); if (!el) return; const d = t >= at && t < at + 0.14; el.style.transform = d ? 'translateY(3px)' : ''; el.style.boxShadow = d ? 'none' : ''; }
+function nowLine(stId, txId, spId, stage, text, spin) { $(stId).textContent = stage; $(txId).textContent = text; show($(spId), spin); }
+
+// 오늘의 길 대화 (영상 시각 T, 3.42~7.1초)
+function todayChat(T) {
+  chatAt($('sToday'), T);
+  if (T < 4.32) { nowLine('tStage', 'tNow', 'tSpin', '테마', '테마를 기다리는 중', T >= 4.12); chips('tChips', 'tChs', '테마 고르기', [['역사'], ['문화'], ['자연'], ['초대 코드 있어요'], ['시작 위치 바꾸기']]); }
+  else if (T < 4.95) { nowLine('tStage', 'tNow', 'tSpin', '동행', '동행을 기다리는 중', T >= 4.77); chips('tChips', 'tChs', '누구와 가요?', [['혼자'], ['친구와'], ['아이와 함께'], ['‹ 테마 다시']]); }
+  else if (T < 5.82) { nowLine('tStage', 'tNow', 'tSpin', '길 고르기', '길 3개를 고르는 중', true); chips('tChips', 'tChs', '', []); }
+  else if (T < 6.45) { nowLine('tStage', 'tNow', 'tSpin', '길 고르기', '길을 골라 주세요', T >= 6.32); chips('tChips', 'tChs', '어느 길로 갈까요', [['1번 길'], ['2번 길'], ['3번 길'], ['다른 길 3개'], ['조건 다시']]); }
+  else { nowLine('tStage', 'tNow', 'tSpin', '길 고르기', '1번 길 살펴보는 중', T >= 6.8); chips('tChips', 'tChs', '이 길로 갈까요', [['이 길로 갈래', true], ['다른 길 볼래']]); }
+  $('tPh').textContent = T >= 4.95 && T < 5.82 ? '하랑이가 생각 중이에요…' : '하랑이에게 물어보기';
+  chipPress('tChips', '문화', T, 4.05); chipPress('tChips', '혼자', T, 4.7); chipPress('tChips', '이 길로 갈래', T, 6.75);
+  const rc = $('tRc1'), d = T >= 6.25 && T < 6.39; rc.style.transform = d ? 'translateY(3px)' : ''; rc.style.boxShadow = d ? 'none' : '';
+  const k = eInOut(P(T, 3.8, 4.4));
+  setCam(195, lerp(346.5, 380, k), lerp(1, 1.06, k));
+}
+
+// 대화 미션 (v1 기준 시각 t, 15.75~23초)
+function missionChat(t) {
+  chatAt($('sMission'), t);
+  if (t < 16.6) nowLine('mStage', 'mNow', 'mSpin', '미션', '미션 준비 중', true);
+  else if (t < 18.55) nowLine('mStage', 'mNow', 'mSpin', '미션', '미션 중 · 퀴즈형 · 남은 기회 3번', false);
+  else if (t < 19.45) nowLine('mStage', 'mNow', 'mSpin', '미션', '답 확인 중', true);
+  else nowLine('mStage', 'mNow', 'mSpin', '걷기', '2번 장소로 걷는 중', false);
+  if (t < 16.6) chips('mChips', 'mChs', '', [['나중에 하기']]);
+  else if (t < 18.55) chips('mChips', 'mChs', '', [['힌트 보기'], ['질문하기'], ['나중에 하기']]);
+  else chips('mChips', 'mChs', '', []);
+  const typed = ['', '월', '월요', '월요일'][clamp(Math.floor((t - 17.2) / 0.27) + 1, 0, 3)];
+  $('mTyped').textContent = t < 17.2 || t >= 18.55 ? '' : typed;
+  show($('mPh'), t < 17.0 || t >= 18.55);
+  $('mPh').textContent = t >= 18.55 && t < 19.45 ? '하랑이가 생각 중이에요…' : '퀴즈 답 적기';
+  show($('mCaret'), t >= 17.0 && t < 18.5 && Math.floor(t * 2.5) % 2 === 0);
+  const d = t >= 18.5 && t < 18.64; $('mSend').style.transform = d ? 'translateY(2px)' : ''; $('mSend').style.opacity = t >= 18.55 && t < 19.45 ? 0.6 : 1;
+  const k = P(t, 19.45, 19.9);
+  $('mStamp').style.opacity = k; $('mStamp').style.transform = `scale(${lerp(1.6, 1, eOut(k))})`;
+}
 
 // ---------- 아이리스 전환 (게임 화면 전환처럼 원이 닫혔다 열림) ----------
 function iris(t, a, mid, b, x0, y0, x1, y1) {
@@ -446,9 +610,9 @@ function mapState(t) {
 const SCREENS = ['sHome', 'sToday', 'sTravel', 'sMission'];
 function screens(map) { SCREENS.forEach((id) => { const x = map[id]; show($(id), x !== undefined); if (x !== undefined) $(id).style.transform = `translateX(${x}px)`; }); }
 
-function render(t) {
+function renderV1(t) {
   let shakeX = 0, shakeY = 0;
-  show($('world'), false); show($('wLedger'), false); show($('wEnd'), false); show($('arrive'), false); $('iris').style.background = 'none';
+  show($('world'), false); show($('wLedger'), false); show($('wEnd'), false); show($('arrive'), false); $('iris').style.background = 'none'; $('sMission').style.opacity = 1;
 
   // ===== 1~3: 홈과 오늘의 길 =====
   if (t < 9.9) {
@@ -491,16 +655,6 @@ function render(t) {
     if (bub) $('hBubble').style.transform = `scale(${eBack(P(t, T, T + 0.25))})`;
     $('hCta').style.background = t >= 3.3 && t < 3.45 ? 'rgba(60,20,10,.18)' : 'transparent';
 
-    // 오늘의 길 화면
-    ['cT0', 'cT1', 'cT2', 'cC0', 'cC1', 'cC2'].forEach((id) => $(id).classList.remove('on'));
-    if (t >= 4.1) $('cT1').classList.add('on');
-    if (t >= 4.6) $('cC0').classList.add('on');
-    pressed($('tGo'), t, 5.1);
-    $('tGo').style.opacity = t >= 5.25 ? 0.6 : 1;
-    $('tLoad').style.visibility = t >= 5.25 ? 'visible' : 'hidden';
-    $('tSpin').style.transform = `rotate(${t * 400}deg)`;
-    $('tThink').style.transform = `translateY(${-3 * Math.sin(t * Math.PI / 0.9) + hop(t, 5.3, 0.3, 10)}px)`;
-
     // 카메라
     if (t < 3.0) {
       const k = eInOut(P(t, 2.15, 3.0));
@@ -523,10 +677,12 @@ function render(t) {
   }
   // ===== 4~5: 여행 지도, 도착 창 =====
   else if (t < 16.3) {
-    const push = eInOut(P(t, 15.9, 16.3));
-    screens({ sTravel: -390 * push, sMission: 390 * (1 - push) });
+    // [미션 하기] → 도착 창이 닫히고 지도가 접히며 대화가 열림 (travel.tsx openMission, 같은 화면)
+    const open = t >= 15.75;
+    screens(open ? { sTravel: 0, sMission: 0 } : { sTravel: 0 });
+    if (open) { $('sMission').style.opacity = P(t, 15.75, 15.95); missionChat(t); }
     mapState(t);
-    const ar = t >= 13.8; show($('arrive'), ar);
+    const ar = t >= 13.8 && t < 15.85; show($('arrive'), ar);
     if (ar) {
       $('arDim').style.opacity = P(t, 13.8, 14.0);
       const k = eBack(P(t, 13.8, 14.12));
@@ -535,33 +691,18 @@ function render(t) {
     }
     pressed($('dGo'), t, 13.65); pressed($('arGo'), t, 15.65);
     setCam(195, 346.5, t < 13.4 ? lerp(1, 1.05, eInOut(P(t, 9.9, 13.4))) : lerp(1.05, 1, eInOut(P(t, 13.4, 13.8))));
-    show($('mDone'), false); show($('mQuiz'), true);
   }
-  // ===== 6~7: 미션 =====
+  // ===== 6~7: 대화 미션 =====
   else if (t < 21.2) {
     screens({ sMission: 0 });
-    show($('arrive'), false);
-    const done = t >= 19.45;
-    show($('mQuiz'), !done); show($('mDone'), done);
-    const typed = ['', '월', '월요', '월요일'][clamp(Math.floor((t - 17.2) / 0.27) + 1, 0, 3)];
-    $('mTyped').textContent = t < 17.2 ? '' : typed;
-    show($('mPh'), t < 17.0);
-    show($('mCaret'), t >= 17.0 && t < 18.5 && Math.floor(t * 2.5) % 2 === 0);
-    $('mInput').style.borderColor = t >= 17.0 && t < 18.5 ? 'var(--red)' : 'var(--ink)';
-    $('mSend').textContent = t >= 18.55 ? '확인하는 중…' : '답 내기';
-    $('mSend').style.opacity = t >= 18.55 ? 0.85 : 1;
-    pressed($('mSend'), t, 18.5);
-    if (done) {
-      const k = P(t, 19.45, 19.9);
-      $('mStamp').style.opacity = k; $('mStamp').style.transform = `scale(${lerp(1.6, 1, k)})`;
-      if (t >= 19.9 && t < 20.2) { const s = (1 - P(t, 19.9, 20.2)) * 18; shakeX = s * Math.sin(t * 90); shakeY = s * Math.cos(t * 75); }
-    }
-    setCam(195, 346.5, t < 19.4 ? 1 : lerp(1.12, 1, eOut(P(t, 19.9, 20.4))), shakeX, shakeY);
-    // 장부 장면이 아래에서 올라옴 (21.0~21.2는 아래 블록에서)
+    missionChat(t);
+    if (t >= 19.9 && t < 20.2) { const s = (1 - P(t, 19.9, 20.2)) * 18; shakeX = s * Math.sin(t * 90); shakeY = s * Math.cos(t * 75); }
+    const z = t < 19.4 ? 1 : lerp(1.15, 1, eOut(P(t, 19.9, 20.6)));
+    setCam(lerp(195, 165, (z - 1) / 0.15), lerp(346.5, 450, (z - 1) / 0.15), z, shakeX, shakeY);
   }
   // ===== 7: 장부 장면 =====
   else if (t < 23.0) {
-    screens({ sMission: 0 }); show($('mQuiz'), false); show($('mDone'), true); setCam(195, 346.5, 1);
+    screens({ sMission: 0 }); missionChat(t); setCam(195, 346.5, 1);
     show($('world'), true); show($('wLedger'), true);
     const up = eOut(P(t, 21.2, 21.5));
     $('world').style.transform = `translateY(${(1 - up) * 1920}px)`;
@@ -626,23 +767,22 @@ function render(t) {
     $('eLine2').style.width = lerp(0, 580, P(t, 27.25, 27.75)) + 'px';
     $('eGround').style.transform = `translateY(${(1 - eOut(P(t, 26.05, 26.45))) * 500}px)`;
   }
-  // 장부 장면이 미션 위로 올라오는 구간 (21.0~21.2: 아래에서 등장 준비 없음)
-  caption(t);
-  finger(t);
 }
 
-// 오늘의 길 화면 요소의 누름 위치를 실제 배치에서 읽음 (앱 좌표)
-function measure() {
-  screens({ sToday: 0, sTravel: 0, sMission: 0 });
-  const appRect = $('app').getBoundingClientRect(), s = appRect.width / 390;
-  const c = (id) => { const r = $(id).getBoundingClientRect(); return [(r.left + r.width / 2 - appRect.left) / s, (r.top + r.height / 2 - appRect.top) / s]; };
-  show($('sMission'), true); show($('mQuiz'), true); show($('arrive'), true);
-  TAPXY['4.10'] = c('cT1'); TAPXY['4.60'] = c('cC0'); TAPXY['5.10'] = c('tGo');
-  TAPXY['15.65'] = c('arGo'); TAPXY['17.00'] = c('mInput'); TAPXY['18.50'] = c('mSend');
+// v2: 오늘의 길을 하랑이 대화로 바꾸며 0.9초 늘림. 3.8초까지는 v1과 같고, 6.85초부터는 v1 시각 + 0.9초
+const D = 0.9;
+const toV1 = (T) => (T < 3.8 ? T : T < 6.85 ? 5.0 : T - D);
+function render(T) {
+  const t = toV1(T);
+  renderV1(t);
+  if (T >= 3.42 && T < 7.1) todayChat(T);
+  caption(t);
+  finger(T);
 }
+
 setCam(195, 346.5, 1);
 window.__ready = Promise.all([...document.images].map((im) => im.complete ? 1 : new Promise((r) => { im.onload = im.onerror = r; })))
-  .then(() => document.fonts.ready).then(() => { measure(); render(0); return true; });
+  .then(() => document.fonts.ready).then(() => { render(0); return true; });
 window.render = render;
 </script>
 </body>
