@@ -22,23 +22,23 @@ const nodes = (r) => r.steps.map((s) => `${s.node}${s.attempt > 1 ? `#${s.attemp
 test('pass: 모든 노드가 한 번에 통과하고 정상으로 끝난다', async () => {
   const { result, run } = await play('pass');
   assert.deepEqual(result, { outcome: 'normal', fallbackReason: null });
-  assert.deepEqual(nodes(run), ['gate', 'researcher', 'merge', 'planner', 'checker', 'writer', 'validator', 'judge']);
+  assert.deepEqual(nodes(run), ['prepare', 'history', 'order', 'checker']);
   assert.ok(run.steps.every((s) => s.verdict === 'pass'));
 });
 
-test('swap_place: 확인자가 NOT_OPEN으로 거부하고 기획자가 다시 해서 통과한다', async () => {
+test('swap_place: 확인이 NOT_OPEN으로 거부하고 테마 AI가 다시 골라 통과한다', async () => {
   const { result, run } = await play('swap_place');
   assert.equal(result.outcome, 'normal');
-  assert.deepEqual(nodes(run).slice(3, 7), ['planner', 'checker', 'planner#2', 'checker#2']);
+  assert.deepEqual(nodes(run), ['prepare', 'history', 'order', 'checker', 'history#2', 'order#2', 'checker#2']);
   const failed = run.steps.find((s) => s.verdict === 'fail');
   assert.deepEqual([failed.node, failed.reasonCode], ['checker', 'NOT_OPEN']);
 });
 
-test('rewrite: 검증이 실패하면 작성자가 다시 쓴다', async () => {
+test('rewrite: 이유 문장 검사가 실패하면 테마 AI가 다시 쓴다', async () => {
   const { result, run } = await play('rewrite');
   assert.equal(result.outcome, 'normal');
-  assert.deepEqual(nodes(run).filter((n) => n.startsWith('writer')), ['writer', 'writer#2']);
-  assert.equal(run.steps.find((s) => s.node === 'validator').reasonCode, 'LENGTH');
+  assert.deepEqual(nodes(run).filter((n) => n.startsWith('history')), ['history', 'history#2']);
+  assert.equal(run.steps.find((s) => s.node === 'checker').reasonCode, 'PLACE_REASON_FORBIDDEN');
 });
 
 test('exhaust: 상한을 다 쓰면 대체 코스로 가고 outcome은 substitute', async () => {
@@ -46,37 +46,34 @@ test('exhaust: 상한을 다 쓰면 대체 코스로 가고 outcome은 substitut
   assert.deepEqual(result, { outcome: 'substitute', fallbackReason: 'ATTEMPTS_EXHAUSTED' });
   assert.equal(nodes(run).at(-1), 'substitute');
   assert.equal(run.steps.filter((s) => s.node === 'checker' && s.verdict === 'fail').length, LIMITS.maxLoopAttempts);
-  assert.ok(!nodes(run).includes('writer'));
+  assert.equal(run.steps.filter((s) => s.node === 'history').length, LIMITS.maxLoopAttempts);
 });
 
 test('llm_timeout: LLM이 멈추면 시간 제한에 걸려 폴백으로 끝난다', async () => {
   const { result, run } = await play('llm_timeout');
   assert.deepEqual(result, { outcome: 'fallback', fallbackReason: 'LLM_TIMEOUT' });
   const last = run.steps.at(-1);
-  assert.deepEqual([last.node, last.verdict, last.reasonCode], ['researcher', 'error', 'LLM_TIMEOUT']);
+  assert.deepEqual([last.node, last.verdict, last.reasonCode], ['history', 'error', 'LLM_TIMEOUT']);
 });
 
-test('budget: 호출 예산이 모자라면 작성자 단계에서 멈추고 폴백으로 끝난다', async () => {
+test('budget: 호출 예산이 모자라면 테마 AI를 다시 부르는 단계에서 멈추고 폴백으로 끝난다', async () => {
   const { result, run } = await play('budget');
   assert.deepEqual(result, { outcome: 'fallback', fallbackReason: 'BUDGET_CALLS' });
   const last = run.steps.at(-1);
-  assert.deepEqual([last.node, last.verdict, last.reasonCode], ['writer', 'error', 'BUDGET_CALLS']);
+  assert.deepEqual([last.node, last.attempt, last.verdict, last.reasonCode], ['history', 2, 'error', 'BUDGET_CALLS']);
 });
 
 test('quiz_pass: 미션 퀴즈가 구조도 순서대로 돌고 도장 기록으로 끝난다', async () => {
   const { result, run } = await play('quiz_pass');
   assert.deepEqual(result, { outcome: 'normal', fallbackReason: null });
-  assert.deepEqual(nodes(run), [
-    'arrive', 'explain', 'explain_check', 'explain_review', 'pick_kind', 'generate', 'generate_check', 'generate_review',
-    'submit', 'submit_check', 'judge', 'judge_check', 'stamp',
-  ]);
+  assert.deepEqual(nodes(run), ['arrive', 'pick_kind', 'lookup', 'quiz_make', 'task', 'submit', 'submit_check', 'grade', 'judge_check', 'stamp']);
   assert.equal(run.steps.find((s) => s.node === 'submit').kind, 'human'); // 제출은 사람 단계
 });
 
 test('photo_resubmit: 제출 점검이 DUPLICATE로 거부하면 사진을 다시 내고 통과한다', async () => {
   const { result, run } = await play('photo_resubmit');
   assert.equal(result.outcome, 'normal');
-  assert.deepEqual(nodes(run).slice(8, 12), ['submit', 'submit_check', 'submit#2', 'submit_check#2']);
+  assert.deepEqual(nodes(run).slice(3, 7), ['submit', 'submit_check', 'submit#2', 'submit_check#2']);
   assert.equal(run.steps.find((s) => s.verdict === 'fail').reasonCode, 'DUPLICATE');
   assert.equal(nodes(run).at(-1), 'stamp');
 });
@@ -119,10 +116,10 @@ test('모든 시나리오는 구조도의 도움말(optional) 노드를 건드�
 
 test('LLM 단계에는 가짜 토큰과 모델 정보가 기록되고, 코드 단계에는 null이다', async () => {
   const { run } = await play('pass');
-  const planner = run.steps.find((s) => s.node === 'planner');
+  const planner = run.steps.find((s) => s.node === 'history');
   assert.deepEqual([planner.inputTokens, planner.outputTokens, planner.totalTokens], [120, 40, 160]);
   assert.deepEqual([planner.model, planner.promptVersion, planner.llmCalls], ['fake-llm', 'demo-v1', 1]);
-  const gate = run.steps.find((s) => s.node === 'gate');
+  const gate = run.steps.find((s) => s.node === 'prepare');
   assert.deepEqual([gate.inputTokens, gate.model], [null, null]);
 });
 
@@ -153,7 +150,7 @@ test('LLM 단계에는 프롬프트가 기록되고 코드·사람 단계에는 
 
 test('다시 시도하는 프롬프트에는 지난 실패 사유가 안내로 붙는다', async () => {
   const { run } = await play('swap_place');
-  const [first, second] = run.steps.filter((s) => s.node === 'planner');
+  const [first, second] = run.steps.filter((s) => s.node === 'history');
   assert.ok(!first.prompt.user.includes('[안내]'));
   assert.ok(second.prompt.user.includes('[안내]') && second.prompt.user.includes('NOT_OPEN'));
 });
@@ -162,7 +159,7 @@ test('LLM이 멈춰서 실패한 단계에도 프롬프트가 남는다', async 
   const { run } = await play('llm_timeout');
   const last = run.steps.at(-1);
   assert.deepEqual([last.verdict, last.reasonCode], ['error', 'LLM_TIMEOUT']);
-  assert.ok(last.prompt.user.includes('researcher'));
+  assert.ok(last.prompt.user.includes('history'));
 });
 
 test('delayMs를 주면 노드 사이에 그만큼 쉰다', async () => {

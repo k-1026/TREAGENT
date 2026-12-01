@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import express from 'express';
 import { createAdminRouter } from '../src/admin/admin_router.js';
 import { createAdminGuard } from '../src/admin/admin_guard.js';
@@ -14,12 +16,12 @@ import { createPresence } from '../src/admin/presence.js';
 const LIMITS = { maxLlmCalls: 8, deadlineMs: 5000, llmTimeoutMs: 30, maxLoopAttempts: 2, dailyMax: 30 };
 const PRESENCE_CFG = { windowMs: 60_000, recentMs: 600_000, maxUsers: 50 };
 
-async function start({ auth = createAdminAuth({}), guard = createAdminGuard({ auth, devOpen: true }), delayMs = 0, innerStore, presence = createPresence({ secret: 'test-secret', config: PRESENCE_CFG }) } = {}) {
+async function start({ auth = createAdminAuth({}), guard = createAdminGuard({ auth, devOpen: true }), delayMs = 0, innerStore, e2eDir = null, presence = createPresence({ secret: 'test-secret', config: PRESENCE_CFG }) } = {}) {
   const inner = innerStore ?? createMemoryRunStore();
   const loggedStore = createLoggedStore(inner);
   const recorder = createRecorder({ store: loggedStore });
   const app = express();
-  app.use('/admin', createAdminRouter({ guard, auth, reader: createMemoryRunReader(inner), recorder, loggedStore, storeKind: 'memory', limits: LIMITS, presence, presenceConfig: PRESENCE_CFG, delayMs }));
+  app.use('/admin', createAdminRouter({ guard, auth, reader: createMemoryRunReader(inner), recorder, loggedStore, storeKind: 'memory', limits: LIMITS, presence, presenceConfig: PRESENCE_CFG, delayMs, e2eDir }));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/admin`;
@@ -134,7 +136,7 @@ test('구조도·시나리오 목록·상태를 돌려준다', async () => {
   const s = await start();
   try {
     const g = await s.get('/api/graphs');
-    assert.equal(Object.keys(g.body.graphs).length, 8);
+    assert.equal(Object.keys(g.body.graphs).length, 9); // 장소 DB 갱신 · 기존 정보가 늘었다
     assert.equal(g.body.graphs.mission_photo.group, '미션');
     assert.equal(g.body.limits.maxLoopAttempts, 2);
     const sc = await s.get('/api/scenarios');
@@ -157,11 +159,11 @@ test('시나리오를 돌리면 202와 실행 id가 오고, 목록과 상세에 
     assert.equal(list.length, 1);
     assert.equal(list[0].id, r.body.runId);
     assert.deepEqual([list[0].agent, list[0].outcome, list[0].view.status], ['course', 'normal', 'ended']);
-    assert.equal(list[0].stepCount, 10);
-    assert.deepEqual(list[0].totals, { llmCalls: 5, totalTokens: 800 }); // 목록에서 LLM 호출 수와 토큰 합을 볼 수 있다 (LLM 단계 5개 × 160)
+    assert.equal(list[0].stepCount, 7); // 준비, 역사 AI, 순서, 확인(거부), 역사 AI, 순서, 확인
+    assert.deepEqual(list[0].totals, { llmCalls: 2, totalTokens: 320 }); // 목록에서 LLM 호출 수와 토큰 합을 볼 수 있다 (LLM 단계 2개 × 160)
     assert.equal(list[0].steps, undefined); // 목록에는 단계 내용을 넣지 않는다
     const detail = (await s.get(`/api/runs/${r.body.runId}`)).body.run;
-    assert.equal(detail.steps.length, 10);
+    assert.equal(detail.steps.length, 7);
     assert.ok(detail.steps.filter((s) => s.kind === 'llm').every((s) => s.prompt?.user)); // 상세에는 프롬프트가 들어 있다
     assert.equal(list[0].steps, undefined);
     assert.equal(detail.view.loopHits.find((l) => l.from === 'checker').count, 1);
@@ -375,4 +377,36 @@ test('화면 코드는 서버 글을 HTML로 해석하는 방법을 쓰지 않�
   assert.ok(!/\bstyle=/.test(html), '인라인 스타일이 있으면 안 된다');
   assert.match(html, /<meta charset="utf-8">/);
   assert.match(html, /name="viewport"/);
+});
+
+test('E2E 점검: /api/e2e는 결과 폴더의 세트를 단계별로 모아 돌려준다 (폴더가 없으면 빈 결과, 로그인 필요)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'e2e-router-'));
+  const at = new Date().toISOString();
+  const step = { step: 'signup', result: 'blocked', reason: 'OTP_NOT_ISSUED_404', startedAt: at, endedAt: at, ms: 120, calls: [{ label: 'generate_link(signup)', ms: 110, status: 404, error: 'not_found' }], keys: null };
+  writeFileSync(join(dir, 'run.jsonl'), `${JSON.stringify({ runId: 'r', model: 'm', setNo: 1, startedAt: at, ms: 120, fullPass: false, steps: [step] })}
+`);
+  const s = await start({ e2eDir: dir });
+  try {
+    const r = await s.get('/api/e2e');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.totals.sets, 1);
+    assert.deepEqual(r.body.blockers.map((b) => [b.step, b.reason]), [['signup', 'OTP_NOT_ISSUED_404']]);
+    assert.equal(r.body.byStep.find((x) => x.step === 'signup').calls[0].avg, 110);
+  } finally {
+    await s.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const empty = await start();
+  try {
+    assert.equal((await empty.get('/api/e2e')).body.totals.sets, 0);
+  } finally {
+    await empty.close();
+  }
+  const auth = createAdminAuth({});
+  const closed = await start({ auth, guard: createAdminGuard({ auth }) });
+  try {
+    assert.equal((await closed.get('/api/e2e')).status, 503);
+  } finally {
+    await closed.close();
+  }
 });

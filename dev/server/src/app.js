@@ -18,6 +18,8 @@ import { createComposeRoute } from './ai/compose_route.js';
 import { createRouteCache } from './ai/route_cache.js';
 import { createLlmFromEnv } from './ai/gemini_llm.js';
 import { createPlaceLoader, createPgQuery } from './places/load_places.js';
+import { createStoryLoader } from './places/load_stories.js';
+import { createPlaceWebSearch, createAreaWebSearch } from './search/tavily.js';
 import { createCoursesRouter } from './routes/courses.js';
 import { createCourseLoader } from './courses/load_courses.js';
 import { createWalkRouter } from './routes/walk.js';
@@ -32,7 +34,7 @@ import { createLoggedStore, createMemoryRunReader, createPgRunReader } from './a
 import { createRecorder } from './agents/common/recorder.js';
 import { createMemoryRunStore } from './agents/common/run_store_memory.js';
 import { createPgRunStore } from './agents/common/run_store_pg.js';
-import { AGENT_LIMITS, PRESENCE } from './agents/common/config.js';
+import { AGENT_LIMITS, PRESENCE, dailyMaxFromEnv } from './agents/common/config.js';
 import { createPresence } from './admin/presence.js';
 import { isCourseAgentOn } from './agents/course/config.js';
 import { createAgents } from './agents/index.js';
@@ -43,6 +45,10 @@ import { createGeminiLlmsWithPool } from './agents/common/gemini.js';
 import { createMemoryGameStores, createPgGameStores } from './agents/stores/game_stores.js';
 import { createDailyLimit } from './agents/common/daily_limit.js';
 import { createAgentsRouter } from './routes/agents.js';
+import { createGate } from './gate/gate.js';
+import { createOrchestrator } from './agents/orchestrator/agent.js';
+import { createOrchestratorModel } from './agents/orchestrator/model.js';
+import { createRunners } from './agents/orchestrator/runners.js';
 import { runGolden } from './agents/golden/golden_set.js';
 import { createTryAgent } from './admin/try_agent.js';
 import { COURSE_SCHEMAS } from './agents/course/gemini.js';
@@ -120,7 +126,7 @@ export function createApp({
   // 코스 설계 에이전트는 COURSE_AGENT=on일 때만 /recommend에 끼운다 (기본 꺼짐). 꺼져 있으면 예전과 똑같이 동작한다.
   const gameStores = useDb ? createPgGameStores({ query }) : createMemoryGameStores();
   const aiPool = createPoolFromEnv();
-  const agents = createAgents({ pool: aiPool, stores: gameStores, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), prepareImage, imageGen: createImageGenFromEnv() });
+  const agents = createAgents({ pool: aiPool, stores: gameStores, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createImageGenFromEnv() });
   composeRoute ??= createComposeRoute({ llm: createLlmFromEnv(), cache: createRouteCache(), courseAgent: agents.course });
   // 하랑이 대사와 오늘의 길 브리핑: 키와 모델이 없으면 makeModel이 null이라 고정 문장만 쓴다.
   harangiLine ??= createHarangiLine({ makeModel: createHarangiFactoryFromEnv(), cache: createRouteCache() });
@@ -128,6 +134,14 @@ export function createApp({
   partyStore ??= createPgPartyStore({ query });
   profileStore ??= createPgProfileStore({ query });
   accountStore ??= createPgAccountStore({ query });
+  // 지휘자(tool calling): AGENT_TALK=on일 때만 /agents/talk를 연다 (기본 꺼짐). 키가 없으면 켜도 "꺼짐"으로 답한다.
+  const orchestrator =
+    process.env.AGENT_TALK === 'on'
+      ? createOrchestrator({
+          model: createOrchestratorModel(aiPool),
+          runners: createRunners({ agents, stores: gameStores, weatherService, composeRoute, profileStore, harangiLine }),
+        })
+      : null;
   tokenVerifier = tokenVerifier === undefined ? createTokenVerifierFromEnv() : tokenVerifier;
   // 아이디 로그인: SUPABASE_URL과 SUPABASE_ANON_KEY가 없으면 null이라 아이디 로그인만 503이다 (이메일 로그인은 앱이 직접 한다).
   passwordLogin = passwordLogin === undefined ? createPasswordLoginFromEnv() : passwordLogin;
@@ -172,15 +186,21 @@ export function createApp({
   // 내 아이디(/account/username)와 회원 탈퇴(/account/delete)는 라우터 안에서 로그인 검사를 한다.
   app.use('/account', createAccountRouter({ store: accountStore, verifier: tokenVerifier, passwordLogin, now }));
   const requireLogin = createRequireLogin(tokenVerifier);
+  // 문지기: 에이전트로 가는 요청의 입구(위험한 말)와 답의 출구(금칙어·좌표·길이)를 한곳에서 본다.
+  const gate = createGate();
   app.use('/weather', requireLogin, createWeatherRouter(weatherService));
-    app.use('/recommend', requireLogin, createRecommendRouter({ weatherService, placeLoader, composeRoute, harangiLine, now }));
+    app.use('/recommend', requireLogin, gate.out, createRecommendRouter({ weatherService, placeLoader, composeRoute, harangiLine, now }));
   app.use(
     '/parties',
+    gate.out,
     createPartiesRouter({ store: partyStore, verifier: tokenVerifier, weatherService, placeLoader, composeRoute, harangiLine, profileStore, now }),
   );
   app.use('/profile', createProfileRouter({ store: profileStore, verifier: tokenVerifier, now }));
   app.use('/courses', requireLogin, createCoursesRouter({ weatherService, placeLoader, courseLoader, now }));
-  app.use('/agents', requireLogin, createDailyLimit({ max: AGENT_LIMITS.dailyMax }), createAgentsRouter({ agents, stores: gameStores, placeLoader }));
+  // 하루 요청 상한: AGENT_DAILY_MAX를 넣었을 때만 켠다 (기본 상한 없음, 사용자 결정 2026-12-01).
+  const dailyMax = dailyMaxFromEnv();
+  const dailyLimit = dailyMax ? createDailyLimit({ max: dailyMax }) : (_req, _res, next) => next();
+  app.use('/agents', requireLogin, gate.in, gate.out, dailyLimit, createAgentsRouter({ agents, stores: gameStores, placeLoader, orchestrator }));
   app.use('/walk', requireLogin, createWalkRouter({ placeLoader, poiFinder: createPoiFinder() }));
   // 여행 중인 장소의 운영 상태 (여행 지도의 "다음 장소 일시 중단"). 운영자 웹에서 바꾼 places.status를 알려 준다.
   app.use('/place-status', requireLogin, createPlaceStatusRouter({ placeLoader }));
@@ -204,9 +224,13 @@ export function createApp({
       placeStatus: useDb ? createPgPlaceStatusStore({ query }) : createMemoryPlaceStatusStore(),
       // 규칙 상태 (읽기 전용): 중구 기준점의 지금 날씨 모드 (길 추천과 같은 규칙)
       ruleStatus: createRuleStatus({ weatherService }),
+      // 전체 흐름 점검(E2E) 결과 폴더 (scripts/e2e_full_flow.mjs의 --out과 같아야 한다)
+      e2eDir: process.env.E2E_RESULTS_DIR || 'e2e_results',
       ai: {
         pool: aiPool,
         placeDb: agents.placeDb,
+        loadPlaces: placeLoader, // 기존 정보 갱신에서 확인할 장소를 읽는다
+        updates: gameStores.updates,
         agentsOn: Object.fromEntries(Object.entries(agents).filter(([k]) => k !== 'pool').map(([k, v]) => [k, Boolean(v)])),
         candidates: gameStores.candidates,
         storeKind: gameStores.kind,

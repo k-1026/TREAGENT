@@ -38,7 +38,7 @@ export function createTryAgent({ agents, placeLoader, now = () => new Date() }) 
       const r = await agent.start({ place: p, position: { latitude: p.lat, longitude: p.lng }, allowedKinds: ['quiz', 'photo'], userKey: ACTOR, actorKey: ACTOR });
       result = r.ok ? { status: r.status, fallback: r.fallback === true, kind: r.mission.kind, explanation: r.mission.explanation, task: r.mission.task } : { reason: r.reason };
     } else if (name === 'diary') {
-      const r = await agent({ courseTitle: '시험 길', date: today, visits: pick.map((p) => ({ placeName: p.name, stamped: true, quizPassed: null })), knownPlaceNames: places.map((p) => p.name) }, { actorKey: ACTOR });
+      const r = await agent({ courseTitle: '시험 길', date: today, visits: pick.map((p) => ({ placeName: p.name, stamped: true, quizPassed: null })), places: pick }, { actorKey: ACTOR });
       runId = r.runId ?? null;
       result = r.ok ? { text: r.text, source: r.source } : { reason: r.reason };
     } else {

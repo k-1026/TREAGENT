@@ -1,6 +1,9 @@
+import { withProgress } from '../agents/common/progress.js';
+import { cleanOutput } from '../gate/gate.js';
 import express from 'express';
 import { MISSION_KINDS } from '../agents/mission/rules.js';
 import { GAME_RULES } from '../agents/chat/game_rules.js';
+import { TOOL_NAMES } from '../agents/orchestrator/tools.js';
 
 // 에이전트 API: 미션, 이야기하기, 일기, 카드, 도장. 모두 로그인이 필요하다 (app.js에서 requireLogin을 앞에 끼운다).
 // 사용자 위치(position)는 서버 안에서 도착·판정 계산에만 쓰고 저장·기록하지 않는다 (절대 규칙 1). 좌표는 body로만 받는다.
@@ -9,11 +12,39 @@ import { GAME_RULES } from '../agents/chat/game_rules.js';
 //   stores: createXGameStores()의 결과      placeLoader: 장소 목록 로더
 const ID = /^[A-Za-z0-9_-]{1,60}$/;
 const isPos = (p) => p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180;
-const DEFAULT_KINDS = ['quiz', 'photo']; // 장소에 허용 종류 정보가 없으면 영수증은 빼고 시작한다 [확인 필요: 허용 종류를 어디에 저장할지]
 
 const publicPlace = (p) => ({ id: p.id, name: p.name, district: p.district ?? null, type: p.type });
 
-export function createAgentsRouter({ agents, stores, placeLoader }) {
+const STEPS = ['free', 'routes', 'travel', 'mission', 'done'];
+const isId = (v) => typeof v === 'string' && ID.test(v);
+
+// 대화 입력 검사: 말(1~200자)·제출·칩 명령 중 하나는 있어야 한다. 모르는 값은 버리고, 이상한 값이면 null.
+//   command: { tool, args } — 앱의 칩이 고른 지휘자 도구 하나 (AI가 고르지 않음). args의 자세한 검사는 지휘자가 도구 틀로 한다.
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+function readTalk(body) {
+  const { text, context = {}, position, submission, command } = body ?? {};
+  if (text !== undefined && (typeof text !== 'string' || text.trim().length === 0 || text.length > 200)) return null;
+  if (submission !== undefined && !(submission !== null && typeof submission === 'object' && isId(submission.ticketId))) return null;
+  if (command !== undefined && !(isPlainObject(command) && TOOL_NAMES.includes(command.tool) && (command.args === undefined || isPlainObject(command.args)))) return null;
+  if (text === undefined && submission === undefined && command === undefined) return null;
+  if (position !== undefined && !isPos(position)) return null;
+  if (context === null || typeof context !== 'object') return null;
+  const { step = 'free', placeIds = [], ticketId, courseTitle, theme } = context;
+  if (!STEPS.includes(step)) return null;
+  if (!(Array.isArray(placeIds) && placeIds.length <= 7 && placeIds.every(isId))) return null;
+  if (ticketId !== undefined && !isId(ticketId)) return null;
+  if (courseTitle !== undefined && (typeof courseTitle !== 'string' || courseTitle.length > 40)) return null;
+  if (theme !== undefined && (typeof theme !== 'string' || theme.length > 20)) return null;
+  return {
+    text,
+    position,
+    submission: submission && { ticketId: submission.ticketId, answer: submission.answer, imageBase64: submission.imageBase64 },
+    command: command && { tool: command.tool, args: command.args ?? {} },
+    context: { step, placeIds, ticketId, courseTitle, theme },
+  };
+}
+
+export function createAgentsRouter({ agents, stores, placeLoader, orchestrator = null }) {
   const router = express.Router();
   const small = express.json({ limit: '16kb' });
   const big = express.json({ limit: '8mb' }); // 사진 제출만 크다
@@ -33,8 +64,8 @@ export function createAgentsRouter({ agents, stores, placeLoader }) {
     if (allowedKinds !== undefined && !(Array.isArray(allowedKinds) && allowedKinds.every((k) => MISSION_KINDS.includes(k)))) return bad(res);
     const place = await findPlace(placeId);
     if (!place) return res.status(404).json({ error: 'NO_PLACE' });
-    const kinds = allowedKinds?.length ? allowedKinds : (place.missionKinds ?? DEFAULT_KINDS);
-    const r = await agents.mission.start({ place, position, allowedKinds: kinds, userKey: req.userId });
+    // 종류(퀴즈·인증샷·영수증)는 미션 에이전트가 장소 값으로 정하고 무작위로 고른다. allowedKinds를 보내면 그 안에서만 고른다.
+    const r = await agents.mission.start({ place, position, allowedKinds: allowedKinds?.length ? allowedKinds : null, userKey: req.userId });
     if (!r.ok) return res.status(r.reason === 'GPS_OUT' || r.reason === 'NO_POSITION' ? 409 : 503).json({ error: r.reason });
     res.json({ status: r.status, fallback: r.fallback === true, mission: r.mission, place: publicPlace(place) });
   });
@@ -71,8 +102,44 @@ export function createAgentsRouter({ agents, stores, placeLoader }) {
     if (placeIds !== undefined && !(Array.isArray(placeIds) && placeIds.length <= 5 && placeIds.every((i) => typeof i === 'string' && ID.test(i)))) return bad(res);
     const loaded = await placeLoader();
     const places = loaded.ok ? loaded.places.filter((p) => (placeIds ?? []).includes(p.id)) : [];
-    const r = await agents.chat({ question, places, rulesText: GAME_RULES });
-    res.json({ reply: r.reply, kind: r.kind });
+    const r = await agents.chat({ question, places, allPlaces: loaded.ok ? loaded.places : places, rulesText: GAME_RULES });
+    res.json({ reply: r.reply, kind: r.kind, sources: r.sources ?? [] });
+  });
+
+  // ---- 지휘자 (tool calling): 말 하나를 받아 알맞은 에이전트를 부른다. AGENT_TALK=on일 때만 켠다 ----
+  // 계정은 로그인에서, 장소는 서버 목록에서 가져온다. 위치와 사진은 코드가 에이전트에만 넘긴다.
+  router.post('/talk', big, async (req, res) => {
+    if (!orchestrator) return res.status(503).json({ error: 'AGENT_OFF' });
+    const input = readTalk(req.body);
+    if (!input) return bad(res);
+    const loaded = await placeLoader();
+    if (!loaded.ok) return res.status(503).json({ error: 'PLACES_UNAVAILABLE' });
+    const places = input.context.placeIds.map((id) => loaded.places.find((p) => p.id === id)).filter(Boolean);
+    const context = { ...input.context, placeIds: places.map((p) => p.id) };
+    const request = { ...input, context, places, allPlaces: loaded.places, userKey: req.userId };
+    if (req.body?.stream !== true) {
+      res.json(await orchestrator(request));
+      return;
+    }
+    // 생각 과정 보여 주기: 단계가 생길 때마다 한 줄씩 보내고(NDJSON), 마지막 줄에 결과를 보낸다.
+    //   단계 줄: { type: 'step', phase, agent, node, attempt, ok?, code?, ms? }  (agents/common/progress.js)
+    //   결과 줄: { type: 'done', body }  (출구 검사를 거친 값, stream이 아닐 때의 응답과 같다)  |  { type: 'error', error }
+    res.status(200);
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+    const line = (obj) => {
+      if (!res.writableEnded) res.write(`${JSON.stringify(obj)}
+`);
+    };
+    try {
+      const body = await withProgress(line, () => orchestrator(request));
+      line({ type: 'done', body: cleanOutput(body) });
+    } catch {
+      line({ type: 'error', error: 'SERVER' }); // 원본 에러는 보내지 않는다
+    }
+    res.end();
   });
 
   // ---- 도장과 기록 ----
@@ -88,15 +155,16 @@ export function createAgentsRouter({ agents, stores, placeLoader }) {
     const loaded = await placeLoader();
     if (!loaded.ok) return res.status(503).json({ error: 'PLACES_UNAVAILABLE' });
     const stamps = await stores.stamp.listStamps(req.userId);
-    const visits = placeIds.map((id) => loaded.places.find((p) => p.id === id)).filter(Boolean).map((p) => {
+    const walked = placeIds.map((id) => loaded.places.find((p) => p.id === id)).filter(Boolean);
+    const visits = walked.map((p) => {
       const s = stamps.find((x) => x.placeId === p.id);
       return { placeName: p.name, stamped: Boolean(s), quizPassed: s ? s.kind === 'quiz' : null };
     });
     if (visits.length === 0) return bad(res);
-    const r = await agents.diary({ courseTitle, date, visits, knownPlaceNames: loaded.places.map((p) => p.name) });
+    const r = await agents.diary({ courseTitle, date, visits, places: walked }); // 걸은 장소의 근거로 쓴다 (RAG)
     if (!r.ok) return res.status(422).json({ error: r.reason ?? 'DIARY_FAILED' });
     await stores.diary.save({ userKey: req.userId, tripRef: typeof tripRef === 'string' ? tripRef.slice(0, 60) : null, text: r.text, source: r.source });
-    res.json({ text: r.text, source: r.source });
+    res.json({ text: r.text, source: r.source, sources: r.sources ?? [] });
   });
 
   // 카드: 미션 결과(도장)가 있는 장소마다 한 장. 한 번에 한 장소씩 부른다.

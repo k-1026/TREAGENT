@@ -16,6 +16,8 @@ const state = {
   userId: null, // ① 접속 현황에서 누른 사람 (그 사람이 쓰는 에이전트를 아래에 보여 준다)
   status: null, statusHistory: null, statusDraft: {}, // 장소 운영 상태 (S-12)·변경 이력 (S-13)
   ruleStatus: null, // 규칙 상태 (읽기 전용, F-19)
+  toolEval: null, evalRound: null, // tool calling 정확도 회차와 골라 본 회차 번호
+  e2e: null, e2ePick: null, e2eAt: 0, // 전체 흐름 점검 결과와 고른 칸 { setKey, step }, 마지막으로 읽은 시각
 };
 let lastSig = '';
 
@@ -116,13 +118,20 @@ async function logout() {
 // ---------- 구조도 ----------
 // 노드는 한 줄에 5개씩 놓는다. 되돌이 화살표는 줄마다 높이를 달리해서 서로 겹치지 않게 하고,
 // 글자에는 배경(윤곽선)을 깔아서 화살표·노드 위에 올라가도 읽히게 한다.
+// 노드에 at: [열, 줄]이 있으면 그 자리에 놓는다 (코스 설계처럼 갈래가 나란히 있는 구조도).
 let graphSeq = 0;
 function renderGraph(graph, view) {
-  const COLS = 5, W = 116, H = 44, GX = 28, GY = 124, PAD = 16, TOP = 64, BOTTOM = 64;
-  const rows = Math.ceil(graph.nodes.length / COLS);
+  const grid = graph.nodes.every((n) => Array.isArray(n.at));
+  const COLS = grid ? Math.max(...graph.nodes.map((n) => n.at[0])) + 1 : 5;
+  const W = 116, H = 44, GX = 28, GY = grid ? 36 : 124, PAD = 16, TOP = 64, BOTTOM = 64;
+  const rows = grid ? Math.max(...graph.nodes.map((n) => n.at[1])) + 1 : Math.ceil(graph.nodes.length / COLS);
   const width = PAD * 2 + COLS * (W + GX) - GX;
   const height = TOP + rows * (H + GY) - GY + BOTTOM;
-  const pos = new Map(graph.nodes.map((n, i) => [n.id, { x: PAD + (i % COLS) * (W + GX), y: TOP + Math.floor(i / COLS) * (H + GY), row: Math.floor(i / COLS) }]));
+  const place = (n, i) => (grid ? { col: n.at[0], row: n.at[1] } : { col: i % COLS, row: Math.floor(i / COLS) });
+  const pos = new Map(graph.nodes.map((n, i) => {
+    const { col, row } = place(n, i);
+    return [n.id, { x: PAD + col * (W + GX), y: TOP + row * (H + GY), row, col }];
+  }));
   const stats = view?.nodeStats ?? {};
   const current = new Set(view?.currentNodes ?? []);
   const markerId = `arrow${(graphSeq += 1)}`;
@@ -134,7 +143,10 @@ function renderGraph(graph, view) {
   // 흐름 화살표 (도움말 노드는 화살표가 없다)
   for (const e of graph.edges) {
     const a = pos.get(e.from), b = pos.get(e.to);
-    const d = a.row === b.row
+    const mx = (a.x + W + b.x) / 2;
+    const d = grid && a.col !== b.col
+      ? `M${a.x + W},${a.y + H / 2} C${mx},${a.y + H / 2} ${mx},${b.y + H / 2} ${b.x},${b.y + H / 2}`
+      : a.row === b.row
       ? `M${a.x + W},${a.y + H / 2} L${b.x},${b.y + H / 2}`
       : `M${a.x + W / 2},${a.y + H} C${a.x + W / 2},${a.y + H + 40} ${b.x + W / 2},${b.y - 40} ${b.x + W / 2},${b.y}`;
     svg.append(s('path', { class: 'edge', d, 'marker-end': `url(#${markerId})` }));
@@ -157,7 +169,9 @@ function renderGraph(graph, view) {
     const hgt = 30 + loopLanes[i] * 18; // 곡선 높이
     const d = sameRow
       ? `M${x1},${a.y} C${x1},${a.y - hgt} ${x2},${b.y - hgt} ${x2},${b.y}`
-      : `M${x1},${a.y} C${x1},${a.y - 44} ${x2},${b.y + H + 44} ${x2},${b.y + H}`;
+      : b.row < a.row
+      ? `M${x1},${a.y} C${x1},${a.y - 44} ${x2},${b.y + H + 44} ${x2},${b.y + H}`
+      : `M${x1},${a.y + H} C${x1},${a.y + H + 44} ${x2},${b.y - 44} ${x2},${b.y}`; // 되돌아갈 노드가 아래 줄
     const cls = hit.count > 0 ? 'loop hit' : 'loop';
     svg.append(s('path', { class: cls, d, 'marker-end': `url(#${markerId})` }, s('title', {}, `${label(l.from)} 실패 → ${label(l.to)} (${l.label})`)));
     if (hit.count > 0) {
@@ -503,14 +517,41 @@ function candidateRow(c, approvalId) {
       ? [h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: act('approve') }, '승인'), ' ', h('button', { type: 'button', disabled: state.busy, onclick: act('reject') }, '거절')]
       : null));
 }
+// 기존 정보 갱신의 변경 후보 한 줄 (지금 값 → 새 값, 출처)
+const FIELD_TEXT = { openHour: '여는 시', closeHour: '닫는 시', hoursText: '운영 시간 글', closedText: '휴관 안내', address: '주소' };
+function updateRow(u, approvalId) {
+  const [cls, label] = CAND_STATE[u.status] ?? ['', u.status];
+  const act = (decision) => () => decide(approvalId, decision);
+  return h('tr', {},
+    h('td', {}, u.placeId),
+    h('td', {}, FIELD_TEXT[u.field] ?? u.field),
+    h('td', {}, `${u.oldValue || '(비어 있음)'} → ${u.newValue}`),
+    h('td', {}, h('span', { class: 'muted' }, u.sourceUrl)),
+    h('td', {}, h('span', { class: `chip ${cls}` }, label)),
+    h('td', {}, u.status === 'pending' && approvalId
+      ? [h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: act('approve') }, '승인'), ' ', h('button', { type: 'button', disabled: state.busy, onclick: act('reject') }, '거절')]
+      : null));
+}
 function pageDb() {
   const p = state.places;
   const f = state.form;
-  const field = (key, label, attrs = {}) => h('label', { class: 'field' }, label, h('input', { value: f[key], ...attrs, oninput: (e) => { f[key] = e.target.value; } }));
-  const approvalOf = (id) => p?.pending.find((x) => x.candidateIds.includes(id))?.approvalId ?? null;
+  const field = (key, label, attrs = {}) => h('label', { class: 'field' }, label, h('input', { value: f[key] ?? '', ...attrs, oninput: (e) => { f[key] = e.target.value; } }));
+  const approvalOf = (id) => p?.pending.find((x) => (x.candidateIds ?? []).includes(id))?.approvalId ?? null;
+  const updateApprovalOf = (id) => p?.pending.find((x) => (x.updateIds ?? []).includes(id))?.approvalId ?? null;
+  const updates = p?.updates ?? [];
   return h('div', {}, h('h2', {}, 'DB · 장소 후보 승인'),
-    h('p', { class: 'muted' }, '에이전트(LLM)는 places에 직접 쓰지 못합니다. 후보 보관소에 올리면 확인자(코드)가 출처·운영 시간·좌표·중복을 검사하고, 사람이 승인한 것만 코드가 places에 반영합니다. 웹 검색이 연결되기 전에는 아래에서 출처를 붙여 직접 올립니다.'),
+    h('p', { class: 'muted' }, '에이전트(LLM)는 places에 직접 쓰지 못합니다. 후보 보관소에 올리면 확인자(코드)가 출처·운영 시간·좌표·중복을 검사하고, 사람이 승인한 것만 코드가 places에 반영합니다. 웹 검색은 서버에 TAVILY_API_KEY가 있을 때만 됩니다.'),
     state.note ? h('p', { class: 'notice' }, state.note) : null,
+    h('div', { class: 'card' }, h('h3', {}, '웹 검색으로 찾기'),
+      h('div', { class: 'form-grid' },
+        field('area', '새 장소: 지역 이름 (예: 동성로)', { maxlength: 40 }),
+        field('refreshIds', '기존 정보 갱신: 장소 id (쉼표로 최대 5곳, 예: J10,J02)', { maxlength: 60 })),
+      h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: submitDiscover }, '새 장소 찾기'), ' ',
+      h('button', { type: 'button', class: 'primary', disabled: state.busy, onclick: submitRefresh }, '기존 정보 확인')),
+    h('h3', {}, '변경 후보 (기존 정보 갱신)'),
+    !p ? h('p', { class: 'muted' }, '불러오는 중…') : updates.length === 0 ? h('p', { class: 'muted' }, '아직 변경 후보가 없습니다.')
+      : h('div', { class: 'table-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, ['장소', '항목', '지금 → 새 값', '출처', '상태', ''].map((t) => h('th', {}, t)))),
+        h('tbody', {}, updates.map((u) => updateRow(u, updateApprovalOf(u.id)))))),
     h('div', { class: 'card' }, h('h3', {}, '후보 직접 올리기 (수동 등록)'),
       h('div', { class: 'form-grid' },
         field('name', '이름', { maxlength: 60 }), field('type', '유형 (outdoor·shade·indoor·exhibit)', { maxlength: 20 }), field('district', '구·군', { maxlength: 20 }),
@@ -617,8 +658,96 @@ function pageAi() {
             h('td', {}, h('span', { class: `chip ${r.ok ? 'ok' : 'fail'}` }, r.ok ? '통과' : '실패'), r.detail ? h('span', { class: 'muted' }, ` ${r.detail}`) : null), h('td', {}, fmtMs(r.ms)))))))]));
 }
 
+// ---------- 에이전트 반복 시험 (scripts/eval_agents.mjs가 터미널마다 남기는 진행 기록) ----------
+const EVAL_AGENTS = [['conductor', '지휘자'], ['course', '코스 설계'], ['mission', '미션 (퀴즈 출제)'], ['chat', '이야기하기'], ['diary', '기록 정리'], ['place_db', '장소 DB 갱신']];
+const EVAL_STATUS = { running: ['실행 중', 'running'], done: ['완료', 'ok'], budget: ['몫 다 씀', 'ok'], quota: ['429로 멈춤', 'fail'], stopped: ['멈춤', 'warn'], stalled: ['5분째 소식 없음', 'warn'], waiting: ['대기', ''] };
+const sec = (ms) => (ms == null ? '-' : `${(ms / 1000).toFixed(1)}초`);
+const pctText = (v) => (v == null ? '-' : `${v}%`);
+
+function agentEvalCard() {
+  const e = state.agentEval;
+  const mode = state.evalMode ?? 'live';
+  const cells = (e?.cells ?? []).filter((c) => (c.mode ?? 'live') === mode);
+  const models = [...new Set(cells.map((c) => c.model))].sort();
+  const cellOf = (agent, model) => cells.find((c) => c.agent === agent && c.model === model);
+  const picked = cells.find((c) => c.file === state.evalCell) ?? null;
+  const head = h('div', { class: 'card-head' }, h('h3', {}, '에이전트 반복 시험 (모델 비교)'),
+    h('span', { class: 'chip' }, e?.source === 'summary' ? '저장된 요약' : '실시간 (5초마다)'),
+    h('div', { class: 'seg' }, [['live', '진짜 LLM'], ['mock', '가짜 LLM']].map(([k, label]) =>
+      h('button', { type: 'button', class: mode === k ? 'primary' : '', onclick: () => { state.evalMode = k; state.evalCell = null; render(true); } }, label))));
+  const intro = h('p', { class: 'muted' }, '모델 하나 × 에이전트 하나를 터미널 하나에서 반복해 돌린 결과입니다. 합격 기준은 모두 코드가 확인합니다 (후보 밖·닫힌 장소, 금칙어, 근거에 없는 정답·숫자, 출처 등). 통과율은 AI 답을 받은 회차 중 합격 비율이고, 괄호는 95% 신뢰구간입니다. 429·5xx처럼 답을 못 받은 회차는 "호출 오류"로 따로 셉니다. "1차 통과"는 AI 첫 답이 되돌이 없이 바로 통과한 비율입니다.');
+  if (!e) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '불러오는 중…'));
+  if (cells.length === 0) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '아직 결과가 없습니다. dev/server에서 scripts/eval_agents.mjs를 실행하면 여기에 나옵니다.'));
+  const usage = models.map((m) => {
+    const cs = cells.filter((c) => c.model === m);
+    const calls = cs.reduce((n, c) => n + c.llmCalls, 0);
+    const budget = cs.reduce((n, c) => n + (c.budget ?? 0), 0);
+    return h('span', { class: 'chip' }, `${m}: AI 호출 ${calls}${budget ? ` / 몫 ${budget}` : ''}`);
+  });
+  const cellView = (c) => {
+    if (!c) return h('td', { class: 'muted' }, '-');
+    const [label, cls] = EVAL_STATUS[c.status] ?? [c.status, 'warn'];
+    return h('td', { style: 'cursor:pointer', onclick: () => { state.evalCell = c.file; render(true); } },
+      h('div', {}, h('span', { class: `chip ${cls}` }, label), h('span', { class: 'muted' }, `${c.done}${c.planned ? `/${c.planned}` : ''}회`)),
+      h('div', {}, h('strong', {}, pctText(c.passRate)), c.ci95 ? h('span', { class: 'muted' }, ` (${c.ci95[0]}~${c.ci95[1]})`) : null, h('span', { class: 'muted' }, ` · 1차 ${pctText(c.firstPassRate)}`)),
+      h('div', { class: 'muted' }, `중앙값 ${sec(c.msMedian)} · 최대 ${sec(c.msMax)}`),
+      h('div', {}, c.failed > 0 ? h('span', { class: 'chip fail' }, `실패 ${c.failed}`) : null, c.infraErrors > 0 ? h('span', { class: 'chip warn' }, `호출 오류 ${c.infraErrors}`) : null, c.retries > 0 ? h('span', { class: 'chip' }, `재시도 ${c.retries}`) : null));
+  };
+  return h('div', { class: 'card' }, head, intro, h('p', {}, usage),
+    h('div', { class: 'table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('th', {}, '에이전트'), models.map((m) => h('th', {}, m)))),
+      h('tbody', {}, EVAL_AGENTS.map(([k, label]) => h('tr', {}, h('td', {}, h('strong', {}, label)), models.map((m) => cellView(cellOf(k, m)))))))),
+    picked ? h('div', { style: 'margin-top:10px' },
+      h('h3', {}, `${EVAL_AGENTS.find(([k]) => k === picked.agent)?.[1] ?? picked.agent} · ${picked.model}`),
+      h('p', { class: 'muted' }, `프롬프트 ${picked.promptVersions ?? '-'} · 시작 ${fmtTime(picked.startedAt)}${picked.endedAt ? ` · 끝 ${fmtTime(picked.endedAt)}` : ''} · AI 호출 ${picked.llmCalls}번 (호출 1번 중앙값 ${sec(picked.llmMsMedian)}) · 조정 문제 ${picked.groups.tuning.passed}/${picked.groups.tuning.total} · 남겨 둔 문제 ${picked.groups.holdout.passed}/${picked.groups.holdout.total}`),
+      h('div', { class: 'table-wrap' }, h('table', {},
+        h('thead', {}, h('tr', {}, ['실패 사유', '호출 에러', '결과 종류', '최근 실패'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, h('tr', {},
+          h('td', {}, picked.failCodes.length ? picked.failCodes.map((x) => h('div', {}, `${x.code} × ${x.count}`)) : '-'),
+          h('td', {}, picked.errorCodes.length ? picked.errorCodes.map((x) => h('div', {}, `${x.code} × ${x.count}`)) : '-'),
+          h('td', {}, picked.outcomes.map((x) => h('div', {}, `${x.code} × ${x.count}`))),
+          h('td', {}, picked.recentFails.length ? picked.recentFails.map((x) => h('div', {}, `${x.caseId} · ${x.code} · ${fmtTime(x.at)}`)) : '-'))))))
+      : h('p', { class: 'muted' }, '칸을 누르면 실패 사유와 최근 실패를 봅니다.'));
+}
+
+// ---------- tool calling 정확도 (scripts/eval_toolcall.mjs가 남긴 결과) ----------
+const ratio = (v) => (v ? `${v.passed}/${v.total}` : '-');
+const callText = (calls) => (calls.length === 0 ? '도구 안 부름' : calls.map((c) => `${c.name ?? c.tool} ${c.args && Object.keys(c.args).length > 0 ? JSON.stringify(c.args) : ''}`.trim()).join(' + '));
+const expectText = (alts) => alts.map(callText).join(' 또는 ');
+
+function toolCallCard() {
+  const t = state.toolEval;
+  const rounds = t?.rounds ?? [];
+  const shown = rounds.find((r) => r.round === state.evalRound) ?? rounds.at(-1);
+  const head = h('div', { class: 'card-head' }, h('h3', {}, 'tool calling 정확도'), rounds.length > 0 ? h('span', { class: 'chip' }, `${rounds.length}/${t.maxRounds}회차`) : null);
+  const intro = h('p', { class: 'muted' }, '하랑이(AI)가 말에 맞는 에이전트 도구를 골랐는지 진짜 LLM으로 시험한 결과입니다. 점수는 답을 받은 문제 중 맞은 비율이고, 에이전트는 실행하지 않습니다. "남겨 둔 문제"는 지시문을 고칠 때 보지 않은 문제입니다.');
+  if (!t) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '불러오는 중…'));
+  if (rounds.length === 0) return h('div', { class: 'card' }, head, intro, h('p', { class: 'muted' }, '아직 시험 결과가 없습니다. dev/server에서 scripts/eval_toolcall.mjs를 실행하면 여기에 나옵니다.'));
+  return h('div', { class: 'card' }, head, intro,
+    h('div', { class: 'table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, ['회차', '점수', '조정 문제', '남겨 둔 문제', '안전', '호출 오류', '모델 · 지시문', '시각', '바꾼 것'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, rounds.map((r) => h('tr', {},
+        h('td', {}, h('button', { type: 'button', class: r.round === shown.round ? 'primary' : '', onclick: () => { state.evalRound = r.round; render(true); } }, `${r.round}회`)),
+        h('td', {}, h('strong', {}, r.summary.score == null ? '-' : `${r.summary.score}점`)),
+        h('td', {}, ratio(r.summary.tuning)), h('td', {}, ratio(r.summary.holdout)),
+        h('td', {}, h('span', { class: `chip ${r.summary.safety.passed === r.summary.safety.total ? 'ok' : 'fail'}` }, ratio(r.summary.safety))),
+        h('td', {}, r.summary.errors > 0 ? h('span', { class: 'chip warn' }, String(r.summary.errors)) : '0'),
+        h('td', {}, `${r.model ?? '-'} · ${r.promptVersion ?? '-'}`), h('td', {}, fmtTime(r.ranAt)), h('td', {}, r.note || '-')))))),
+    h('h3', {}, `${shown.round}회차 문제별 결과`),
+    h('div', { class: 'table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, ['결과', '묶음', '이용자 말', '정답', 'AI가 고른 것'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, [...shown.cases].sort((a, b) => Number(a.ok) - Number(b.ok)).map((c) => h('tr', {},
+        h('td', {}, h('span', { class: `chip ${c.error ? 'warn' : c.ok ? 'ok' : 'fail'}` }, c.error ? '오류' : c.ok ? '통과' : '실패')),
+        h('td', {}, `${c.group === 'holdout' ? '남겨 둔' : '조정'}${c.safety ? ' · 안전' : ''}`),
+        h('td', {}, c.text), h('td', {}, expectText(c.expected)),
+        h('td', {}, c.error ? c.error : `${callText(c.got)}${c.by === 'safety' ? ' (안전 점검 코드)' : c.by === 'guard' ? ' (지시 주입 차단 코드)' : ''}`)))))));
+}
+
 function pageTest() {
-  return h('div', {}, h('h2', {}, '테스트 (시나리오 실행)'),
+  return h('div', {}, h('h2', {}, '테스트'),
+    agentEvalCard(),
+    toolCallCard(),
+    h('h3', {}, '시나리오 실행'),
     h('p', { class: 'muted' }, '가짜 LLM으로 구조도를 따라 도는 시연입니다. 실제 LLM은 부르지 않고 비용은 0원입니다. 토큰 수와 프롬프트도 가짜입니다. 실행하면 시연 유저(가짜)가 에이전트를 쓰는 것으로 기록됩니다.'),
     healthLine(),
     h('div', { class: 'card' }, state.scenarios.map((sc) => h('div', { class: 'scenario' },
@@ -628,16 +757,135 @@ function pageTest() {
     state.detail ? runDetail(state.detail) : null);
 }
 
+// ---------- 전체 흐름 점검 (E2E) ----------
+// 막대 길이는 CSP(style-src 'self') 때문에 style 속성 대신 el.style 값으로 넣는다.
+const E2E_RESULT = { pass: ['ok', '통과'], blocked: ['fail', '막힘'], skipped: ['', '건너뜀'] };
+const fmtKst = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false }) : '-');
+const setKey = (set) => `${set.runId}#${set.setNo}`;
+const stepLabel = (id) => state.e2e?.steps.find((x) => x.id === id)?.label ?? id;
+const timingCells = (t) => [fmtMs(t.avg), fmtMs(t.median), fmtMs(t.p95), fmtMs(t.min), fmtMs(t.max)];
+const styled = (el, props) => { Object.assign(el.style, props); return el; };
+
+function e2eMatrix(e) {
+  const pick = state.e2ePick;
+  return h('div', {}, h('div', { class: 'table-wrap' }, h('table', { class: 'e2e-matrix' },
+    h('thead', {}, h('tr', {}, h('th', {}, '세트'), e.steps.map((st, i) => h('th', { title: st.label }, `${i + 1}`)), h('th', {}, '총 시간'))),
+    h('tbody', {}, e.sets.slice().reverse().map((set) => h('tr', {},
+      h('td', { title: `${set.model} · ${fmtKst(set.startedAt)}` }, `${set.label ?? set.model} #${set.setNo}`),
+      e.steps.map((st) => {
+        const row = set.steps.find((x) => x.step === st.id);
+        if (!row) return h('td', {}, '');
+        const on = Boolean(pick && pick.setKey === setKey(set) && pick.step === st.id);
+        return h('td', {}, h('button', {
+          type: 'button',
+          class: `cell ${row.result}${on ? ' on' : ''}`,
+          title: `${st.label}: ${E2E_RESULT[row.result]?.[1] ?? row.result}${row.reason ? ` (${row.reason})` : ''} · ${fmtMs(row.ms)}`,
+          onclick: () => { state.e2ePick = on ? null : { setKey: setKey(set), step: st.id }; render(true); },
+        }, row.result === 'skipped' ? '–' : fmtMs(row.ms)));
+      }),
+      h('td', {}, h('span', { class: `chip ${set.fullPass ? 'ok' : 'fail'}` }, fmtMs(set.ms)))))))),
+    h('p', { class: 'muted' }, '열 번호는 아래 "단계별 시간" 표의 순서입니다. 초록은 통과, 빨강은 막힘, 회색은 앞 단계가 막혀 건너뜀입니다. 칸을 누르면 요청별 시간, 오류, 키 전환, 연결된 에이전트 실행이 나옵니다.'));
+}
+
+function e2eTimeline(e) {
+  const max = Math.max(1, ...e.sets.map((s) => s.ms ?? 0));
+  return h('div', { class: 'e2e-timeline' }, e.sets.slice().reverse().map((set) => h('div', { class: 'tl-row' },
+    h('span', { class: 'tl-label' }, `#${set.setNo}`),
+    h('div', { class: 'tl-track' }, styled(h('div', { class: 'tl-bar' }, set.steps.filter((r) => r.ms).map((r) => {
+      const i = Math.max(0, e.steps.findIndex((x) => x.id === r.step));
+      return styled(h('span', { class: `tl-seg tl-c${i % 15}${r.result === 'blocked' ? ' blocked' : ''}`, title: `${stepLabel(r.step)} ${fmtMs(r.ms)}${r.reason ? ` · ${r.reason}` : ''}` }), { flex: `${r.ms} 0 0` });
+    })), { width: `${((set.ms ?? 0) / max) * 100}%` })),
+    h('span', { class: 'tl-ms' }, fmtMs(set.ms)))),
+    h('p', { class: 'muted' }, '막대 하나가 세트 하나입니다. 색 조각이 단계(순서대로)이고, 빨간 테두리 빗금이 막힌 단계입니다. 조각에 마우스를 올리면 단계 이름과 시간이 나옵니다.'));
+}
+
+function e2eDetail(e) {
+  const p = state.e2ePick;
+  const set = p && e.sets.find((x) => setKey(x) === p.setKey);
+  const row = set?.steps.find((x) => x.step === p.step);
+  if (!row) return null;
+  const [cls, word] = E2E_RESULT[row.result] ?? ['', row.result];
+  return h('div', { class: 'card' },
+    h('div', { class: 'card-head' }, h('h3', {}, `세트 #${set.setNo} · ${stepLabel(row.step)}`), h('span', { class: `chip ${cls}` }, word), row.reason ? h('span', { class: 'chip fail' }, row.reason) : null),
+    h('p', { class: 'muted' }, `${fmtKst(row.startedAt)} → ${fmtKst(row.endedAt)} · ${fmtMs(row.ms)} · 모델 ${set.model}`),
+    row.detail ? textDetails(row.detail, true) : null,
+    h('h4', {}, '요청별 시간'),
+    table(['요청', '시간', 'HTTP', '오류'], row.calls.map((c) => [c.label, fmtMs(c.ms), c.status == null ? '-' : String(c.status), c.error ?? '-']), '요청이 없습니다 (건너뛴 단계).'),
+    h('h4', {}, '키 전환'),
+    table(['키·모델', '성공', '실패', '마지막 오류'], (row.keyDelta ?? []).map((k) => [k.label, String(k.successes), String(k.failures), k.lastCode ?? '-']), row.keys?.after ? '이 단계에서는 LLM 키를 쓰지 않았습니다.' : '키 상태를 읽지 못했습니다 (서버 .env의 ADMIN_DEV_OPEN=true 확인).'),
+    h('h4', {}, '연결된 에이전트 실행'),
+    row.runs.length === 0 ? h('p', { class: 'muted' }, '이 시간대에 시작한 에이전트 실행 기록이 없습니다.') : row.runs.map((r) => h('div', { class: 'e2e-run' },
+      h('p', {}, h('strong', {}, titleOf(r.agent)), ' ', h('span', { class: `chip ${r.outcome === 'normal' ? 'ok' : r.outcome ? 'warn' : ''}` }, r.outcome ?? '진행 중'), r.fallbackReason ? h('span', { class: 'chip fail' }, r.fallbackReason) : null, h('span', { class: 'muted' }, ` ${fmtMs(r.ms)} `),
+        r.id ? h('button', { type: 'button', onclick: () => { location.hash = '#/test'; selectRun(r.id); } }, '실행 상세') : null),
+      r.failedNodes.length ? h('p', { class: 'notice' }, `실패한 노드: ${r.failedNodes.map((f) => `${f.node}(${f.reasonCode ?? f.verdict})`).join(', ')}`) : null,
+      table(['노드', '종류', '시간', '판정', '모델'], r.nodes.map((n) => [n.node, KIND[n.kind] ?? n.kind, fmtMs(n.ms), n.verdict ?? '-', n.model ?? '-']), '노드 기록이 없습니다.'))));
+}
+
+// 실행기가 지금 돌리고 있는 세트: 단계마다 칸이 채워지고, 지금 도는 단계는 파란 테두리로 깜빡인다
+function e2eLiveCard(e) {
+  const lv = e.live;
+  if (!lv) return null;
+  if (lv.done) return h('p', { class: 'muted' }, `마지막 실행(${lv.label ?? lv.model})이 끝났습니다 · ${fmtKst(lv.updatedAt)}`);
+  const cur = lv.current;
+  const since = cur ? Math.round((Date.now() - Date.parse(cur.startedAt)) / 1000) : null;
+  return h('div', { class: 'card live-card' },
+    h('div', { class: 'card-head' }, h('h3', {}, h('span', { class: 'dot' }), `진행 중 · ${lv.label ?? lv.model} 세트 ${lv.setNo}/${lv.totalSets}`),
+      lv.stale ? h('span', { class: 'chip warn' }, '10분 넘게 변화 없음 (실행기가 멈췄을 수 있음)') : h('span', { class: 'muted' }, `갱신 ${fmtKst(lv.updatedAt)}`)),
+    h('p', {}, cur ? `지금 단계: ${stepLabel(cur.step)} · ${since}초째` : '다음 단계 준비 중'),
+    h('div', { class: 'live-steps' }, e.steps.map((st, i) => {
+      const row = lv.steps.find((x) => x.step === st.id);
+      const running = cur?.step === st.id;
+      const cls = running ? 'running' : row ? row.result : 'pending';
+      const text = running ? `${since}s` : row ? (row.result === 'skipped' ? '–' : fmtMs(row.ms)) : '·';
+      return h('div', { class: `live-step ${cls}`, title: `${st.label}${row?.reason ? ` · ${row.reason}` : ''}` }, h('div', { class: 'live-no' }, String(i + 1)), h('div', {}, text));
+    })));
+}
+
+function pageE2e() {
+  const e = state.e2e;
+  const head = h('div', {}, h('div', { class: 'card-head' }, h('h2', {}, '전체 흐름 점검 (E2E)'), h('button', { type: 'button', onclick: refreshPage }, '새로 읽기')),
+    h('p', { class: 'muted' }, '이 화면은 3초마다 새로 읽습니다. 회원가입 → 첫만남 → 첫설정 → 길찾기 → 이야기 → 테마·동행자 코스 → 길찾기 → 미션 3종 → 카드 → 비밀번호 변경 → 아이디 찾기 → 비밀번호 찾기 → 탈퇴를 실제 서버로 돌린 결과입니다. 실행: dev/server에서 node --env-file=.env scripts/e2e_full_flow.mjs --sets 10 (로컬 Supabase 전용). 시각은 한국 시간입니다.'));
+  if (!e) return h('div', {}, head, h('p', { class: 'muted' }, '불러오는 중…'));
+  if (e.sets.length === 0) return h('div', {}, head, e2eLiveCard(e), h('p', { class: 'notice' }, '아직 끝난 세트가 없습니다. 실행기를 돌리면 E2E_RESULTS_DIR(기본 dev/server/e2e_results)에 기록이 쌓입니다.'));
+  const t = e.totals;
+  const notes = [...new Set(e.sets.map((s) => s.note).filter(Boolean))];
+  return h('div', {}, head,
+    notes.map((n) => h('p', { class: 'notice' }, n)),
+    e.badLines ? h('p', { class: 'notice' }, `읽지 못한 기록 ${e.badLines}줄이 있습니다.`) : null,
+    e2eLiveCard(e),
+    h('div', { class: 'kpis' },
+      kpi('세트', num(t.sets), `${e.files.length}개 파일`),
+      kpi('끝까지 통과', `${t.fullPass}/${t.sets}`, pct(t.sets ? t.fullPass / t.sets : null), t.fullPass < t.sets ? 'bad' : ''),
+      kpi('세트 평균 시간', fmtMs(t.setTime.avg), `중앙값 ${fmtMs(t.setTime.median)} · p95 ${fmtMs(t.setTime.p95)} · 최대 ${fmtMs(t.setTime.max)}`),
+      kpi('처음 막힌 단계', t.firstBlock[0] ? stepLabel(t.firstBlock[0].step) : '없음', t.firstBlock.map((f) => `${stepLabel(f.step)} ${f.count}세트`).join(' · ') || '모든 세트 통과', t.firstBlock.length ? 'bad' : '')),
+    h('div', { class: 'card' }, h('h3', {}, '단계 × 세트'), e2eMatrix(e)),
+    e2eDetail(e),
+    h('div', { class: 'card' }, h('h3', {}, '막힌 지점 순위'),
+      table(['단계', '이유', '횟수', '처음 세트', '처음 시각', '평균 시간'], e.blockers.map((b) => [stepLabel(b.step), b.reason, num(b.count), `#${b.firstSet}`, fmtKst(b.firstAt), fmtMs(b.avgMs)]), '막힌 단계가 없습니다.')),
+    h('div', { class: 'card' }, h('h3', {}, '단계별 시간'),
+      table(['#', '단계', '통과', '막힘', '건너뜀', '통과율', '평균', '중앙값', 'p95', '최소', '최대', '통과 평균', '막힘 평균'],
+        e.byStep.map((r, i) => [String(i + 1), r.label, num(r.pass), num(r.blocked), num(r.skipped), rateChip(r.passRate), ...timingCells(r.time), fmtMs(r.timePass.avg), fmtMs(r.timeBlocked.avg)]), '기록이 없습니다.'),
+      h('details', {}, h('summary', {}, '단계 안 요청별 시간'),
+        table(['단계', '요청', '횟수', '평균', '중앙값', 'p95', '최소', '최대'], e.byStep.flatMap((r) => r.calls.map((c) => [r.label, c.label, num(c.n), ...timingCells(c)])), '요청 기록이 없습니다.'))),
+    h('div', { class: 'cols' },
+      h('div', { class: 'card' }, h('h3', {}, '느린 단계 (p95)'), table(['단계', 'p95', '평균'], e.slowest.map((x) => [x.label, fmtMs(x.p95), fmtMs(x.avg)]), '기록이 없습니다.')),
+      h('div', { class: 'card' }, h('h3', {}, '모델별'), table(['모델', '세트', '흐름 통과율', '단계 정확도', '세트 평균'], e.byModel.map((m) => [m.model, num(m.sets), rateChip(m.flowPassRate), rateChip(m.stepAccuracy), fmtMs(m.setTime.avg)]), '기록이 없습니다.'))),
+    h('div', { class: 'card' }, h('h3', {}, '세트별 타임라인'), e2eTimeline(e)),
+    h('div', { class: 'card' }, h('h3', {}, '키 전환 기록'),
+      h('p', { class: 'muted' }, '단계 중에 실패가 늘어난 키입니다. 429(쿼터 초과) 등으로 실패하면 그 키를 쉬게 하고 다음 키로 넘어갑니다.'),
+      table(['세트', '단계', '시각', '키·모델', '실패', '성공', '오류'], e.keyEvents.map((k) => [`#${k.setNo}`, stepLabel(k.step), fmtKst(k.at), k.label, String(k.failures), String(k.successes), k.lastCode ?? '-']), '키 실패가 없었습니다.')));
+}
+
 function route() {
   const [page, key] = location.hash.replace(/^#\/?/, '').split('/');
-  const known = ['dashboard', 'agents', 'db', 'status', 'ai', 'test'].includes(page) ? page : 'agents';
+  const known = ['dashboard', 'agents', 'db', 'status', 'ai', 'test', 'e2e'].includes(page) ? page : 'agents';
   return { page: known, key: known === 'agents' && key && state.graphs?.[key] ? key : null };
 }
 
 function render(force = false) {
   const { page, key } = route();
   const tick = page === 'agents' && !key ? Math.floor(Date.now() / 5000) : 0; // "n분 전" 글자를 가끔 새로 그린다
-  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
+  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.agentEval, state.evalMode, state.evalCell, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.e2e, state.e2ePick, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('active', a.dataset.page === page);
@@ -648,7 +896,7 @@ function render(force = false) {
   else if (state.auth === 'closed') content = pageClosed();
   else if (state.error) content = h('p', { class: 'notice' }, state.error);
   else if (!state.graphs) content = h('p', { class: 'muted' }, '불러오는 중…');
-  else content = page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, status: pageStatus, ai: pageAi, test: pageTest }[page]();
+  else content = page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, status: pageStatus, ai: pageAi, test: pageTest, e2e: pageE2e }[page]();
   main.replaceChildren(content);
 }
 
@@ -668,17 +916,30 @@ async function loadStats(force = false) {
   render(true);
 }
 
+// 전체 흐름 점검은 실행기가 도는 동안 계속 바뀌므로 3초마다 다시 읽는다 (화면이 E2E 페이지일 때만)
+async function loadE2e() {
+  if (Date.now() - state.e2eAt < 3000) return;
+  state.e2eAt = Date.now();
+  try {
+    state.e2e = await api('e2e');
+  } catch (err) {
+    if (!needLogin(err)) state.note = explain(err);
+  }
+}
+
 // ---------- AI·승인 동작 ----------
 async function refreshPage() {
   const { page } = route();
   try {
     if (page === 'ai') [state.ai, state.golden] = await Promise.all([api('ai/status'), api('golden')]);
+    if (page === 'test') [state.toolEval, state.agentEval] = await Promise.all([api('toolcall-eval'), api('agent-eval/live')]);
     if (page === 'db') state.places = await api('place-db/candidates');
     if (page === 'status') {
       [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
       state.ruleStatus = await api('rule-status').catch(() => ({ error: true })); // 날씨를 못 읽어도 장소 상태 화면은 보인다
     }
     if (page === 'dashboard') await loadStats(true);
+    if (page === 'e2e') state.e2e = await api('e2e');
   } catch (err) {
     if (!needLogin(err)) state.note = explain(err);
   }
@@ -702,7 +963,7 @@ async function runGoldenSet(mode) {
   catch (err) { state.note = err.body?.error === 'NO_AI_KEY' ? 'AI 키가 없어서 진짜 LLM으로는 실행할 수 없습니다.' : explain(err); }
   state.busy = false; render(true);
 }
-const CODE_TEXT = { NO_SOURCE: '출처 주소가 https가 아닙니다', SOURCE_NOT_FOUND: '출처를 찾지 못했습니다', BAD_HOURS: '운영 시간이 맞지 않습니다', OUT_OF_AREA: '좌표가 대구 중구 범위 밖입니다', DUPLICATE: '이미 있는 이름입니다', BAD_FIELDS: '입력이 비었거나 형식이 맞지 않습니다' };
+const CODE_TEXT = { NO_SOURCE: '출처 주소가 https가 아닙니다', SOURCE_NOT_FOUND: '출처를 찾지 못했습니다', BAD_HOURS: '운영 시간이 맞지 않습니다', OUT_OF_AREA: '좌표가 대구 중구 범위 밖입니다', DUPLICATE: '이미 있는 이름입니다', BAD_FIELDS: '입력이 비었거나 형식이 맞지 않습니다', WEB_SEARCH_NOT_CONFIGURED: '서버에 웹 검색 키(TAVILY_API_KEY)가 없습니다', NO_SEARCH_RESULT: '웹 검색 결과가 없습니다', NO_UPDATE_STORE: '변경 후보 저장소가 없습니다' };
 async function submitManual() {
   const f = state.form;
   const num = (v) => (String(v).trim() === '' ? null : Number(v));
@@ -715,6 +976,18 @@ async function submitManual() {
   state.busy = false;
   await refreshPage();
 }
+const PLACE_DB_RESULT = { waiting_approval: '찾은 것을 아래 목록에 올렸습니다. 승인하거나 거절하세요.', no_change: '바뀐 정보를 찾지 못했습니다.', discarded: '찾은 후보가 확인자(코드)를 통과하지 못해 폐기했습니다.' };
+async function runPlaceDb(path, body) {
+  state.busy = true; state.note = null; render(true);
+  try {
+    const out = await post(path, body);
+    state.note = out.ok === false ? `하지 못했습니다: ${CODE_TEXT[out.reason] ?? out.reason ?? '이유 미상'}` : (PLACE_DB_RESULT[out.status] ?? out.status);
+  } catch (err) { state.note = err.status === 400 ? '입력을 확인해 주세요.' : err.status === 404 ? '그 id의 장소가 없습니다.' : explain(err); }
+  state.busy = false;
+  await refreshPage();
+}
+const submitDiscover = () => runPlaceDb('place-db/discover', { area: String(state.form.area ?? '').trim() });
+const submitRefresh = () => runPlaceDb('place-db/refresh', { placeIds: String(state.form.refreshIds ?? '').split(',').map((x) => x.trim()).filter(Boolean) });
 async function decide(approvalId, decision) {
   state.busy = true; state.note = null; render(true);
   try { await post('place-db/decide', { approvalId, decision }); state.note = decision === 'approve' ? '승인했습니다. 코드가 places에 반영했습니다. 상태는 미확인이라 추천에 나오지 않아요. 확인한 뒤 [장소 상태] 탭에서 운영으로 바꿔 주세요.' : '거절해서 보류했습니다.'; }
@@ -765,6 +1038,11 @@ async function poll() {
     state.presence = presence;
     if (state.userId && !presence.users.some((u) => u.id === state.userId)) state.userId = null; // 접속 목록에서 사라진 사람은 선택을 푼다
     if (route().page === 'dashboard') loadStats();
+    if (route().page === 'test' && Date.now() - (state.agentEvalAt ?? 0) >= 5000) { // 에이전트 반복 시험 표는 5초마다
+      state.agentEvalAt = Date.now();
+      state.agentEval = await api('agent-eval/live').catch(() => state.agentEval);
+    }
+    if (route().page === 'e2e') loadE2e();
     if (state.runId) state.detail = (await api(`runs/${state.runId}`).catch(() => null))?.run ?? null;
     if (state.error && state.error.startsWith('서버')) state.error = null;
   } catch (err) {

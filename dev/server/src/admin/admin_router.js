@@ -5,10 +5,13 @@ import { describeRun } from './run_view.js';
 import { SCENARIOS, runScenario, DEMO_DELAY_MS } from './scenarios.js';
 import { checkConsistency } from './run_reader.js';
 import { computeStats, parseRange, sinceOf } from './stats.js';
+import { computeE2eStats, readE2eLive, readE2eSets } from './e2e_stats.js';
 import { describeUsers, restoreUsersFromRuns, DEMO_PREFIX } from './user_status.js';
 import { sameOriginOnly } from './admin_guard.js';
 import { sessionCookie, clearedCookie } from './admin_session.js';
 import { isPlaceId, isPlaceStatus, OPERATOR } from './place_status.js';
+import { readRounds, MAX_ROUNDS } from '../agents/orchestrator/eval/store.js';
+import { readLive, readSummary } from '../agents/eval/agent_eval.js';
 
 // 관리자 화면(/admin)의 정적 페이지와 JSON API. 읽기 전용이다 (시나리오 실행만 기록을 만든다).
 //   화면 파일(html·js·css)은 로그인 없이 내려 준다 (안에 비밀 값이 없다). /api/* 는 guard를 통과해야 한다.
@@ -26,7 +29,7 @@ const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이�
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
-export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, delayMs = DEMO_DELAY_MS, now = Date.now }) {
+export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, e2eDir = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
   const router = express.Router();
   const active = new Map(); // runId → run (아직 안 끝난 시나리오)
   let demoSeq = 0;
@@ -125,7 +128,7 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
   });
 
   router.get('/api/place-db/candidates', async (req, res) => {
-    res.json({ candidates: ai.candidates ? await ai.candidates.list() : [], pending: ai.placeDb?.pendingList() ?? [] });
+    res.json({ candidates: ai.candidates ? await ai.candidates.list() : [], updates: ai.updates ? await ai.updates.list() : [], pending: ai.placeDb?.pendingList() ?? [] });
   });
   // 수동 등록: 운영자가 출처를 붙여 올린 후보. LLM 없이 확인자(코드)와 보관, 사람 승인을 거친다.
   router.post('/api/place-db/manual', json, async (req, res) => {
@@ -140,6 +143,16 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
     const area = req.body?.area;
     if (!ai.placeDb || typeof area !== 'string' || area.length === 0 || area.length > 40) return bad(res);
     res.json(await ai.placeDb.discover({ area }));
+  });
+  // 기존 정보 갱신: 고른 장소(최대 5곳)를 웹 검색으로 확인해 바뀐 값을 변경 후보로 올린다. 반영은 사람 승인 뒤.
+  router.post('/api/place-db/refresh', json, async (req, res) => {
+    const ids = req.body?.placeIds;
+    if (!ai.placeDb?.refresh || !ai.loadPlaces || !Array.isArray(ids) || ids.length === 0 || ids.length > 5 || !ids.every((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(x))) return bad(res);
+    const loaded = await ai.loadPlaces();
+    if (!loaded.ok) return res.status(503).json({ error: 'PLACES_UNAVAILABLE' });
+    const places = ids.map((id) => loaded.places.find((p) => p.id === id)).filter(Boolean);
+    if (places.length === 0) return res.status(404).json({ error: 'NO_PLACE' });
+    res.json(await ai.placeDb.refresh({ places }));
   });
   router.post('/api/place-db/decide', json, async (req, res) => {
     const { approvalId, decision, reason } = req.body ?? {};
@@ -177,6 +190,19 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
     }
   });
 
+  // tool calling 정확도: scripts/eval_toolcall.mjs가 남긴 회차 목록 (읽기만 한다).
+  router.get('/api/toolcall-eval', async (req, res) => {
+    res.json({ rounds: await toolcallEval(), maxRounds: MAX_ROUNDS });
+  });
+
+  // 에이전트 반복 시험 (scripts/eval_agents.mjs): 터미널마다 남기는 진행 기록을 읽어 모델 × 에이전트 표로 낸다 (읽기만 한다).
+  //   진행 기록(eval_runs/)이 없으면(배포 서버) 저장소에 올린 요약(admin/data/agent_eval.json)을 낸다.
+  router.get('/api/agent-eval/live', async (req, res) => {
+    const live = await agentEval().catch(() => ({ cells: [] }));
+    if (live.cells.length > 0) return res.json({ source: 'live', ...live });
+    res.json({ source: 'summary', ...(await agentEvalSummary()) });
+  });
+
   // 골든셋: mock은 가짜 LLM(비용 0원), live는 진짜 LLM(호출 비용이 든다. 키가 있어야 한다).
   router.get('/api/golden', (req, res) => {
     res.json({ last: lastGolden, canLive: Boolean(ai.pool) });
@@ -210,6 +236,15 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
     const runs = await reader.listForStats({ since: sinceOf(range, now()), limit: 1000 });
     const stats = computeStats(runs, { now: now(), range, limits, staleAfterMs });
     res.json({ ...stats, capped: runs.length >= 1000, store: storeKind });
+  });
+
+  // 전체 흐름 점검(E2E): scripts/e2e_full_flow.mjs가 e2eDir에 남긴 jsonl을 읽어 단계별 통과·막힘·시간을 낸다.
+  //   단계 시간대에 시작한 에이전트 실행 기록을 이어 붙여, 어느 노드에서 왜 실패했는지 함께 보여 준다.
+  router.get('/api/e2e', async (req, res) => {
+    const { sets, badLines, files } = await readE2eSets(e2eDir);
+    const since = sets[0]?.startedAt ?? null;
+    const runs = since ? await reader.listForStats({ since, limit: 1000 }) : [];
+    res.json({ dir: e2eDir ? 'set' : null, files, badLines, live: await readE2eLive(e2eDir, { now: now() }), ...computeE2eStats(sets, { runs }) });
   });
 
   // 승인 대기: 장소 DB 갱신 후보 (미션 출제 검수와 주의 장소 설명 검수는 아직 없다)

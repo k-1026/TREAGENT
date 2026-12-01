@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
-// 에이전트가 쓰는 저장소 모음: 도장 장부, 제출 결과, 일기, 카드, 장소 후보.
+// 에이전트가 쓰는 저장소 모음: 도장 장부, 제출 결과, 일기, 카드, 장소 후보, 장소 변경 후보(기존 정보 갱신).
 // DB 판(createPgGameStores)과 서버 메모리 판(createMemoryGameStores)이 같은 모양이다. DATABASE_URL이 없으면 메모리 판을 쓴다.
-// 테이블: dev/supabase/migrations/create_agent_game_tables.sql. 도장·제출·일기·카드는 추가만 한다.
+// 테이블: dev/supabase/migrations/create_agent_game_tables.sql, create_place_updates.sql. 도장·제출·일기·카드는 추가만 한다.
 // 좌표, 사진·영수증 원본은 저장하지 않는다 (사진은 해시만).
 
 export function createMemoryGameStores() {
@@ -12,6 +12,8 @@ export function createMemoryGameStores() {
   const cards = [];
   const candidates = new Map();
   const places = []; // 반영된 장소 (메모리 판에서는 places 표 대신 여기에 쌓는다)
+  const updates = new Map();
+  const updatesApplied = []; // 반영된 변경 (메모리 판에서는 places를 고치지 않고 여기에 쌓는다)
   return {
     kind: 'memory',
     stamp: {
@@ -43,12 +45,27 @@ export function createMemoryGameStores() {
     },
     placesApplied: places,
     async applyToPlaces(c) { places.push(c); },
+    updates: {
+      async add(u) { const id = randomUUID(); updates.set(id, { ...u, id, status: 'pending', statusReason: null, createdAt: new Date().toISOString() }); return id; },
+      async get(id) { return updates.get(id) ?? null; },
+      async setStatus(id, status, reason = null) { const u = updates.get(id); if (u) Object.assign(u, { status, statusReason: reason }); },
+      async list() { return [...updates.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100); },
+    },
+    updatesApplied,
+    async applyUpdate(u) { updatesApplied.push(u); },
   };
 }
 
 const rowToCandidate = (r) => ({
   id: r.id, name: r.name, type: r.type, district: r.district, sourceUrl: r.source_url, lat: r.lat, lng: r.lng,
   openHour: r.open_hour, closeHour: r.close_hour, caution: r.caution, status: r.status, statusReason: r.status_reason, createdAt: r.created_at,
+});
+
+// 기존 정보 갱신으로 고칠 수 있는 항목 → places 열 (agents/place_db/agent.js UPDATE_FIELDS와 같다). 그 밖은 반영하지 않는다.
+const UPDATE_COLUMNS = Object.freeze({ openHour: ['open_hour', 'hour'], closeHour: ['close_hour', 'hour'], hoursText: ['hours_text', 'text'], closedText: ['closed_text', 'text'], address: ['address', 'text'] });
+const rowToUpdate = (r) => ({
+  id: r.id, placeId: r.place_id, field: r.field, oldValue: r.old_value, newValue: r.new_value, sourceUrl: r.source_url,
+  status: r.status, statusReason: r.status_reason, createdAt: r.created_at,
 });
 
 // places.type은 ('outdoor','shade','indoor','exhibit')만 허용한다. 모르는 값이면 반영하지 않고 사람이 고치게 한다.
@@ -91,6 +108,22 @@ export function createPgGameStores({ query }) {
       async get(id) { const r = (await query('select * from public.place_candidates where id = $1', [id]))[0]; return r ? rowToCandidate(r) : null; },
       async setStatus(id, status, reason = null) { await query('update public.place_candidates set status = $2, status_reason = $3, updated_at = now() where id = $1', [id, status, reason]); },
       async list() { return (await query('select * from public.place_candidates order by created_at desc limit 100')).map(rowToCandidate); },
+    },
+    updates: {
+      async add(u) {
+        const rows = await query('insert into public.place_updates (place_id, field, old_value, new_value, source_url) values ($1, $2, $3, $4, $5) returning id', [u.placeId, u.field, u.oldValue ?? null, u.newValue, u.sourceUrl]);
+        return rows[0].id;
+      },
+      async get(id) { const r = (await query('select * from public.place_updates where id = $1', [id]))[0]; return r ? rowToUpdate(r) : null; },
+      async setStatus(id, status, reason = null) { await query('update public.place_updates set status = $2, status_reason = $3, updated_at = now() where id = $1', [id, status, reason]); },
+      async list() { return (await query('select * from public.place_updates order by created_at desc limit 100')).map(rowToUpdate); },
+    },
+    // 사람이 승인한 변경만 이 함수로 places에 들어간다. 열 이름은 코드의 목록에서만 고른다 (SQL에 이용자 값이 섞이지 않는다).
+    async applyUpdate(u) {
+      const col = UPDATE_COLUMNS[u.field];
+      if (!col) throw Object.assign(new Error('BAD_FIELD'), { code: 'BAD_FIELD' });
+      const value = col[1] === 'hour' ? Number(u.newValue) : u.newValue;
+      await query(`update public.places set ${col[0]} = $1, updated_at = now() where id = $2`, [value, u.placeId]);
     },
     // 사람이 승인한 후보만 이 함수로 places에 들어간다. 새 장소는 status='unknown'으로 넣어 담당자가 확인한 뒤 open으로 바꾼다.
     async applyToPlaces(c) {

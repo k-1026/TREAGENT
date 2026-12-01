@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRAPHS } from '../src/admin/agent_graphs.js';
 
-test('에이전트 구조도 8개가 있다 (미션은 퀴즈·인증샷·영수증 3종)', () => {
-  assert.deepEqual(Object.keys(GRAPHS).sort(), ['card', 'chat', 'course', 'diary', 'mission_photo', 'mission_quiz', 'mission_receipt', 'place_db']);
+test('에이전트 구조도 9개가 있다 (미션 3종, 장소 DB 갱신 2종)', () => {
+  assert.deepEqual(Object.keys(GRAPHS).sort(), ['card', 'chat', 'course', 'diary', 'mission_photo', 'mission_quiz', 'mission_receipt', 'place_db', 'place_db_update']);
 });
 
 test('모든 화살표와 되돌이가 같은 그래프의 노드를 가리킨다', () => {
@@ -23,10 +23,15 @@ test('노드 종류는 llm, code, human 중 하나다', () => {
   }
 });
 
-test('코스 설계는 노드 9개와 되돌이 3개를 갖는다 (course_agent_design_v1.md 4-2장)', () => {
+test('코스 설계는 준비 → 테마 AI 3개(하나만 실행) → 순서 → 확인이고, 거부되면 그 테마 AI로 돌아간다', () => {
   const g = GRAPHS.course;
-  assert.equal(g.nodes.length, 9);
-  assert.deepEqual(g.loops.map((l) => `${l.from}→${l.to}`), ['checker→planner', 'validator→writer', 'judge→writer']);
+  assert.deepEqual(g.nodes.map((x) => x.id), ['prepare', 'history', 'culture', 'nature', 'order', 'checker', 'substitute']);
+  for (const t of ['history', 'culture', 'nature']) {
+    assert.ok(g.edges.some((e) => e.from === 'prepare' && e.to === t), t);
+    assert.ok(g.edges.some((e) => e.from === t && e.to === 'order'), t);
+    assert.ok(g.loops.some((l) => l.from === 'checker' && l.to === t), t);
+  }
+  assert.ok(!g.nodes.some((x) => ['judge', 'researcher', 'writer'].includes(x.id))); // 평가자·연구자·작성자 없음
   assert.ok(g.loops.every((l) => l.exhaustTo === 'substitute'));
 });
 
@@ -48,10 +53,18 @@ test('모든 노드는 화살표로 이어지거나, 되돌이의 소진 노드�
 
 const MISSION = ['mission_quiz', 'mission_photo', 'mission_receipt'];
 
-test('미션 3종은 앞부분(도착 확인 ~ 종류 고르기)이 같다', () => {
-  const front = (k) => GRAPHS[k].nodes.slice(0, 5).map((n) => n.id);
-  assert.deepEqual(front('mission_quiz'), ['arrive', 'explain', 'explain_check', 'explain_review', 'pick_kind']);
-  for (const k of MISSION) assert.deepEqual(front(k), front('mission_quiz'), k);
+test('미션 3종은 도착 확인·종류 고르기(코드)로 시작하고, 퀴즈만 근거 조회·출제(AI)가 있으며, LLM 검토 노드가 없다', () => {
+  for (const k of MISSION) {
+    assert.deepEqual(GRAPHS[k].nodes.slice(0, 2).map((n) => [n.id, n.kind]), [['arrive', 'code'], ['pick_kind', 'code']], k);
+    assert.ok(!GRAPHS[k].nodes.some((n) => /review|explain|generate/.test(n.id)), k);
+  }
+  assert.deepEqual(GRAPHS.mission_quiz.nodes.slice(2, 5).map((n) => [n.id, n.kind]), [['lookup', 'code'], ['quiz_make', 'llm'], ['task', 'code']]);
+  assert.equal(GRAPHS.mission_photo.nodes[2].id, 'task');
+});
+
+test('하랑이 카드는 이미지 생성 하나만 LLM이다 (프롬프트는 코드 틀, 검토·검증 없음)', () => {
+  const llm = GRAPHS.card.nodes.filter((x) => x.kind === 'llm').map((x) => x.id);
+  assert.deepEqual(llm, ['image']);
 });
 
 test('미션 3종은 한 묶음(미션)이고, 다른 에이전트는 묶음이 없다', () => {
@@ -59,9 +72,9 @@ test('미션 3종은 한 묶음(미션)이고, 다른 에이전트는 묶음이 
   for (const k of ['course', 'chat', 'diary', 'card', 'place_db']) assert.equal(GRAPHS[k].group, undefined, k);
 });
 
-test('도움말: 퀴즈는 힌트(LLM), 인증샷·영수증은 다시 보기(코드, LLM 호출 없음)이고 흐름 화살표에는 없다', () => {
+test('도움말: 퀴즈는 힌트, 인증샷·영수증은 다시 보기이고 모두 코드(LLM 호출 없음)이며 흐름 화살표에는 없다', () => {
   const helpOf = (k) => GRAPHS[k].nodes.filter((n) => n.optional);
-  assert.deepEqual(helpOf('mission_quiz').map((n) => [n.id, n.kind]), [['hint', 'llm']]);
+  assert.deepEqual(helpOf('mission_quiz').map((n) => [n.id, n.kind]), [['hint', 'code']]);
   for (const k of ['mission_photo', 'mission_receipt']) assert.deepEqual(helpOf(k).map((n) => [n.id, n.kind]), [['replay', 'code']], k);
   for (const k of MISSION) {
     const [help] = helpOf(k);
@@ -69,13 +82,13 @@ test('도움말: 퀴즈는 힌트(LLM), 인증샷·영수증은 다시 보기(�
   }
 });
 
-test('종류마다 제출 점검과 판정 설명이 다르다 (EXIF 제거, 결제 정보 가림, 글 채점)', () => {
-  const note = (k, id) => GRAPHS[k].nodes.find((n) => n.id === id).note;
-  assert.match(note('mission_photo', 'submit_check'), /EXIF/);
-  assert.match(note('mission_receipt', 'submit_check'), /결제 정보/);
-  assert.match(note('mission_quiz', 'judge'), /채점/);
-  assert.match(note('mission_photo', 'judge'), /이미지/);
-  assert.match(note('mission_receipt', 'judge'), /이미지/);
+test('종류마다 과제 확인이 다르다: 퀴즈는 코드 채점, 인증샷은 Gemini 사진 판정, 영수증은 Gemini 글자 읽기', () => {
+  const node = (k, id) => GRAPHS[k].nodes.find((n) => n.id === id);
+  assert.match(node('mission_photo', 'submit_check').note, /EXIF/);
+  assert.match(node('mission_receipt', 'submit_check').note, /결제 정보/);
+  assert.deepEqual([node('mission_quiz', 'grade').kind, node('mission_photo', 'judge').kind, node('mission_receipt', 'read').kind], ['code', 'llm', 'llm']);
+  assert.match(node('mission_photo', 'judge').note, /포즈/);
+  assert.match(node('mission_receipt', 'read').note, /글자/);
 });
 
 test('미션의 되돌이는 모두 폴백으로 소진되고, 판정 확인 불통과는 다시 제출로 돌아간다', () => {

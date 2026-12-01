@@ -1,3 +1,4 @@
+import { trackProgress } from './progress.js';
 import { callLlm } from './llm_call.js';
 import { createBudget } from './budget.js';
 import { AGENT_LIMITS } from './config.js';
@@ -104,7 +105,16 @@ export async function runPipeline({
 }
 
 // 기록기가 없을 때 쓰는 빈 실행 (테스트용).
-export const NOOP_RUN = { id: null, step: (meta, fn) => fn(), finish: async () => {}, flush: async () => {} };
+// 기록이 없을 때도 생각 과정 알림은 보낸다 (agents/common/progress.js).
+export const NOOP_RUN = {
+  id: null,
+  step: (meta, fn) => trackProgress({ node: meta.node, attempt: meta.attempt ?? 1 }, fn, (v) => {
+    const r = meta.toRecord?.(v) ?? {};
+    return { ok: (r.verdict ?? 'pass') === 'pass', code: r.reasonCode ?? null };
+  }),
+  finish: async () => {},
+  flush: async () => {},
+};
 
 // 파이프라인 결과를 실행 기록의 끝(outcome)으로 바꾼다.
 //   done → normal / exhausted(대체·고정 노드로 내려감) → substitute / failed → fallback

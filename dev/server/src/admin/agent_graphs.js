@@ -11,39 +11,31 @@
 const n = (id, label, kind, extra = {}) => ({ id, label, kind, ...extra });
 const chain = (...ids) => ids.slice(1).map((to, i) => ({ from: ids[i], to }));
 const loop = (from, to, label, exhaustTo) => ({ from, to, on: 'fail', label, exhaustTo });
+// 코스 설계의 테마 AI 노드 (실행 기록의 node 이름과 같다: agents/course/agent.js)
+const COURSE_THEME_NODES = [['history', '역사 AI'], ['culture', '문화 AI'], ['nature', '자연 AI']];
 
-// 미션은 앞부분(도착 확인 ~ 종류 고르기)이 같고, 종류를 고른 뒤 퀴즈·인증샷·영수증 에이전트로 갈라진다 (4-2장).
-// 종류마다 제출 점검과 판정의 내용, 도움말(힌트 / 다시 보기)이 다르다.
-function mission(title, { submitNote, judgeNote, help }) {
+// 미션 (2026-11-30 구조 변경): 시작은 코드만 (도착 확인 → 종류 무작위 → 과제 대사). LLM 검토 단계는 없다.
+// 제출 뒤 과제 확인만 종류마다 다르다: 퀴즈는 코드 채점, 인증샷은 Gemini 사진 판정, 영수증은 Gemini 글자 읽기.
+// 통과 여부와 도장은 판정 확인(코드)이 정한다.
+function mission(title, { submitNote, verify, help, make = [] }) {
   return {
     title,
     group: '미션',
     nodes: [
       n('arrive', '도착 확인', 'code', { note: '서버가 GPS 반경 안인지 계산' }),
-      n('explain', '장소 설명', 'llm'),
-      n('explain_check', '설명 검증', 'code', { note: '근거 id·금칙어·길이' }),
-      n('explain_review', '설명 검토', 'llm'),
-      n('pick_kind', '종류 고르기', 'llm', { note: '퀴즈·인증샷·영수증 중 하나 (허용 종류만 코드가 남김)' }),
-      n('generate', '출제', 'llm'),
-      n('generate_check', '출제 검증', 'code'),
-      n('generate_review', '출제 검토', 'llm'),
+      n('pick_kind', '종류 고르기', 'code', { note: '이 장소에서 되는 종류 중 무작위 (영수증은 receipt_ok 장소만)' }),
+      ...make,
+      n('task', '과제', 'code', { note: '퀴즈는 출제 확인(정답이 근거에 있는지) 뒤 실패하면 DB 값 문제, 인증샷은 포즈 20개 중 무작위, 영수증은 고정 대사' }),
       n('submit', '제출', 'human'),
       n('submit_check', '제출 점검', 'code', { note: submitNote }),
-      n('judge', '판정', 'llm', { note: judgeNote }),
-      n('judge_check', '판정 확인', 'code', { note: 'GPS 반경·중복 제출·한 장소 한 번만 도장 (코드가 거부권)' }),
+      verify,
+      n('judge_check', '판정 확인', 'code', { note: '과제 결과·GPS 반경·중복 제출·한 장소 한 번만 도장 (코드가 거부권)' }),
       n('stamp', '도장 기록', 'code'),
-      n('fallback', '폴백', 'code', { note: '고정 설명·준비된 과제로 내려가거나 도장을 보류' }),
+      n('fallback', '폴백', 'code', { note: '제출 횟수를 다 쓰거나 판정이 실패하면 도장 보류' }),
       help,
     ],
-    edges: chain(
-      'arrive', 'explain', 'explain_check', 'explain_review', 'pick_kind', 'generate',
-      'generate_check', 'generate_review', 'submit', 'submit_check', 'judge', 'judge_check', 'stamp',
-    ),
+    edges: chain('arrive', 'pick_kind', ...make.map((x) => x.id), 'task', 'submit', 'submit_check', verify.id, 'judge_check', 'stamp'),
     loops: [
-      loop('explain_check', 'explain', '다시 설명', 'fallback'),
-      loop('explain_review', 'explain', '다시 설명', 'fallback'),
-      loop('generate_check', 'generate', '다시 출제', 'fallback'),
-      loop('generate_review', 'generate', '다시 출제', 'fallback'),
       loop('submit_check', 'submit', '다시 제출', 'fallback'),
       loop('judge_check', 'submit', '다시 제출', 'fallback'),
     ],
@@ -51,88 +43,81 @@ function mission(title, { submitNote, judgeNote, help }) {
 }
 
 export const GRAPHS = Object.freeze({
+  // 코스 설계 (2026-11-30 구조 변경): 테마 AI 3개 중 부른 하나만 실행된다. 평가자는 없다.
   course: {
     title: '코스 설계',
     nodes: [
-      n('gate', '테마 관문', 'code'),
-      n('researcher', '연구자', 'llm'),
-      n('merge', '근거 합치기', 'code'),
-      n('planner', '기획자', 'llm'),
-      n('checker', '확인자', 'code'),
-      n('writer', '작성자', 'llm'),
-      n('validator', '검증', 'code'),
-      n('judge', '평가자', 'llm'),
-      n('substitute', '대체 코스', 'code'),
+      // at: [열, 줄] 화면 배치. 테마 AI 3개를 한 열에 나란히 놓아 갈래로 보이게 한다.
+      n('prepare', '후보·근거 준비', 'code', { at: [0, 1], note: '테마 확인, DB 값과 확인된 이야기 문장으로 근거 번호' }),
+      ...COURSE_THEME_NODES.map(([id, label], i) => n(id, label, 'llm', { at: [1, i], note: '장소 고르기와 장소별 이유 (부른 테마만 실행)' })),
+      n('order', '순서 정하기', 'code', { at: [2, 1], note: 'T맵 도보 시간으로 모든 순서 중 최소' }),
+      n('checker', '확인', 'code', { at: [3, 1], note: '영업·걷는 시간 상한·근거 번호·금칙어·근거에 없는 숫자' }),
+      n('substitute', '대체 코스', 'code', { at: [4, 1] }),
     ],
-    edges: chain('gate', 'researcher', 'merge', 'planner', 'checker', 'writer', 'validator', 'judge'),
-    loops: [
-      loop('checker', 'planner', '장소 교체', 'substitute'),
-      loop('validator', 'writer', '다시 쓰기', 'substitute'),
-      loop('judge', 'writer', '다시 쓰기', 'substitute'),
+    edges: [
+      ...COURSE_THEME_NODES.flatMap(([id]) => [{ from: 'prepare', to: id }, { from: id, to: 'order' }]),
+      { from: 'order', to: 'checker' },
     ],
+    loops: COURSE_THEME_NODES.flatMap(([id]) => [loop('order', id, '다시 고름', 'substitute'), loop('checker', id, '다시 고름', 'substitute')]),
   },
   mission_quiz: mission('미션 · 퀴즈', {
-    submitNote: '형식·시도 횟수',
-    judgeNote: 'Gemini 글 채점 (정답 근거와 대조)',
-    help: n('hint', '힌트', 'llm', { optional: true, note: '제출 전에 요청 (퀴즈만). 정답 문자열은 입력에서 뺀다' }),
+    submitNote: '답 형식·시도 횟수',
+    make: [
+      n('lookup', '근거 조회', 'code', { note: 'DB 값·확인된 이야기 문장·웹 (공통 근거 조회)' }),
+      n('quiz_make', '퀴즈 출제', 'llm', { note: '근거로 문제·정답 1번. 실패하면 DB 값 문제' }),
+    ],
+    verify: n('grade', '채점', 'code', { note: '코드 채점 (띄어쓰기·말끝 허용, 시각은 18시·오후 6시·18:00)' }),
+    help: n('hint', '힌트', 'code', { optional: true, note: '제출 전에 요청 (퀴즈만). 코드가 만든다 (글자 수 → 첫 글자)' }),
   }),
   mission_photo: mission('미션 · 인증샷', {
-    submitNote: 'GPS 반경·중복·EXIF 제거',
-    judgeNote: 'Gemini 이미지 판정 (과제와 맞는지, 부적절한지)',
-    help: n('replay', '다시 보기', 'code', { optional: true, note: '출제 안내문을 다시 보여 줌 (LLM 호출 없음)' }),
+    submitNote: '형식·EXIF 제거',
+    verify: n('judge', '사진 판정', 'llm', { note: 'Gemini 이미지 판정 (장소가 보이는지, 포즈가 맞는지, 부적절한지만 답함)' }),
+    help: n('replay', '다시 보기', 'code', { optional: true, note: '과제 대사를 다시 보여 줌 (LLM 호출 없음)' }),
   }),
   mission_receipt: mission('미션 · 영수증', {
-    submitNote: '결제 정보 가림·중복',
-    judgeNote: 'Gemini 이미지 판정 (장소·날짜가 맞는지)',
-    help: n('replay', '다시 보기', 'code', { optional: true, note: '구매 조건을 다시 보여 줌 (LLM 호출 없음)' }),
+    submitNote: '형식·EXIF 제거 (결제 정보는 가리고 찍게 안내)',
+    verify: n('read', '영수증 읽기', 'llm', { note: 'Gemini가 글자만 읽음 (영수증인지, 가게 이름, 날짜). 이름·오늘 날짜 대조는 코드' }),
+    help: n('replay', '다시 보기', 'code', { optional: true, note: '과제 대사를 다시 보여 줌 (LLM 호출 없음)' }),
   }),
+  // 이야기하기 (2026-12-01): 자유 대화. 위험한 말·금칙어는 문지기(gate)가 보고, 분류 AI와 답변 검증은 없다.
   chat: {
     title: '하랑이와 이야기하기',
     nodes: [
-      n('safety', '안전 점검', 'code'),
-      n('classify', '분류', 'llm'),
-      n('lookup', '근거 조회', 'code'),
-      n('answer', '답변 작성', 'llm'),
-      n('check', '답변 검증', 'code'),
-      n('fixed', '고정 문장', 'code'),
+      n('find', '장소 찾기', 'code', { note: '질문 속 장소 이름 · "여기"면 지금 장소' }),
+      n('lookup', '근거 조회', 'code', { note: '장소가 있을 때만: DB·확인된 이야기 문장·웹 (장소 이름만 검색)' }),
+      n('answer', '답변 작성', 'llm', { note: '잡담은 자유, 장소 사실은 근거 안에서만. 실패하면 고정 문장' }),
     ],
-    edges: chain('safety', 'classify', 'lookup', 'answer', 'check'),
-    loops: [loop('check', 'answer', '다시 쓰기', 'fixed')],
+    edges: chain('find', 'lookup', 'answer'),
+    loops: [],
   },
   diary: {
     title: '기록 정리',
     nodes: [
-      n('facts', '사실 묶음', 'code'),
-      n('write', '일기 작성', 'llm'),
-      n('check', '검증', 'code'),
+      n('facts', '사실 묶음', 'code', { note: '서버 도장 장부' }),
+      n('lookup', '근거 조회', 'code', { note: '걸은 장소들: DB·확인된 이야기 문장·웹 (RAG)' }),
+      n('write', '일기 작성', 'llm', { note: '사실 + 근거 번호. 실패하면 틀 일기' }),
       n('save', '일기 저장', 'code'),
-      n('template', '틀 일기', 'code'),
     ],
-    edges: chain('facts', 'write', 'check', 'save'),
-    loops: [loop('check', 'write', '다시 쓰기', 'template')],
+    edges: chain('facts', 'lookup', 'write', 'save'),
+    loops: [],
   },
   card: {
     title: '하랑이 카드',
     nodes: [
       n('facts', '사실 묶음', 'code'),
-      n('prompt', '프롬프트 작성', 'llm'),
-      n('image', '이미지 생성', 'llm'),
-      n('image_check', '이미지 검증', 'code'),
-      n('image_review', '이미지 검토', 'llm'),
+      n('template', '프롬프트 틀', 'code', { note: '장면 틀 문구 (창작, brand/character/prompts.md)' }),
+      n('image', '이미지 생성', 'llm', { note: 'Gemini 1번. 그림이 없으면 고정 카드 틀' }),
       n('assemble', '카드 조립', 'code'),
       n('save', '카드 저장', 'code'),
       n('fixed_card', '고정 카드 틀', 'code'),
     ],
-    edges: chain('facts', 'prompt', 'image', 'image_check', 'image_review', 'assemble', 'save'),
-    loops: [
-      loop('image_check', 'prompt', '다시 작성', 'fixed_card'),
-      loop('image_review', 'prompt', '다시 작성', 'fixed_card'),
-    ],
+    edges: [...chain('facts', 'template', 'image', 'assemble', 'save'), { from: 'image', to: 'fixed_card' }],
+    loops: [],
   },
   place_db: {
     title: '장소 DB 갱신',
     nodes: [
-      n('discover', '후보 발굴', 'llm'),
+      n('discover', '후보 발굴', 'llm', { note: '웹 검색(대구관광·중구청) 결과 안에서만' }),
       n('planner', '기획자', 'llm'),
       n('checker', '확인자', 'code'),
       n('store', '후보 보관', 'code'),
@@ -142,5 +127,19 @@ export const GRAPHS = Object.freeze({
     ],
     edges: chain('discover', 'planner', 'checker', 'store', 'approve', 'apply'),
     loops: [loop('checker', 'planner', '후보 교체', 'discard')],
+  },
+  // 장소 DB 갱신 · 기존 정보 (2026-12-01): 장소 이름으로 웹 검색해 바뀐 값을 찾고, 사람이 승인한 것만 반영한다.
+  place_db_update: {
+    title: '장소 DB 갱신 · 기존 정보',
+    nodes: [
+      n('search', '웹 검색', 'code', { note: '장소 이름으로 공식 사이트 4곳 (최대 5곳)' }),
+      n('update', '바뀐 값 찾기', 'llm', { note: '운영 시간·휴관·주소. 검색 결과 안에서만' }),
+      n('compare', '비교', 'code', { note: 'DB 값과 다른 것만, 출처가 실제 검색 결과인지, 형식' }),
+      n('store', '변경 후보 보관', 'code', { note: '지금 값 ↔ 새 값 (place_updates)' }),
+      n('approve', '사람 승인', 'human'),
+      n('apply', 'DB 반영', 'code'),
+    ],
+    edges: chain('search', 'update', 'compare', 'store', 'approve', 'apply'),
+    loops: [],
   },
 });

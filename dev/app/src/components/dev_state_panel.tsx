@@ -1,7 +1,8 @@
 /*
  * [dev_state_panel.tsx] 개발 중 상황 선택 패널 — 목업의 "상태" 드롭다운과 같은 역할.
  *  - 홈 화면 상태(8종)를 버튼으로 바꿔 본다. 누르면 주소의 ?state= 값이 바뀌고, 홈은 use_home_weather.ts가 그 값을 읽는다.
- *  - __DEV__ 에서만 그린다. 배포 빌드에는 나오지 않는다.
+ *  - __DEV__ 이고 주소에 ?dev=1 이 있을 때만 그린다. 배포 빌드에는 나오지 않는다.
+ *  - 상태 버튼을 누르면 ?state= 만 바뀌고 ?dev=1 은 그대로 남는다.
  *  - 서버 데이터가 없어도 상황별 화면 모양을 볼 수 있게 하는 용도다. 데이터를 가짜로 만들지는 않는다.
  */
 import { router, useLocalSearchParams } from 'expo-router';
@@ -21,8 +22,9 @@ const LABEL: Record<HomeStateKey, string> = {
 };
 
 export function DevStatePanel() {
-  if (!__DEV__) return null;
-  const params = useLocalSearchParams<{ state?: string }>();
+  // hook은 return보다 먼저 부른다 (React 규칙). 주소에 ?dev=1 이 있을 때만 보인다.
+  const params = useLocalSearchParams<{ state?: string; dev?: string }>();
+  if (!__DEV__ || params.dev !== '1') return null;
   const current = isHomeStateKey(params.state) ? params.state : null;
 
   return (

@@ -33,13 +33,18 @@ const buildSql = (extra) => `
   order by p.id`;
 
 // 새 열(권역, 걷는 순서, 계단, 경사, 쉴 곳, 교육 적합도). alter_places_access.sql을 실행한 DB에만 있다.
-const SQL_WITH_ACCESS = buildSql(`
+const ACCESS_COLUMNS = `
   p.zone,
   p.route_order      as "routeOrder",
   p.stairs,
   p.slope,
   p.rest_spots       as "restSpots",
-  p.edu_fit          as "eduFit",`);
+  p.edu_fit          as "eduFit",`;
+const SQL_WITH_ACCESS = buildSql(ACCESS_COLUMNS);
+
+// 영수증 미션 가능 여부. alter_places_receipt_ok.sql을 실행한 DB에만 있다.
+const SQL_WITH_RECEIPT = buildSql(`${ACCESS_COLUMNS}
+  p.receipt_ok       as "receiptOk",`);
 
 // 새 열이 아직 없는 DB를 위한 기본 SQL.
 const SQL_BASE = buildSql('');
@@ -51,19 +56,24 @@ export function createPgQuery(connectionString = process.env.DATABASE_URL) {
 }
 
 // 장소 목록을 읽어 잠깐 기억해 두는 로더. 테스트에서는 query에 가짜 함수를 넣는다.
-// 새 열 SQL이 실패하면(열이 아직 없는 DB) 기본 SQL로 다시 읽는다. 그때는 새 열 값이 비어 있다(모름으로 취급).
+// 새 열 SQL이 실패하면(열이 아직 없는 DB) 열이 적은 SQL로 차례로 다시 읽는다 (영수증 열 → 접근성 열 → 기본).
+// 그때는 새 열 값이 비어 있다(모름으로 취급. 영수증 열이 없으면 영수증 미션은 나오지 않는다).
 export function createPlaceLoader({ query, ttlMs = 5 * 60 * 1000, now = () => Date.now() } = {}) {
   let cache = null; // { at, places }
   return async function loadPlaces() {
     if (cache && now() - cache.at < ttlMs) return { ok: true, places: cache.places };
     try {
       const run = query ?? (query = createPgQuery());
-      let places;
-      try {
-        places = await run(SQL_WITH_ACCESS);
-      } catch {
-        places = await run(SQL_BASE);
+      let places = null;
+      for (const sql of [SQL_WITH_RECEIPT, SQL_WITH_ACCESS]) {
+        try {
+          places = await run(sql);
+          break;
+        } catch {
+          places = null;
+        }
       }
+      places ??= await run(SQL_BASE);
       cache = { at: now(), places };
       return { ok: true, places };
     } catch {

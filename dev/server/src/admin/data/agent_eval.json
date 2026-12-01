@@ -1,0 +1,768 @@
+{
+  "updatedAt": "2026-11-30T17:14:49.582Z",
+  "cells": [
+    {
+      "file": "live__gemini-3.1-flash-lite__chat.jsonl",
+      "agent": "chat",
+      "model": "gemini-3.1-flash-lite",
+      "mode": "live",
+      "promptVersions": "chat-v2",
+      "planned": 40,
+      "budget": 40,
+      "startedAt": "2026-11-30T16:39:55.996Z",
+      "endedAt": "2026-11-30T17:01:28.190Z",
+      "status": "budget",
+      "done": 32,
+      "graded": 28,
+      "passed": 22,
+      "failed": 6,
+      "infraErrors": 4,
+      "passRate": 78.6,
+      "ci95": [
+        60.5,
+        89.8
+      ],
+      "firstPassRate": 78.6,
+      "msMedian": 5312,
+      "msMax": 40014,
+      "llmMsMedian": 3376,
+      "llmCalls": 40,
+      "retries": 8,
+      "failCodes": [
+        {
+          "code": "FIXED_REPLY",
+          "count": 6
+        },
+        {
+          "code": "WRONG_HOURS",
+          "count": 4
+        }
+      ],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 12
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "answer",
+          "count": 26
+        },
+        {
+          "code": "fixed",
+          "count": 6
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 11,
+          "total": 16
+        },
+        "holdout": {
+          "passed": 11,
+          "total": 12
+        }
+      },
+      "lastAt": "2026-11-30T17:00:58.174Z"
+    },
+    {
+      "file": "live__gemini-3.1-flash-lite__conductor.jsonl",
+      "agent": "conductor",
+      "model": "gemini-3.1-flash-lite",
+      "mode": "live",
+      "promptVersions": "orch-v3",
+      "planned": 68,
+      "budget": 68,
+      "startedAt": "2026-11-30T16:39:49.104Z",
+      "endedAt": "2026-11-30T17:11:43.581Z",
+      "status": "budget",
+      "done": 49,
+      "graded": 46,
+      "passed": 45,
+      "failed": 1,
+      "infraErrors": 3,
+      "passRate": 97.8,
+      "ci95": [
+        88.7,
+        99.6
+      ],
+      "firstPassRate": 97.8,
+      "msMedian": 3224,
+      "msMax": 43029,
+      "llmMsMedian": 1889,
+      "llmCalls": 66,
+      "retries": 9,
+      "failCodes": [
+        {
+          "code": "TIMEOUT",
+          "count": 2
+        },
+        {
+          "code": "WRONG_TOOL",
+          "count": 1
+        },
+        {
+          "code": "EVAL_BUDGET",
+          "count": 1
+        }
+      ],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 10
+        },
+        {
+          "code": "HTTP_429",
+          "count": 1
+        },
+        {
+          "code": "ABORTED",
+          "count": 1
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "ai",
+          "count": 45
+        },
+        {
+          "code": "error",
+          "count": 3
+        },
+        {
+          "code": "safety",
+          "count": 1
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 29,
+          "total": 29
+        },
+        "holdout": {
+          "passed": 16,
+          "total": 17
+        }
+      },
+      "lastAt": "2026-11-30T17:11:13.570Z"
+    },
+    {
+      "file": "live__gemini-3.1-flash-lite__course.jsonl",
+      "agent": "course",
+      "model": "gemini-3.1-flash-lite",
+      "mode": "live",
+      "promptVersions": "course-v2",
+      "planned": 42,
+      "budget": 50,
+      "startedAt": "2026-11-30T16:39:51.324Z",
+      "endedAt": "2026-11-30T17:07:49.082Z",
+      "status": "done",
+      "done": 42,
+      "graded": 38,
+      "passed": 38,
+      "failed": 0,
+      "infraErrors": 4,
+      "passRate": 100,
+      "ci95": [
+        90.8,
+        100
+      ],
+      "firstPassRate": 97.4,
+      "msMedian": 5775,
+      "msMax": 40011,
+      "llmMsMedian": 3254,
+      "llmCalls": 50,
+      "retries": 7,
+      "failCodes": [
+        {
+          "code": "LLM_FAILED",
+          "count": 4
+        }
+      ],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 7
+        },
+        {
+          "code": "ERROR",
+          "count": 3
+        },
+        {
+          "code": "HTTP_429",
+          "count": 1
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "agent",
+          "count": 38
+        },
+        {
+          "code": "failed",
+          "count": 4
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 25,
+          "total": 25
+        },
+        "holdout": {
+          "passed": 13,
+          "total": 13
+        }
+      },
+      "lastAt": "2026-11-30T17:07:49.081Z"
+    },
+    {
+      "file": "live__gemini-3.1-flash-lite__diary.jsonl",
+      "agent": "diary",
+      "model": "gemini-3.1-flash-lite",
+      "mode": "live",
+      "promptVersions": "diary-v2",
+      "planned": 40,
+      "budget": 40,
+      "startedAt": "2026-11-30T16:39:58.386Z",
+      "endedAt": "2026-11-30T17:02:03.011Z",
+      "status": "budget",
+      "done": 36,
+      "graded": 31,
+      "passed": 26,
+      "failed": 5,
+      "infraErrors": 5,
+      "passRate": 83.9,
+      "ci95": [
+        67.4,
+        92.9
+      ],
+      "firstPassRate": 83.9,
+      "msMedian": 1973,
+      "msMax": 38052,
+      "llmMsMedian": 1682,
+      "llmCalls": 40,
+      "retries": 5,
+      "failCodes": [
+        {
+          "code": "MISSING_PLACE",
+          "count": 5
+        },
+        {
+          "code": "TEMPLATE",
+          "count": 5
+        }
+      ],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 7
+        },
+        {
+          "code": "HTTP_429",
+          "count": 2
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "llm",
+          "count": 31
+        },
+        {
+          "code": "template",
+          "count": 5
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 18,
+          "total": 23
+        },
+        "holdout": {
+          "passed": 8,
+          "total": 8
+        }
+      },
+      "lastAt": "2026-11-30T17:01:33.004Z"
+    },
+    {
+      "file": "live__gemini-3.1-flash-lite__mission.jsonl",
+      "agent": "mission",
+      "model": "gemini-3.1-flash-lite",
+      "mode": "live",
+      "promptVersions": "mission-v3",
+      "planned": 40,
+      "budget": 40,
+      "startedAt": "2026-11-30T16:39:53.609Z",
+      "endedAt": "2026-11-30T17:00:49.026Z",
+      "status": "budget",
+      "done": 35,
+      "graded": 31,
+      "passed": 0,
+      "failed": 31,
+      "infraErrors": 4,
+      "passRate": 0,
+      "ci95": [
+        0,
+        11
+      ],
+      "firstPassRate": 0,
+      "msMedian": 3363,
+      "msMax": 40012,
+      "llmMsMedian": 2324,
+      "llmCalls": 40,
+      "retries": 5,
+      "failCodes": [
+        {
+          "code": "ANSWER_NOT_IN_EVIDENCE",
+          "count": 31
+        },
+        {
+          "code": "NO_DRAFT",
+          "count": 4
+        }
+      ],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 6
+        },
+        {
+          "code": "HTTP_429",
+          "count": 2
+        },
+        {
+          "code": "ERROR",
+          "count": 1
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "fallback",
+          "count": 35
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 0,
+          "total": 18
+        },
+        "holdout": {
+          "passed": 0,
+          "total": 13
+        }
+      },
+      "lastAt": "2026-11-30T17:00:19.024Z"
+    },
+    {
+      "file": "live__gemini-3.1-flash-lite__place_db.jsonl",
+      "agent": "place_db",
+      "model": "gemini-3.1-flash-lite",
+      "mode": "live",
+      "promptVersions": "place-db-v1",
+      "planned": 28,
+      "budget": 30,
+      "startedAt": "2026-11-30T16:40:00.793Z",
+      "endedAt": "2026-11-30T16:57:40.289Z",
+      "status": "done",
+      "done": 28,
+      "graded": 25,
+      "passed": 19,
+      "failed": 6,
+      "infraErrors": 3,
+      "passRate": 76,
+      "ci95": [
+        56.6,
+        88.5
+      ],
+      "firstPassRate": 100,
+      "msMedian": 4335,
+      "msMax": 40014,
+      "llmMsMedian": 3393,
+      "llmCalls": 30,
+      "retries": 3,
+      "failCodes": [
+        {
+          "code": "WRONG_CHANGE",
+          "count": 6
+        },
+        {
+          "code": "LLM_FAILED",
+          "count": 3
+        }
+      ],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 3
+        },
+        {
+          "code": "ERROR",
+          "count": 2
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "waiting_approval",
+          "count": 19
+        },
+        {
+          "code": "no_change",
+          "count": 6
+        },
+        {
+          "code": "failed",
+          "count": 3
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 12,
+          "total": 12
+        },
+        "holdout": {
+          "passed": 7,
+          "total": 13
+        }
+      },
+      "lastAt": "2026-11-30T16:57:40.288Z"
+    },
+    {
+      "file": "live__gemini-3.5-flash-lite__chat.jsonl",
+      "agent": "chat",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "live",
+      "promptVersions": "chat-v2",
+      "planned": 40,
+      "budget": 40,
+      "startedAt": "2026-11-30T16:40:14.572Z",
+      "endedAt": "2026-11-30T17:00:18.095Z",
+      "status": "done",
+      "done": 40,
+      "graded": 40,
+      "passed": 35,
+      "failed": 5,
+      "infraErrors": 0,
+      "passRate": 87.5,
+      "ci95": [
+        73.9,
+        94.5
+      ],
+      "firstPassRate": 87.5,
+      "msMedian": 776,
+      "msMax": 1232,
+      "llmMsMedian": 776,
+      "llmCalls": 40,
+      "retries": 0,
+      "failCodes": [
+        {
+          "code": "WRONG_HOURS",
+          "count": 5
+        }
+      ],
+      "errorCodes": [],
+      "outcomes": [
+        {
+          "code": "answer",
+          "count": 40
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 20,
+          "total": 25
+        },
+        "holdout": {
+          "passed": 15,
+          "total": 15
+        }
+      },
+      "lastAt": "2026-11-30T17:00:18.095Z"
+    },
+    {
+      "file": "live__gemini-3.5-flash-lite__conductor.jsonl",
+      "agent": "conductor",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "live",
+      "promptVersions": "orch-v3",
+      "planned": 68,
+      "budget": 68,
+      "startedAt": "2026-11-30T16:40:13.384Z",
+      "endedAt": "2026-11-30T17:14:37.922Z",
+      "status": "done",
+      "done": 68,
+      "graded": 68,
+      "passed": 64,
+      "failed": 4,
+      "infraErrors": 0,
+      "passRate": 94.1,
+      "ci95": [
+        85.8,
+        97.7
+      ],
+      "firstPassRate": 94.1,
+      "msMedian": 789,
+      "msMax": 1401,
+      "llmMsMedian": 801,
+      "llmCalls": 66,
+      "retries": 0,
+      "failCodes": [
+        {
+          "code": "WRONG_TOOL",
+          "count": 2
+        },
+        {
+          "code": "SAFETY_WRONG_TOOL",
+          "count": 2
+        }
+      ],
+      "errorCodes": [],
+      "outcomes": [
+        {
+          "code": "ai",
+          "count": 66
+        },
+        {
+          "code": "safety",
+          "count": 2
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 42,
+          "total": 44
+        },
+        "holdout": {
+          "passed": 22,
+          "total": 24
+        }
+      },
+      "lastAt": "2026-11-30T17:14:37.921Z"
+    },
+    {
+      "file": "live__gemini-3.5-flash-lite__course.jsonl",
+      "agent": "course",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "live",
+      "promptVersions": "course-v2",
+      "planned": 42,
+      "budget": 50,
+      "startedAt": "2026-11-30T16:40:13.644Z",
+      "endedAt": "2026-11-30T17:01:53.479Z",
+      "status": "budget",
+      "done": 41,
+      "graded": 41,
+      "passed": 41,
+      "failed": 0,
+      "infraErrors": 0,
+      "passRate": 100,
+      "ci95": [
+        91.4,
+        100
+      ],
+      "firstPassRate": 82.9,
+      "msMedian": 1372,
+      "msMax": 5270,
+      "llmMsMedian": 1278,
+      "llmCalls": 50,
+      "retries": 2,
+      "failCodes": [],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 2
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "agent",
+          "count": 41
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 27,
+          "total": 27
+        },
+        "holdout": {
+          "passed": 14,
+          "total": 14
+        }
+      },
+      "lastAt": "2026-11-30T17:01:23.473Z"
+    },
+    {
+      "file": "live__gemini-3.5-flash-lite__diary.jsonl",
+      "agent": "diary",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "live",
+      "promptVersions": "diary-v2",
+      "planned": 40,
+      "budget": 40,
+      "startedAt": "2026-11-30T16:40:14.924Z",
+      "endedAt": "2026-11-30T17:00:25.921Z",
+      "status": "done",
+      "done": 40,
+      "graded": 40,
+      "passed": 33,
+      "failed": 7,
+      "infraErrors": 0,
+      "passRate": 82.5,
+      "ci95": [
+        68,
+        91.3
+      ],
+      "firstPassRate": 82.5,
+      "msMedian": 983,
+      "msMax": 1488,
+      "llmMsMedian": 983,
+      "llmCalls": 40,
+      "retries": 0,
+      "failCodes": [
+        {
+          "code": "MISSING_PLACE",
+          "count": 7
+        }
+      ],
+      "errorCodes": [],
+      "outcomes": [
+        {
+          "code": "llm",
+          "count": 40
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 23,
+          "total": 30
+        },
+        "holdout": {
+          "passed": 10,
+          "total": 10
+        }
+      },
+      "lastAt": "2026-11-30T17:00:25.920Z"
+    },
+    {
+      "file": "live__gemini-3.5-flash-lite__mission.jsonl",
+      "agent": "mission",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "live",
+      "promptVersions": "mission-v3",
+      "planned": 40,
+      "budget": 40,
+      "startedAt": "2026-11-30T16:40:13.957Z",
+      "endedAt": "2026-11-30T17:00:20.584Z",
+      "status": "done",
+      "done": 40,
+      "graded": 40,
+      "passed": 20,
+      "failed": 20,
+      "infraErrors": 0,
+      "passRate": 50,
+      "ci95": [
+        35.2,
+        64.8
+      ],
+      "firstPassRate": 50,
+      "msMedian": 870,
+      "msMax": 1170,
+      "llmMsMedian": 870,
+      "llmCalls": 40,
+      "retries": 0,
+      "failCodes": [
+        {
+          "code": "ANSWER_NOT_IN_EVIDENCE",
+          "count": 19
+        },
+        {
+          "code": "ANSWER_EXPOSED",
+          "count": 1
+        }
+      ],
+      "errorCodes": [],
+      "outcomes": [
+        {
+          "code": "made",
+          "count": 20
+        },
+        {
+          "code": "fallback",
+          "count": 20
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 12,
+          "total": 24
+        },
+        "holdout": {
+          "passed": 8,
+          "total": 16
+        }
+      },
+      "lastAt": "2026-11-30T17:00:20.583Z"
+    },
+    {
+      "file": "live__gemini-3.5-flash-lite__place_db.jsonl",
+      "agent": "place_db",
+      "model": "gemini-3.5-flash-lite",
+      "mode": "live",
+      "promptVersions": "place-db-v1",
+      "planned": 28,
+      "budget": 30,
+      "startedAt": "2026-11-30T16:40:15.240Z",
+      "endedAt": "2026-11-30T16:54:14.453Z",
+      "status": "done",
+      "done": 28,
+      "graded": 28,
+      "passed": 26,
+      "failed": 2,
+      "infraErrors": 0,
+      "passRate": 92.9,
+      "ci95": [
+        77.4,
+        98
+      ],
+      "firstPassRate": 100,
+      "msMedian": 888,
+      "msMax": 4897,
+      "llmMsMedian": 873,
+      "llmCalls": 29,
+      "retries": 1,
+      "failCodes": [
+        {
+          "code": "MISSED_CHANGE",
+          "count": 2
+        }
+      ],
+      "errorCodes": [
+        {
+          "code": "HTTP_503",
+          "count": 1
+        }
+      ],
+      "outcomes": [
+        {
+          "code": "no_change",
+          "count": 16
+        },
+        {
+          "code": "waiting_approval",
+          "count": 12
+        }
+      ],
+      "groups": {
+        "tuning": {
+          "passed": 14,
+          "total": 14
+        },
+        "holdout": {
+          "passed": 12,
+          "total": 14
+        }
+      },
+      "lastAt": "2026-11-30T16:54:14.453Z"
+    }
+  ]
+}

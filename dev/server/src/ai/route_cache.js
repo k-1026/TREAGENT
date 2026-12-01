@@ -1,7 +1,7 @@
 import { ROUTE_CACHE_MAX, ROUTE_CACHE_TTL_MS } from './ai_config.js';
 
 // "같은 조건이면 같은 코스"를 위한 캐시 키. 좌표는 넣지 않는다.
-export function makeCacheKey({ mode, ageGroup, theme, companion, zone, variant, district }) {
+export function makeCacheKey({ mode, ageGroup, theme, companion, zone, variant, district, placeCount }) {
   return JSON.stringify([
     mode,
     ageGroup ?? null,
@@ -10,6 +10,7 @@ export function makeCacheKey({ mode, ageGroup, theme, companion, zone, variant, 
     zone ?? null,
     variant ?? 'B',
     district ?? null,
+    placeCount ?? 3, // 한 길의 장소 수 (기본 3)
   ]);
 }
 

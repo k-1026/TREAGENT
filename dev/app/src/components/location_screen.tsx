@@ -71,7 +71,8 @@ export function LocationScreen({ mode }: { mode: 'first' | 'setting' }) {
   // 새로 고른 위치가 없어도, 홈에서 이미 정해 둔 위치(기본 중구)가 있으면 그대로 시작할 수 있다
   const canGoCourses = location?.status === 'ok' || !!selectedDistrict?.center || !!place;
 
-  const goWithPlace = (path: '/today' | '/team') => {
+  // [친구와 함께]는 오늘의 길 대화에서 친구와 함께로 시작한다 (/today?team=1, 설계 harangi_talk_today_design_v2.md 5-2-1). /team 화면은 남겨 둔다.
+  const goWithPlace = (path: '/today' | '/today?team=1') => {
     if (location?.status === 'ok') {
       setPlace({ kind: 'gps', latitude: location.latitude, longitude: location.longitude });
     } else if (selectedDistrict?.center) {
@@ -191,7 +192,7 @@ export function LocationScreen({ mode }: { mode: 'first' | 'setting' }) {
         <View style={styles.goBox}>
           {/* 위치를 정하면 바로 오늘의 길 고르기(/today)로 간다 */}
           <PxButton label="이 위치로 오늘의 길 고르기" onPress={() => goWithPlace('/today')} disabled={!canGoCourses} />
-          <PxButton label="친구와 함께" variant="sub" onPress={() => goWithPlace('/team')} disabled={!canGoCourses} />
+          <PxButton label="친구와 함께" variant="sub" onPress={() => goWithPlace('/today?team=1')} disabled={!canGoCourses} />
         </View>
 
       </ScrollView>
