@@ -152,7 +152,10 @@ export function createWalkRouter({ placeLoader, poiFinder, getRoute = getWalking
               legs: rest.map(() => ({ distance: 0, time: 0 })), legEnds: rest.map(() => 0) }
           : restoreLegs(await getRoute(kept[0], kept[kept.length - 1], kept.slice(1, -1)), map);
       }
-    } catch {
+    } catch (e) {
+      // 진단용: 에러 "코드"만 남긴다 (TMAP_HTTP_403 같은 값). 좌표가 섞인 원문은 남기지 않는다.
+      const sameEnds = from.lat === rest[rest.length - 1]?.lat && from.lng === rest[rest.length - 1]?.lng; // 출발·도착이 같은 점인지 (좌표 값은 남기지 않는다)
+      console.error('[walk] TMAP 실패 코드:', String(e?.message ?? 'UNKNOWN').slice(0, 40), '| mode:', mode, '| 장소 수:', rest.length, '| 출발=도착:', sameEnds);
       res.status(502).json({ error: 'TMAP_UNAVAILABLE' }); // 에러 원문은 버린다 (좌표가 섞일 수 있음)
       return;
     }
