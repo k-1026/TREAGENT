@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>튜토리얼 첫 만남 목업 v1 (장면 흐름·소품·대사창 확인)</title>
+<meta name="description" content="하랑이 첫 만남 튜토리얼의 세로 화면 목업. 대사는 storyboard/tutorial_first_meet_v1.md 기준 (1~2문장 단위).">
+<style>
+  :root { --line: #5b2a22; --cream: #fbefdc; --apple: #d03a2f; }
+  body { margin: 0; font-family: "Malgun Gothic", sans-serif; background: #e9e4dc; color: #3a2a24; }
+  header { padding: 16px 20px 0; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  .note { font-size: 13px; color: #6b5a52; margin: 0 0 12px; }
+  .wrap { display: flex; gap: 24px; padding: 0 20px 24px; flex-wrap: wrap; align-items: flex-start; }
+  .tabs { display: flex; flex-direction: column; gap: 6px; width: 170px; }
+  .tabs button, .ctrl button { font: inherit; font-size: 13px; text-align: left; padding: 7px 10px; border: 2px solid var(--line); background: var(--cream); border-radius: 8px; cursor: pointer; }
+  .tabs button.on { background: var(--apple); color: #fff; }
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 36px; overflow: hidden; border: 8px solid #2d2320; background: #222 center / cover no-repeat url("../brand/images/scenes/tutorial_alley_bg_v1.webp"); box-sizing: content-box; }
+  .item { position: absolute; image-rendering: pixelated; pointer-events: auto; }
+  /* 모든 포즈가 같은 정사각 상자 안에서 아래 가운데에 붙어 위치가 흔들리지 않음 */
+  .stage { position: absolute; left: 50%; bottom: 31%; height: 30%; aspect-ratio: 1 / 1; transform: translateX(-50%); }
+  .stage > img, .stage > #panel { position: absolute; left: 0; bottom: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; image-rendering: pixelated; }
+  .panel.surprised { background-position: 0% 0; }
+  .panel.happy { background-position: 50% 0; }
+  .panel.tired { background-position: 100% 0; }
+  .hidden { display: none !important; }
+  .item { display: none; }
+  #apple { width: 64px; left: -25%; bottom: 40%; }
+  #apple.roll { animation: roll 1.8s ease-out forwards; }
+  @keyframes roll {
+    0%   { left: -25%; bottom: 40%; transform: rotate(0deg); }
+    50%  { left: 26%;  bottom: 40%; transform: rotate(480deg); }
+    68%  { left: 40%;  bottom: 44%; transform: rotate(640deg); }
+    84%  { left: 49%;  bottom: 40%; transform: rotate(790deg); }
+    100% { left: 54%;  bottom: 40%; transform: rotate(900deg); }
+  }
+  #hanky { width: 86px; left: 66%; bottom: 40%; }
+  #key { width: 64px; left: 67%; bottom: 50%; }
+  #ledger { width: 120px; left: 70%; bottom: 34%; }
+  .safe-top, .safe-bottom { position: absolute; left: 0; right: 0; display: none; background: rgba(255,0,0,.18); pointer-events: none; }
+  .safe-top { top: 0; height: 12%; }
+  .safe-bottom { bottom: 0; height: 14%; }
+  .show-safe .safe-top, .show-safe .safe-bottom { display: block; }
+  .overlay { position: absolute; left: 20px; right: 20px; top: 110px; display: none; }
+  .card { background: var(--cream); border: 3px solid var(--line); border-radius: 12px; padding: 12px; font-size: 14px; }
+  .card b { display: block; margin-bottom: 4px; }
+  .input { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 14px; font-size: 14px; }
+  .input .label { font-size: 13px; margin: 8px 0 6px; }
+  .input input { width: 100%; box-sizing: border-box; padding: 8px; border: 2px solid var(--line); border-radius: 8px; font: inherit; }
+  .age { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .age button { font: inherit; font-size: 13px; padding: 8px 0; background: var(--cream); border: 2px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .age button.on { background: var(--apple); color: #fff; }
+  .input .row { display: flex; gap: 8px; margin-top: 12px; }
+  .input .row button { flex: 1; font: inherit; padding: 9px; border: 2px solid var(--line); border-radius: 8px; background: var(--cream); cursor: pointer; }
+  .input .row .ok { background: var(--apple); color: #fff; }
+  .cards3 .card { margin-bottom: 8px; }
+  .home-note { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-size: 12px; color: #fff; background: rgba(0,0,0,.45); padding: 4px 0; }
+  .dialog { position: absolute; left: 12px; right: 12px; bottom: 56px; background: var(--cream); border: 3px solid var(--line); border-radius: 14px; padding: 14px 16px 12px; min-height: 110px; box-sizing: border-box; cursor: pointer; }
+  .dialog .name { display: inline-block; background: var(--apple); color: #fff; font-size: 13px; padding: 2px 10px; border-radius: 6px; margin-bottom: 6px; }
+  .dialog .text { font-size: 15px; line-height: 1.55; min-height: 50px; }
+  .dialog .next { position: absolute; right: 12px; bottom: 8px; font-size: 12px; color: #8a6f66; }
+  .btn-go { display: none; float: right; margin: 4px 0 0; background: var(--apple); color: #fff; border: 3px solid var(--line); border-radius: 10px; padding: 8px 18px; font-size: 15px; font-family: inherit; }
+  .ctrl { margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>튜토리얼 첫 만남 목업 v1</h1>
+  <p class="note">배경: <code>brand/images/scenes/tutorial_alley_bg_v1.webp</code> · 하랑이: 기존 픽셀 스프라이트 · 소품: <code>brand/images/items/</code> · 대사: <code>storyboard/tutorial_first_meet_v1.md</code>. 대사창을 누르면 다음 줄. 능금·손수건·열쇠는 눌러서 집어야 다음으로 넘어갑니다. 이름 예시는 "길동"입니다.</p>
+</header>
+<div class="wrap">
+  <nav class="tabs" id="tabs"></nav>
+  <div>
+    <div class="phone" id="phone">
+      <div class="stage" id="stage">
+        <img id="sprite" alt="하랑이">
+        <img id="panel" class="hidden" alt="">
+      </div>
+      <img class="item" id="apple" src="../brand/images/items/nunggeum_sprite_v1.png" alt="능금">
+      <img class="item" id="hanky" src="../brand/images/items/handkerchief_sprite_v1.png" alt="손수건">
+      <img class="item" id="key" src="../brand/images/items/key_sprite_v1.png" alt="열쇠">
+      <img class="item" id="ledger" src="../brand/images/items/ledger_closed_sprite_v1.png" alt="장부">
+      <div class="home-note hidden" id="home-note">홈 화면 전환: 한옥 방 배경 (목업은 골목 배경 유지)</div>
+      <div class="overlay" id="ov-card"><div class="card"><b>오늘의 날씨</b>체감 {체감}℃ · 그늘에서 쉬어 가요</div></div>
+      <div class="overlay" id="ov-input">
+        <div class="input">
+          <div class="label">이름 (호칭)</div>
+          <input id="name-in" value="길동" maxlength="10">
+          <div class="label">나이대 (길 고를 때 참고, 내 정보에서 바꿀 수 있음)</div>
+          <div class="age" id="age">
+            <button>10대</button><button>20대</button><button>30대</button>
+            <button>40대</button><button>50대</button><button>60대 이상</button>
+          </div>
+          <div class="row"><button id="skip">건너뛰기</button><button class="ok" id="ok">확인</button></div>
+        </div>
+      </div>
+      <div class="overlay" id="ov-preview"><div class="card"><b>오늘의 빈 칸</b>아직 아무도 걷지 않은 칸</div></div>
+      <div class="overlay" id="ov-cards" style="top:100px">
+        <div class="cards3 hidden" id="cards3">
+          <div class="card"><b>길 고르기</b>날씨에 맞는 길을 골라요.</div>
+          <div class="card"><b>같이 걷기</b>장소에 도착하면 인증하고, 장부에 한 칸을 채워요.</div>
+          <div class="card"><b>하루 끝</b>오늘 걸은 길이 장부에 남으면 하루가 끝나요.</div>
+        </div>
+      </div>
+      <div class="safe-top"></div>
+      <div class="safe-bottom"></div>
+      <div class="dialog" id="dialog">
+        <div class="name" id="who">하랑이</div>
+        <div class="text" id="text"></div>
+        <button class="btn-go hidden" id="btn-go">같이 갈래요</button>
+        <div class="next" id="next">▶ 다음</div>
+      </div>
+    </div>
+    <div class="ctrl">
+      <button id="btn-safe">안전 영역 표시 켜기/끄기 (위 12%, 아래 14%)</button>
+      <p class="note" style="margin:12px 0 4px">하랑이 크기 (화면 높이 대비): <b id="size-val">30</b>%</p>
+      <input type="range" id="size" min="15" max="45" value="30" style="width:300px">
+    </div>
+  </div>
+</div>
+<script>
+// n: 말한 사람(??? 은 아직 정체 모름), p: 표정/포즈, a: 이 줄에서 실행할 연출, w: 이 연출을 끝내야 넘어감, alt: 건너뛰기 시 대사
+const SCENES = [
+  { id: "1 등장", hideSprite: true, lines: [
+    { n: "???", t: "으앗, 기다려! 내 능금~!!", a: ["apple-in"], w: "apple" },
+    { n: "하랑이", t: "엇, 주워 주신 거예요?!", p: "surprised", a: ["sprite-in"] },
+    { n: "하랑이", t: "고마워요... 후아, 너무 서둘렀나 봐요.", p: "tired" } ] },
+  { id: "2 손수건", lines: [
+    { n: "하랑이", t: "우와, 손수건이에요?", p: "pray", a: ["hanky-in"], w: "hanky" },
+    { n: "하랑이", t: "고마워요, 잠깐만 빌릴게요!", p: "fan" },
+    { n: "하랑이", t: "...어? 안에 뭐가 싸여 있어요.", p: "surprised", a: ["key-in"] },
+    { n: "하랑이", t: "열쇠?!", p: "surprised" } ] },
+  { id: "3 열쇠", lines: [
+    { n: "하랑이", t: "이 바람결 문양, 장부 열쇠예요!", p: "surprised", a: ["ledger-closed", "key-in"] },
+    { n: "하랑이", t: "제 장부는 한 번도 안 열렸어요.", p: "calm" },
+    { n: "하랑이", t: "사람 손으로 돌려야 열린대요.", p: "calm" },
+    { n: "하랑이", t: "저, 이 열쇠 돌려 줄 사람 계속 기다렸어요!", p: "happy" },
+    { n: "하랑이", t: "한번 돌려 주실래요?", p: "pray", w: "key" },
+    { n: "하랑이", t: "열렸다! 오늘 날짜가 새겨졌어요.", p: "happy" },
+    { n: "하랑이", t: "이제 바람 도사 실습을 시작할 수 있어요, 헤헤!", p: "happy" } ] },
+  { id: "4 그늘", lines: [
+    { n: "하랑이", t: "일단 이쪽 그늘로 가요!", p: "calm" },
+    { n: "하랑이", t: "...후아, 살겠다.", p: "tired" },
+    { n: "하랑이", t: "오늘 체감이 {체감}℃래요.", p: "calm", a: ["card"] } ] },
+  { id: "5 이름", lines: [
+    { n: "하랑이", t: "그러고 보니 이름도 안 물어봤네요!", p: "calm" },
+    { n: "하랑이", t: "뭐라고 불러요?", p: "calm", a: ["input"], w: "input" },
+    { n: "하랑이", t: "{호칭} 님! 좋은 이름이에요, 헤헤!", alt: "그럼 길동무 님이라고 부를게요!", p: "happy" },
+    { n: "하랑이", t: "길을 고를 때 참고할게요.", p: "calm" } ] },
+  { id: "6 청함", lines: [
+    { n: "하랑이", t: "{호칭} 님! 저는 하랑이예요.", p: "wave" },
+    { n: "하랑이", t: "바람 도사 견습생이에요.", p: "calm" },
+    { n: "하랑이", t: "열쇠로 장부를 열어 준 사람이랑 걸으면 실습이 잘 된대요.", p: "pray" },
+    { n: "하랑이", t: "저, 그 사람 기다렸어요!", p: "pray" },
+    { n: "하랑이", t: "오늘 날씨에 맞는 빈 칸이 있어요.", p: "wave", a: ["preview"] },
+    { n: "하랑이", t: "같이 가 줄래요?", p: "wave", a: ["go"] } ] },
+  { id: "기능 안내", lines: [
+    { n: "하랑이", t: "여기가 제가 머무르는 곳이에요!", p: "calm", a: ["home-note"] },
+    { n: "하랑이", t: "장부도 여기 있어요.", p: "calm" },
+    { n: "하랑이", t: "이제 하루 길을 같이 해 봐요, 헤헤!", p: "happy", a: ["cards3"] },
+    { n: "하랑이", t: "오늘도 같이 걸어요, {호칭} 님!", p: "cheer", a: ["go"] } ] }
+];
+
+const $ = id => document.getElementById(id);
+const phone = $("phone"), sprite = $("sprite"), panel = $("panel");
+const apple = $("apple"), hanky = $("hanky"), key = $("key"), ledger = $("ledger");
+const text = $("text"), who = $("who"), next = $("next"), btnGo = $("btn-go");
+// 포즈마다 원본 여백과 발 위치가 달라서, 불러온 뒤 발 기준 중앙 정렬한 정사각 그림으로 바꿔 씁니다.
+const SHEET = "../brand/images/characters/sprites/harangi_pixel_expressions_fullbody.png";
+const SRC_OF = {
+  calm: "../brand/images/characters/sprites/harangi_pixel_idle_transparent.png",
+  fan: "../brand/images/characters/sprites/harangi_pixel_fan_transparent.png",
+  wave: "../brand/images/characters/sprites/harangi_pixel_wave_transparent.png",
+  pray: "../brand/images/characters/sprites/harangi_pose_pray_v1.webp",
+  cheer: "../brand/images/characters/sprites/harangi_pose_cheer_v1.png",
+  surprised: [SHEET, 0], happy: [SHEET, 1], tired: [SHEET, 2]
+};
+const normCache = {};
+function normalize(key) {
+  if (normCache[key]) return normCache[key];
+  const spec = SRC_OF[key];
+  normCache[key] = (async () => {
+    const img = new Image();
+    img.src = Array.isArray(spec) ? spec[0] : spec;
+    await img.decode();
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const sw = Array.isArray(spec) ? W / 3 : W, sx = Array.isArray(spec) ? sw * spec[1] : 0, sh = H;
+    const tmp = document.createElement("canvas");
+    tmp.width = sw; tmp.height = sh;
+    const tctx = tmp.getContext("2d", { willReadFrequently: true });
+    tctx.drawImage(img, sx, 0, sw, sh, 0, 0, sw, sh);
+    const d = tctx.getImageData(0, 0, sw, sh).data;
+    let minX = sw, maxX = -1, maxY = -1;
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      if (d[(y * sw + x) * 4 + 3] > 20) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y > maxY) maxY = y; }
+    }
+    if (maxX < 0) return img.src;
+    const S = 512, scale = S / Math.max(sw, sh);
+    const cx = (minX + maxX + 1) / 2;
+    const out = document.createElement("canvas");
+    out.width = S; out.height = S;
+    const octx = out.getContext("2d");
+    octx.imageSmoothingEnabled = false;
+    octx.drawImage(tmp, 0, 0, sw, sh, S / 2 - cx * scale, S - (maxY + 1) * scale, sw * scale, sh * scale);
+    return out.toDataURL("image/png");
+  })();
+  return normCache[key];
+}
+let poseToken = 0;
+async function setPose(p) {
+  if (!spriteVisible) return;
+  const token = ++poseToken;
+  const url = await normalize(p || "calm");
+  if (token !== poseToken) return;
+  sprite.src = url;
+  sprite.classList.remove("hidden");
+}
+const LEDGER_OPEN = "../brand/images/items/ledger_sprite_v1.webp";
+const OVERLAYS = ["ov-card", "ov-input", "ov-preview", "ov-cards"];
+
+let cur = 0, line = 0, waitKind = null, spriteVisible = true;
+let name = "길동", skipped = false;
+
+function 호칭() { return skipped ? "길동무" : "탐험가 " + name; }
+
+
+const ACT = {
+  "apple-in": () => { apple.style.display = "block"; apple.classList.remove("roll"); void apple.offsetWidth; apple.classList.add("roll"); },
+  "sprite-in": () => { spriteVisible = true; sprite.classList.remove("hidden"); },
+  "hanky-in": () => { hanky.style.display = "block"; },
+  "key-in": () => { key.style.display = "block"; },
+  "ledger-closed": () => { ledger.src = "../brand/images/items/ledger_closed_sprite_v1.png"; ledger.style.display = "block"; },
+  "ledger-open": () => { ledger.src = LEDGER_OPEN; },
+  "card": () => $("ov-card").style.display = "block",
+  "input": () => $("ov-input").style.display = "block",
+  "preview": () => $("ov-preview").style.display = "block",
+  "cards3": () => $("cards3").classList.remove("hidden"),
+  "home-note": () => $("home-note").classList.remove("hidden"),
+  "go": () => {}
+};
+
+function resolve(s) {
+  return s.replace(/\{체감\}/g, "{체감}").replace(/\{호칭\}/g, 호칭());
+}
+
+function enter() {
+  const s = SCENES[cur], l = s.lines[line];
+  who.textContent = l.n;
+  text.textContent = resolve(skipped && l.alt ? l.alt : l.t);
+  (l.a || []).forEach(a => ACT[a] && ACT[a]());
+  if (l.p) setPose(l.p);
+  waitKind = l.w || null;
+  const last = line === s.lines.length - 1;
+  const showGo = last && (l.a || []).includes("go");
+  btnGo.classList.toggle("hidden", !showGo);
+  next.style.display = showGo ? "none" : "block";
+  next.textContent = waitKind ? "👆 눌러 주세요" : (last ? "■ 끝" : "▶ 다음");
+}
+
+function advance() {
+  const s = SCENES[cur];
+  if (line < s.lines.length - 1) { line++; enter(); }
+}
+
+function complete(kind) {
+  if (waitKind === kind) { waitKind = null; advance(); }
+}
+
+function show(i) {
+  cur = i; line = 0; waitKind = null;
+  const s = SCENES[i];
+  [...$("tabs").children].forEach((b, k) => b.classList.toggle("on", k === i));
+  spriteVisible = !s.hideSprite;
+  sprite.classList.toggle("hidden", !!s.hideSprite);
+  panel.className = "hidden";
+  apple.style.display = hanky.style.display = key.style.display = ledger.style.display = "none";
+  apple.classList.remove("roll");
+  OVERLAYS.forEach(id => $(id).style.display = "none");
+  $("cards3").classList.add("hidden");
+  $("home-note").classList.add("hidden");
+  if (i === 0) skipped = false;
+  enter();
+}
+
+const tabs = $("tabs");
+SCENES.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.textContent = s.id;
+  b.onclick = () => show(i);
+  tabs.appendChild(b);
+});
+
+$("dialog").onclick = () => { if (!waitKind) advance(); };
+apple.onclick = () => { apple.style.display = "none"; complete("apple"); };
+hanky.onclick = () => { hanky.style.display = "none"; complete("hanky"); };
+key.onclick = () => { key.style.display = "none"; ACT["ledger-open"](); complete("key"); };
+
+document.querySelectorAll("#age button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#age button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+});
+$("ok").onclick = () => {
+  name = $("name-in").value.trim() || "길동";
+  skipped = false;
+  $("ov-input").style.display = "none";
+  complete("input");
+};
+$("skip").onclick = () => {
+  skipped = true;
+  $("ov-input").style.display = "none";
+  complete("input");
+};
+
+$("btn-safe").onclick = () => phone.classList.toggle("show-safe");
+const sizeInput = $("size");
+function applySize() {
+  $("stage").style.height = sizeInput.value + "%";
+  $("size-val").textContent = sizeInput.value;
+}
+sizeInput.oninput = applySize;
+applySize();
+show(0);
+</script>
+</body>
+</html>
