@@ -6,6 +6,7 @@
 - 지금까지의 작업 기록: [dev_log_v1.md](dev_log_v1.md) (PR별 내용은 [dev_log_detail_v1.md](dev_log_detail_v1.md))
 - 가입·아이디 로그인·아이디와 비밀번호 찾기 설계: [account_recovery_design_v3.md](account_recovery_design_v3.md) (이전: [v2](account_recovery_design_v2.md), [v1](account_recovery_design_v1.md))
 - 회원 탈퇴 설계: [account_delete_design_v1.md](account_delete_design_v1.md)
+- 전체 흐름 점검(E2E) 결과: [e2e_flow_check_report_v1.md](e2e_flow_check_report_v1.md) (실행기 `server/scripts/e2e_full_flow.mjs`, 관리자 화면 "E2E 점검" 탭)
 
 ## 한눈에 보기
 

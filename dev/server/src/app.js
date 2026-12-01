@@ -224,6 +224,8 @@ export function createApp({
       placeStatus: useDb ? createPgPlaceStatusStore({ query }) : createMemoryPlaceStatusStore(),
       // 규칙 상태 (읽기 전용): 중구 기준점의 지금 날씨 모드 (길 추천과 같은 규칙)
       ruleStatus: createRuleStatus({ weatherService }),
+      // 전체 흐름 점검(E2E) 결과 폴더 (scripts/e2e_full_flow.mjs의 --out과 같아야 한다)
+      e2eDir: process.env.E2E_RESULTS_DIR || 'e2e_results',
       ai: {
         pool: aiPool,
         placeDb: agents.placeDb,

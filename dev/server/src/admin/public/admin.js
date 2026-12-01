@@ -17,6 +17,7 @@ const state = {
   status: null, statusHistory: null, statusDraft: {}, // 장소 운영 상태 (S-12)·변경 이력 (S-13)
   ruleStatus: null, // 규칙 상태 (읽기 전용, F-19)
   toolEval: null, evalRound: null, // tool calling 정확도 회차와 골라 본 회차 번호
+  e2e: null, e2ePick: null, e2eAt: 0, // 전체 흐름 점검 결과와 고른 칸 { setKey, step }, 마지막으로 읽은 시각
 };
 let lastSig = '';
 
@@ -756,16 +757,135 @@ function pageTest() {
     state.detail ? runDetail(state.detail) : null);
 }
 
+// ---------- 전체 흐름 점검 (E2E) ----------
+// 막대 길이는 CSP(style-src 'self') 때문에 style 속성 대신 el.style 값으로 넣는다.
+const E2E_RESULT = { pass: ['ok', '통과'], blocked: ['fail', '막힘'], skipped: ['', '건너뜀'] };
+const fmtKst = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', hour12: false }) : '-');
+const setKey = (set) => `${set.runId}#${set.setNo}`;
+const stepLabel = (id) => state.e2e?.steps.find((x) => x.id === id)?.label ?? id;
+const timingCells = (t) => [fmtMs(t.avg), fmtMs(t.median), fmtMs(t.p95), fmtMs(t.min), fmtMs(t.max)];
+const styled = (el, props) => { Object.assign(el.style, props); return el; };
+
+function e2eMatrix(e) {
+  const pick = state.e2ePick;
+  return h('div', {}, h('div', { class: 'table-wrap' }, h('table', { class: 'e2e-matrix' },
+    h('thead', {}, h('tr', {}, h('th', {}, '세트'), e.steps.map((st, i) => h('th', { title: st.label }, `${i + 1}`)), h('th', {}, '총 시간'))),
+    h('tbody', {}, e.sets.slice().reverse().map((set) => h('tr', {},
+      h('td', { title: `${set.model} · ${fmtKst(set.startedAt)}` }, `${set.label ?? set.model} #${set.setNo}`),
+      e.steps.map((st) => {
+        const row = set.steps.find((x) => x.step === st.id);
+        if (!row) return h('td', {}, '');
+        const on = Boolean(pick && pick.setKey === setKey(set) && pick.step === st.id);
+        return h('td', {}, h('button', {
+          type: 'button',
+          class: `cell ${row.result}${on ? ' on' : ''}`,
+          title: `${st.label}: ${E2E_RESULT[row.result]?.[1] ?? row.result}${row.reason ? ` (${row.reason})` : ''} · ${fmtMs(row.ms)}`,
+          onclick: () => { state.e2ePick = on ? null : { setKey: setKey(set), step: st.id }; render(true); },
+        }, row.result === 'skipped' ? '–' : fmtMs(row.ms)));
+      }),
+      h('td', {}, h('span', { class: `chip ${set.fullPass ? 'ok' : 'fail'}` }, fmtMs(set.ms)))))))),
+    h('p', { class: 'muted' }, '열 번호는 아래 "단계별 시간" 표의 순서입니다. 초록은 통과, 빨강은 막힘, 회색은 앞 단계가 막혀 건너뜀입니다. 칸을 누르면 요청별 시간, 오류, 키 전환, 연결된 에이전트 실행이 나옵니다.'));
+}
+
+function e2eTimeline(e) {
+  const max = Math.max(1, ...e.sets.map((s) => s.ms ?? 0));
+  return h('div', { class: 'e2e-timeline' }, e.sets.slice().reverse().map((set) => h('div', { class: 'tl-row' },
+    h('span', { class: 'tl-label' }, `#${set.setNo}`),
+    h('div', { class: 'tl-track' }, styled(h('div', { class: 'tl-bar' }, set.steps.filter((r) => r.ms).map((r) => {
+      const i = Math.max(0, e.steps.findIndex((x) => x.id === r.step));
+      return styled(h('span', { class: `tl-seg tl-c${i % 15}${r.result === 'blocked' ? ' blocked' : ''}`, title: `${stepLabel(r.step)} ${fmtMs(r.ms)}${r.reason ? ` · ${r.reason}` : ''}` }), { flex: `${r.ms} 0 0` });
+    })), { width: `${((set.ms ?? 0) / max) * 100}%` })),
+    h('span', { class: 'tl-ms' }, fmtMs(set.ms)))),
+    h('p', { class: 'muted' }, '막대 하나가 세트 하나입니다. 색 조각이 단계(순서대로)이고, 빨간 테두리 빗금이 막힌 단계입니다. 조각에 마우스를 올리면 단계 이름과 시간이 나옵니다.'));
+}
+
+function e2eDetail(e) {
+  const p = state.e2ePick;
+  const set = p && e.sets.find((x) => setKey(x) === p.setKey);
+  const row = set?.steps.find((x) => x.step === p.step);
+  if (!row) return null;
+  const [cls, word] = E2E_RESULT[row.result] ?? ['', row.result];
+  return h('div', { class: 'card' },
+    h('div', { class: 'card-head' }, h('h3', {}, `세트 #${set.setNo} · ${stepLabel(row.step)}`), h('span', { class: `chip ${cls}` }, word), row.reason ? h('span', { class: 'chip fail' }, row.reason) : null),
+    h('p', { class: 'muted' }, `${fmtKst(row.startedAt)} → ${fmtKst(row.endedAt)} · ${fmtMs(row.ms)} · 모델 ${set.model}`),
+    row.detail ? textDetails(row.detail, true) : null,
+    h('h4', {}, '요청별 시간'),
+    table(['요청', '시간', 'HTTP', '오류'], row.calls.map((c) => [c.label, fmtMs(c.ms), c.status == null ? '-' : String(c.status), c.error ?? '-']), '요청이 없습니다 (건너뛴 단계).'),
+    h('h4', {}, '키 전환'),
+    table(['키·모델', '성공', '실패', '마지막 오류'], (row.keyDelta ?? []).map((k) => [k.label, String(k.successes), String(k.failures), k.lastCode ?? '-']), row.keys?.after ? '이 단계에서는 LLM 키를 쓰지 않았습니다.' : '키 상태를 읽지 못했습니다 (서버 .env의 ADMIN_DEV_OPEN=true 확인).'),
+    h('h4', {}, '연결된 에이전트 실행'),
+    row.runs.length === 0 ? h('p', { class: 'muted' }, '이 시간대에 시작한 에이전트 실행 기록이 없습니다.') : row.runs.map((r) => h('div', { class: 'e2e-run' },
+      h('p', {}, h('strong', {}, titleOf(r.agent)), ' ', h('span', { class: `chip ${r.outcome === 'normal' ? 'ok' : r.outcome ? 'warn' : ''}` }, r.outcome ?? '진행 중'), r.fallbackReason ? h('span', { class: 'chip fail' }, r.fallbackReason) : null, h('span', { class: 'muted' }, ` ${fmtMs(r.ms)} `),
+        r.id ? h('button', { type: 'button', onclick: () => { location.hash = '#/test'; selectRun(r.id); } }, '실행 상세') : null),
+      r.failedNodes.length ? h('p', { class: 'notice' }, `실패한 노드: ${r.failedNodes.map((f) => `${f.node}(${f.reasonCode ?? f.verdict})`).join(', ')}`) : null,
+      table(['노드', '종류', '시간', '판정', '모델'], r.nodes.map((n) => [n.node, KIND[n.kind] ?? n.kind, fmtMs(n.ms), n.verdict ?? '-', n.model ?? '-']), '노드 기록이 없습니다.'))));
+}
+
+// 실행기가 지금 돌리고 있는 세트: 단계마다 칸이 채워지고, 지금 도는 단계는 파란 테두리로 깜빡인다
+function e2eLiveCard(e) {
+  const lv = e.live;
+  if (!lv) return null;
+  if (lv.done) return h('p', { class: 'muted' }, `마지막 실행(${lv.label ?? lv.model})이 끝났습니다 · ${fmtKst(lv.updatedAt)}`);
+  const cur = lv.current;
+  const since = cur ? Math.round((Date.now() - Date.parse(cur.startedAt)) / 1000) : null;
+  return h('div', { class: 'card live-card' },
+    h('div', { class: 'card-head' }, h('h3', {}, h('span', { class: 'dot' }), `진행 중 · ${lv.label ?? lv.model} 세트 ${lv.setNo}/${lv.totalSets}`),
+      lv.stale ? h('span', { class: 'chip warn' }, '10분 넘게 변화 없음 (실행기가 멈췄을 수 있음)') : h('span', { class: 'muted' }, `갱신 ${fmtKst(lv.updatedAt)}`)),
+    h('p', {}, cur ? `지금 단계: ${stepLabel(cur.step)} · ${since}초째` : '다음 단계 준비 중'),
+    h('div', { class: 'live-steps' }, e.steps.map((st, i) => {
+      const row = lv.steps.find((x) => x.step === st.id);
+      const running = cur?.step === st.id;
+      const cls = running ? 'running' : row ? row.result : 'pending';
+      const text = running ? `${since}s` : row ? (row.result === 'skipped' ? '–' : fmtMs(row.ms)) : '·';
+      return h('div', { class: `live-step ${cls}`, title: `${st.label}${row?.reason ? ` · ${row.reason}` : ''}` }, h('div', { class: 'live-no' }, String(i + 1)), h('div', {}, text));
+    })));
+}
+
+function pageE2e() {
+  const e = state.e2e;
+  const head = h('div', {}, h('div', { class: 'card-head' }, h('h2', {}, '전체 흐름 점검 (E2E)'), h('button', { type: 'button', onclick: refreshPage }, '새로 읽기')),
+    h('p', { class: 'muted' }, '이 화면은 3초마다 새로 읽습니다. 회원가입 → 첫만남 → 첫설정 → 길찾기 → 이야기 → 테마·동행자 코스 → 길찾기 → 미션 3종 → 카드 → 비밀번호 변경 → 아이디 찾기 → 비밀번호 찾기 → 탈퇴를 실제 서버로 돌린 결과입니다. 실행: dev/server에서 node --env-file=.env scripts/e2e_full_flow.mjs --sets 10 (로컬 Supabase 전용). 시각은 한국 시간입니다.'));
+  if (!e) return h('div', {}, head, h('p', { class: 'muted' }, '불러오는 중…'));
+  if (e.sets.length === 0) return h('div', {}, head, e2eLiveCard(e), h('p', { class: 'notice' }, '아직 끝난 세트가 없습니다. 실행기를 돌리면 E2E_RESULTS_DIR(기본 dev/server/e2e_results)에 기록이 쌓입니다.'));
+  const t = e.totals;
+  const notes = [...new Set(e.sets.map((s) => s.note).filter(Boolean))];
+  return h('div', {}, head,
+    notes.map((n) => h('p', { class: 'notice' }, n)),
+    e.badLines ? h('p', { class: 'notice' }, `읽지 못한 기록 ${e.badLines}줄이 있습니다.`) : null,
+    e2eLiveCard(e),
+    h('div', { class: 'kpis' },
+      kpi('세트', num(t.sets), `${e.files.length}개 파일`),
+      kpi('끝까지 통과', `${t.fullPass}/${t.sets}`, pct(t.sets ? t.fullPass / t.sets : null), t.fullPass < t.sets ? 'bad' : ''),
+      kpi('세트 평균 시간', fmtMs(t.setTime.avg), `중앙값 ${fmtMs(t.setTime.median)} · p95 ${fmtMs(t.setTime.p95)} · 최대 ${fmtMs(t.setTime.max)}`),
+      kpi('처음 막힌 단계', t.firstBlock[0] ? stepLabel(t.firstBlock[0].step) : '없음', t.firstBlock.map((f) => `${stepLabel(f.step)} ${f.count}세트`).join(' · ') || '모든 세트 통과', t.firstBlock.length ? 'bad' : '')),
+    h('div', { class: 'card' }, h('h3', {}, '단계 × 세트'), e2eMatrix(e)),
+    e2eDetail(e),
+    h('div', { class: 'card' }, h('h3', {}, '막힌 지점 순위'),
+      table(['단계', '이유', '횟수', '처음 세트', '처음 시각', '평균 시간'], e.blockers.map((b) => [stepLabel(b.step), b.reason, num(b.count), `#${b.firstSet}`, fmtKst(b.firstAt), fmtMs(b.avgMs)]), '막힌 단계가 없습니다.')),
+    h('div', { class: 'card' }, h('h3', {}, '단계별 시간'),
+      table(['#', '단계', '통과', '막힘', '건너뜀', '통과율', '평균', '중앙값', 'p95', '최소', '최대', '통과 평균', '막힘 평균'],
+        e.byStep.map((r, i) => [String(i + 1), r.label, num(r.pass), num(r.blocked), num(r.skipped), rateChip(r.passRate), ...timingCells(r.time), fmtMs(r.timePass.avg), fmtMs(r.timeBlocked.avg)]), '기록이 없습니다.'),
+      h('details', {}, h('summary', {}, '단계 안 요청별 시간'),
+        table(['단계', '요청', '횟수', '평균', '중앙값', 'p95', '최소', '최대'], e.byStep.flatMap((r) => r.calls.map((c) => [r.label, c.label, num(c.n), ...timingCells(c)])), '요청 기록이 없습니다.'))),
+    h('div', { class: 'cols' },
+      h('div', { class: 'card' }, h('h3', {}, '느린 단계 (p95)'), table(['단계', 'p95', '평균'], e.slowest.map((x) => [x.label, fmtMs(x.p95), fmtMs(x.avg)]), '기록이 없습니다.')),
+      h('div', { class: 'card' }, h('h3', {}, '모델별'), table(['모델', '세트', '흐름 통과율', '단계 정확도', '세트 평균'], e.byModel.map((m) => [m.model, num(m.sets), rateChip(m.flowPassRate), rateChip(m.stepAccuracy), fmtMs(m.setTime.avg)]), '기록이 없습니다.'))),
+    h('div', { class: 'card' }, h('h3', {}, '세트별 타임라인'), e2eTimeline(e)),
+    h('div', { class: 'card' }, h('h3', {}, '키 전환 기록'),
+      h('p', { class: 'muted' }, '단계 중에 실패가 늘어난 키입니다. 429(쿼터 초과) 등으로 실패하면 그 키를 쉬게 하고 다음 키로 넘어갑니다.'),
+      table(['세트', '단계', '시각', '키·모델', '실패', '성공', '오류'], e.keyEvents.map((k) => [`#${k.setNo}`, stepLabel(k.step), fmtKst(k.at), k.label, String(k.failures), String(k.successes), k.lastCode ?? '-']), '키 실패가 없었습니다.')));
+}
+
 function route() {
   const [page, key] = location.hash.replace(/^#\/?/, '').split('/');
-  const known = ['dashboard', 'agents', 'db', 'status', 'ai', 'test'].includes(page) ? page : 'agents';
+  const known = ['dashboard', 'agents', 'db', 'status', 'ai', 'test', 'e2e'].includes(page) ? page : 'agents';
   return { page: known, key: known === 'agents' && key && state.graphs?.[key] ? key : null };
 }
 
 function render(force = false) {
   const { page, key } = route();
   const tick = page === 'agents' && !key ? Math.floor(Date.now() / 5000) : 0; // "n분 전" 글자를 가끔 새로 그린다
-  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.agentEval, state.evalMode, state.evalCell, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
+  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.agentEval, state.evalMode, state.evalCell, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.e2e, state.e2ePick, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('active', a.dataset.page === page);
@@ -776,7 +896,7 @@ function render(force = false) {
   else if (state.auth === 'closed') content = pageClosed();
   else if (state.error) content = h('p', { class: 'notice' }, state.error);
   else if (!state.graphs) content = h('p', { class: 'muted' }, '불러오는 중…');
-  else content = page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, status: pageStatus, ai: pageAi, test: pageTest }[page]();
+  else content = page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, status: pageStatus, ai: pageAi, test: pageTest, e2e: pageE2e }[page]();
   main.replaceChildren(content);
 }
 
@@ -796,6 +916,17 @@ async function loadStats(force = false) {
   render(true);
 }
 
+// 전체 흐름 점검은 실행기가 도는 동안 계속 바뀌므로 3초마다 다시 읽는다 (화면이 E2E 페이지일 때만)
+async function loadE2e() {
+  if (Date.now() - state.e2eAt < 3000) return;
+  state.e2eAt = Date.now();
+  try {
+    state.e2e = await api('e2e');
+  } catch (err) {
+    if (!needLogin(err)) state.note = explain(err);
+  }
+}
+
 // ---------- AI·승인 동작 ----------
 async function refreshPage() {
   const { page } = route();
@@ -808,6 +939,7 @@ async function refreshPage() {
       state.ruleStatus = await api('rule-status').catch(() => ({ error: true })); // 날씨를 못 읽어도 장소 상태 화면은 보인다
     }
     if (page === 'dashboard') await loadStats(true);
+    if (page === 'e2e') state.e2e = await api('e2e');
   } catch (err) {
     if (!needLogin(err)) state.note = explain(err);
   }
@@ -910,6 +1042,7 @@ async function poll() {
       state.agentEvalAt = Date.now();
       state.agentEval = await api('agent-eval/live').catch(() => state.agentEval);
     }
+    if (route().page === 'e2e') loadE2e();
     if (state.runId) state.detail = (await api(`runs/${state.runId}`).catch(() => null))?.run ?? null;
     if (state.error && state.error.startsWith('서버')) state.error = null;
   } catch (err) {
