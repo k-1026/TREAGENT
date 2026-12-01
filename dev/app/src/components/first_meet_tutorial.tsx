@@ -182,7 +182,8 @@ export function FirstMeetTutorial({
     let n = 0;
     const id = setInterval(() => {
       n += 1;
-      setTyping({ key: text, n });
+      // 이미 스킵으로 전부 보여 준 대사는 다시 한 글자씩 나오지 않게 둔다
+      setTyping((prev) => (prev.key === text && prev.n >= text.length ? prev : { key: text, n }));
       if (n >= text.length) clearInterval(id);
     }, TYPE_MS);
     return () => clearInterval(id);
@@ -472,7 +473,9 @@ export function FirstMeetTutorial({
   };
 
   const onDialogPress = () => {
+    // 출력 중이거나 기다리는 중에 대사창을 누르면 연출을 건너뛰고 이 대사를 전부 보여 준다
     if (!done) {
+      setHold(false);
       setTyping({ key: text, n: text.length });
       return;
     }
