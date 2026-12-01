@@ -5,6 +5,7 @@ import { describeRun } from './run_view.js';
 import { SCENARIOS, runScenario, DEMO_DELAY_MS } from './scenarios.js';
 import { checkConsistency } from './run_reader.js';
 import { computeStats, parseRange, sinceOf } from './stats.js';
+import { computeE2eStats, readE2eLive, readE2eSets } from './e2e_stats.js';
 import { describeUsers, restoreUsersFromRuns, DEMO_PREFIX } from './user_status.js';
 import { sameOriginOnly } from './admin_guard.js';
 import { sessionCookie, clearedCookie } from './admin_session.js';
@@ -28,7 +29,7 @@ const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이�
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
-export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
+export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, e2eDir = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
   const router = express.Router();
   const active = new Map(); // runId → run (아직 안 끝난 시나리오)
   let demoSeq = 0;
@@ -235,6 +236,15 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
     const runs = await reader.listForStats({ since: sinceOf(range, now()), limit: 1000 });
     const stats = computeStats(runs, { now: now(), range, limits, staleAfterMs });
     res.json({ ...stats, capped: runs.length >= 1000, store: storeKind });
+  });
+
+  // 전체 흐름 점검(E2E): scripts/e2e_full_flow.mjs가 e2eDir에 남긴 jsonl을 읽어 단계별 통과·막힘·시간을 낸다.
+  //   단계 시간대에 시작한 에이전트 실행 기록을 이어 붙여, 어느 노드에서 왜 실패했는지 함께 보여 준다.
+  router.get('/api/e2e', async (req, res) => {
+    const { sets, badLines, files } = await readE2eSets(e2eDir);
+    const since = sets[0]?.startedAt ?? null;
+    const runs = since ? await reader.listForStats({ since, limit: 1000 }) : [];
+    res.json({ dir: e2eDir ? 'set' : null, files, badLines, live: await readE2eLive(e2eDir, { now: now() }), ...computeE2eStats(sets, { runs }) });
   });
 
   // 승인 대기: 장소 DB 갱신 후보 (미션 출제 검수와 주의 장소 설명 검수는 아직 없다)
