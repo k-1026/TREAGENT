@@ -1,5 +1,5 @@
 // 오늘의 길 (주소: /today) — 하랑이와 대화하며 길을 고른다 (설계 plan/spec/harangi_talk_today_design_v2.md 5-2, 데모 storyboard/harangi_chat_demo_v1.html)
-//   하랑이가 묻고 → 칩을 누르거나 직접 적어 답한다: (시작 위치) → 테마 → 동행 → 길 3개 → 고른 길 브리핑 → [이 길로 갈래] → 홈 현관문
+//   하랑이가 묻고 → 칩을 누르거나 직접 적어 답한다: (시작 위치) → 테마 → 동행 → 길 3개 → 고른 길 브리핑 → [이 길로 갈래] → 여행 지도
 //   시작 위치도 대화로 고른다: 위치가 없으면 먼저 묻고(현재 위치 / 중구), 있으면 테마 칩 옆의 [시작 위치 바꾸기]로 바꾼다. 좌표는 메모리(place_context)에만 둔다.
 //   친구와 함께(5-2-1): 방장은 코드를 만들고 후보 길을 골라 출발한다. 팀원은 코드로 들어와 방장이 고른 길을 보고, 출발하면 여행 지도로 간다.
 //   ?team=1 로 열면(위치 화면의 [친구와 함께]) 테마를 고른 뒤 바로 친구와 함께로 간다.
@@ -266,7 +266,8 @@ export default function TodayScreen() {
     if (!ageGroup || !result) return;
     today.set({ prefs: { ageGroup, theme, companion }, result: { ...result, routes }, rounds });
     today.choose(picked);
-    router.dismissTo('/'); // 홈 현관문 → [여행 지도 보기] (지금과 같음, 결정 필요 2)
+    router.dismissTo('/');
+    router.push('/travel'); // 홈을 거치지 않고 여행 지도로 (팀 출발과 같은 흐름, 결정 필요 2 — 팀 확인 전)
   };
 
   const toTheme = () => {
