@@ -1,7 +1,8 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { isDanger } from '../../chat/agent.js';
 import { createAgentTools } from '../tools.js';
-import { SYSTEM_PROMPT, buildUserMessage } from '../prompt.js';
+import { SYSTEM_PROMPT, buildUserMessage, isInjection } from '../prompt.js';
+import { ORCH_LIMITS, tooManyTools } from '../agent.js';
 import { EVAL_PLACES } from './cases.js';
 
 // 도구 고르기 채점: 실제 지휘자와 같은 지시문·도구 설명·안전 점검을 쓰고, AI의 첫 답이 고른 도구만 본다.
@@ -26,6 +27,7 @@ export function matchCalls(expected, actual) {
 
 async function decide(testCase, model, timeoutMs) {
   if (isDanger(testCase.text)) return { calls: [], by: 'safety' };
+  if (isInjection(testCase.text)) return { calls: [], by: 'guard' }; // 실제 지휘자처럼 지시 바꾸기는 AI를 부르지 않는다
   const places = EVAL_PLACES.filter((p) => testCase.context.placeIds.includes(p.id));
   const request = { text: testCase.text, context: testCase.context, places };
   const { tools } = createAgentTools({ runners: {}, request });
@@ -36,6 +38,8 @@ async function decide(testCase, model, timeoutMs) {
   });
   try {
     const reply = await Promise.race([model(tools)([new SystemMessage(SYSTEM_PROMPT), new HumanMessage(buildUserMessage(request))], { signal }), timeout]);
+    // 실제 지휘자처럼 도구를 한꺼번에 많이 고르면 하나도 실행하지 않는다
+    if (tooManyTools(reply?.tool_calls, ORCH_LIMITS.maxToolsPerTurn)) return { calls: [], by: 'guard' };
     return { calls: (reply?.tool_calls ?? []).map((t) => ({ name: t.name, args: t.args ?? {} })), by: 'ai' };
   } finally {
     clearTimeout(timer);

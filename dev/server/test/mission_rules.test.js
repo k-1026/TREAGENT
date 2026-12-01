@@ -37,6 +37,11 @@ test('AI 퀴즈: 정답은 근거 글에 있어야 하고 문제에 드러나면
   assert.equal(checkMadeQuiz({ question: '한약재?', answer: '한약재', evidenceId: 'E2' }, ev).code, 'ANSWER_EXPOSED');
   assert.equal(checkMadeQuiz({ question: '무엇을?', answer: '한약재', evidenceId: 'E9' }, ev).code, 'NO_EVIDENCE');
   assert.equal(checkMadeQuiz('글', ev).code, 'NOT_OBJECT');
+  // 장소 이름은 정답이 될 수 없다 (띄어쓰기가 달라도 같다)
+  const evName = [{ id: 'E1', text: '붉은벽돌 옛 성당은 종탑이 있어요.' }];
+  assert.equal(checkMadeQuiz({ question: '이 장소는 어디인가요?', answer: '붉은벽돌옛성당', evidenceId: 'E1' }, evName, { placeName: '붉은벽돌 옛 성당' }).code, 'ANSWER_IS_PLACE');
+  assert.equal(checkMadeQuiz({ question: '무엇이 있나요?', answer: '종탑', evidenceId: 'E1' }, evName, { placeName: '붉은벽돌 옛 성당' }).ok, true);
+  assert.equal(checkMadeQuiz({ question: '무엇으로 지었나요?', answer: '벽돌', evidenceId: 'E1' }, evName, { placeName: '붉은벽돌 옛 성당' }).ok, true);
   const q = { type: 'made', answer: '한약재' };
   for (const a of ['한약재', '한 약재', '한약재요', '한약재!']) assert.equal(gradeQuiz(q, a), true, a);
   for (const a of ['약재', '인삼', '']) assert.equal(gradeQuiz(q, a), false, a);
