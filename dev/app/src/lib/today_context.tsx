@@ -10,7 +10,12 @@ type TodayValue = {
   choose: (index: number | null) => void;
   visit: { key: string; count: number } | null; // 어느 길(장소 id 묶음)에서 몇 곳까지 도착했는가. 앱을 켜 둔 동안만 기억한다
   markReached: (key: string, count: number) => void;
+  // 친구와 함께: 지금 들어가 있는 팀 (팀 id, 내 역할, 로그인한 사용자 id). 앱을 켜 둔 동안만 기억한다
+  party: Party | null;
+  setParty: (p: Party | null) => void;
 };
+
+export type Party = { id: string; role: 'host' | 'member'; userId: string };
 
 const TodayContext = createContext<TodayValue | null>(null);
 
@@ -20,6 +25,7 @@ export function TodayProvider({ children }: { children: ReactNode }) {
   const [rounds, setRounds] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
 
+  const [party, setParty] = useState<Party | null>(null);
   const [visit, setVisit] = useState<{ key: string; count: number } | null>(null);
   // 같은 길에서는 도착 수가 늘기만 한다. 다른 길이면 새로 센다.
   const markReached = useCallback((key: string, count: number) => {
@@ -34,7 +40,7 @@ export function TodayProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <TodayContext.Provider value={{ prefs, result, rounds, chosen, set, choose: setChosen, visit, markReached }}>
+    <TodayContext.Provider value={{ prefs, result, rounds, chosen, set, choose: setChosen, visit, markReached, party, setParty }}>
       {children}
     </TodayContext.Provider>
   );

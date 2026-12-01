@@ -2,13 +2,23 @@
 // 내 위치는 처음 경로를 받을 때와 "새 경로 보기"를 누를 때만 서버로 보낸다. 걷는 동안의 위치는 기기 안에서만 쓴다.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, Text, Vibration, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Text, Vibration, View } from 'react-native';
 import { CoursePlacesCard } from '../components/course_places_card';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
+import { NowLine, RouteBriefCard, TalkBar, TalkControls, TalkLog } from '../components/talk_panel';
 import { TmapView } from '../components/tmap_view';
 import { ArrivedSheet, ArriveFailKind, ArriveFailSheet, CutSheet } from '../components/travel_sheets';
-import { getStamps } from '../lib/agents_api';
+import { cardImageFromResults, courseFromResults, getStamps, missionFromResults, sayToHarangi } from '../lib/agents_api';
+import {
+  missionChoices, pendingMissions, progressText, routeInput, storyPlaceIndex, TalkCard, TalkChoice, travelNow,
+} from '../lib/talk_input';
+import { line } from '../lib/talk_lines';
+import { useTripTalk } from '../lib/trip_talk_context';
+import { LOCATION_HELP, locationChoices } from '../lib/location_help';
+import { useChatMission } from '../lib/use_chat_mission';
+import { useThinking } from '../lib/use_thinking';
+import type { TodayRoute } from '../lib/server_api';
 import { getCurrentLocation } from '../lib/location';
 import { MODE_LABEL } from '../lib/labels';
 import { usePlace } from '../lib/place_context';
@@ -161,30 +171,58 @@ export default function TravelScreen() {
     setWxPopup(false);
     showToast('보류했어요. 다음 재평가 때 다시 알려 드려요.');
   };
-  // 화면에 돌아올 때마다 서버 도장 장부를 읽는다. 앞에서부터 도장이 이어진 만큼은 도착한 것으로도 센다. 서버를 못 읽으면 그대로 둔다.
+  // 하랑이 대화 (설계 plan/spec/harangi_talk_today_design_v2.md 5-3): 길마다 메모리에 둔다. 다른 길이면 새로 시작한다.
+  const talk = useTripTalk();
+  const { ensure: ensureTalk, push: pushTalk, once: talkOnce, setOpen: setTalkOpen, takeOpenRequest } = talk;
+  const mission = talk.mission;
+  const inMission = !!mission;
+  const [talkBusy, setTalkBusy] = useState(false);
+  const [askingFlag, setAsking] = useState(false); // 퀴즈 중 [질문하기]: 다음 한 마디는 답이 아니라 질문
+  const asking = askingFlag && inMission;
+  // 도착 창에서 [하랑이에게 물어보기]를 누른 장소. 다음 장소에 도착하면(reached가 바뀌면) 버린다
+  const [asked, setAsked] = useState<{ at: number; reached: number } | null>(null);
+  const askedAt = asked && asked.reached === reached ? asked.at : null;
+  const [aiRoute, setAiRoute] = useState<{ mode: string; route: TodayRoute } | null>(null); // 지휘자가 짜 온 새 길
+  useEffect(() => { if (routeIds) ensureTalk(routeIds); }, [routeIds, ensureTalk]);
+
+  // 서버 도장 장부를 읽는다. 앞에서부터 도장이 이어진 만큼은 도착한 것으로도 센다. 서버를 못 읽으면 그대로 둔다.
+  const [stampsRead, setStampsRead] = useState(false); // 한 번이라도 읽어 보았는가 (완주 대사는 그 뒤에 말한다)
+  const refreshStamps = useCallback(async () => {
+    if (!routeIds) return;
+    const r = await getStamps();
+    setStampsRead(true);
+    if (!r.ok) return;
+    const have = new Set(r.data.stamps.map((s) => s.placeId));
+    setStamped(have);
+    let n = 0;
+    for (const id of routeIds.split('|')) {
+      if (!have.has(id)) break;
+      n += 1;
+    }
+    if (n > 0) markReached(routeIds, n);
+  }, [routeIds, markReached]);
+  // 화면에 돌아올 때마다 다시 읽는다. 완주 카드에서 [하랑이와 계속 이야기]로 왔으면 대화를 연다.
   useFocusEffect(
     useCallback(() => {
-      let alive = true;
       setOnScreen(true);
-      if (routeIds) {
-        getStamps().then((r) => {
-          if (!alive || !r.ok) return;
-          const have = new Set(r.data.stamps.map((s) => s.placeId));
-          setStamped(have);
-          let n = 0;
-          for (const id of routeIds.split('|')) {
-            if (!have.has(id)) break;
-            n += 1;
-          }
-          if (n > 0) markReached(routeIds, n);
-        });
+      void refreshStamps();
+      if (routeIds && takeOpenRequest(routeIds)) {
+        setTalkOpen(true);
+        pushTalk({ who: 'hara', text: line('cardBack') });
       }
       return () => {
-        alive = false;
         setOnScreen(false);
       };
-    }, [routeIds, markReached]),
+    }, [routeIds, refreshStamps, takeOpenRequest, setTalkOpen, pushTalk]),
   );
+  // 대화 미션: 끝나면(도장·보류·나중에) 도장 장부를 다시 읽고 대화를 닫는다
+  const endMission = useCallback(() => {
+    void refreshStamps();
+    setTalkOpen(false);
+  }, [refreshStamps, setTalkOpen]);
+  // 생각 과정: 서버가 보내 주는 단계를 기다리는 말풍선에 보인다 (lib/use_thinking.ts)
+  const think = useThinking();
+  const chatMission = useChatMission({ placeIds: route?.places.map((p) => p.id) ?? [], courseTitle: route?.title ?? '', theme: today.prefs?.theme, onEnd: endMission, think });
 
   // 처음 경로 받기: 내 위치를 한 번 읽어 서버에 보낸다. 위치를 못 읽으면 첫 장소부터 경로를 잡는다.
   useEffect(() => {
@@ -214,7 +252,12 @@ export default function TravelScreen() {
   const track = useMemo(() => (walk ? buildTrack(walk.path) : null), [walk]);
 
   // 내 위치: 시뮬레이션 중이면 경로 위를 걷는 가짜 위치, 아니면 실제 위치
-  const { pos: gps, denied } = useLiveLocation(phase.name === 'ready');
+  const { pos: gps, denied, retry: retryLocation } = useLiveLocation(phase.name === 'ready');
+  // 위치 권한이 없으면 대화에 한 번 안내하고 [위치 권한 허용하기]·[설정 열기] 칩을 낸다 (lib/location_help.ts)
+  useEffect(() => {
+    if (!denied || !talkOnce('loc-denied')) return;
+    pushTalk({ who: 'hara', note: LOCATION_HELP[Platform.OS === 'web' ? 'browser' : 'ask'] });
+  }, [denied, talkOnce, pushTalk]);
   const me = useMemo<LatLng | null>(() => {
     if (sim && track) {
       const p = pointAt(track, simAlong);
@@ -291,8 +334,25 @@ export default function TravelScreen() {
   // 도착 자동 감지: 이 화면을 보는 중에 다음 장소에서 ARRIVE_M 안으로 들어오면 도착으로 본다. 창이 떠 있으면 닫힌 뒤에 본다.
   const nearNext = !!me && !!all && reached < all.length && all[reached].id === route?.places[reached]?.id && distM(me, all[reached]) <= ARRIVE_M;
   useEffect(() => {
-    if (nearNext && !nextPaused && onScreen && arrivedAt === null && !sheet) arrive(reached);
-  }, [nearNext, nextPaused, onScreen, arrivedAt, sheet, reached, arrive]);
+    // 대화 미션 중에는 멈춘다 (지금도 /mission 화면에 있는 동안은 보이지 않음). 미션이 끝나면 다시 본다.
+    if (nearNext && !nextPaused && onScreen && arrivedAt === null && !sheet && !inMission) arrive(reached);
+  }, [nearNext, nextPaused, onScreen, arrivedAt, sheet, reached, arrive, inMission]);
+
+  // 다음 장소로 걷기 시작할 때 하랑이가 한마디 한다 (그 길에서 장소마다 한 번). 주의 문구가 있는 장소는 함께 보여 준다.
+  const total0 = route?.places.length ?? 0;
+  useEffect(() => {
+    if (!route || phase.name !== 'ready' || reached >= route.places.length) return;
+    if (!talkOnce(`heading:${reached}`)) return;
+    const p = route.places[reached];
+    pushTalk({ who: 'hara', text: line('heading', { place: p.name }), ...(p.caution ? { note: `주의 ${p.caution}` } : {}) });
+  }, [route, phase.name, reached, talkOnce, pushTalk]);
+  // 다 도착하면 도장 수를 말한다 (도장 장부를 읽어 본 뒤, 미션 중이 아닐 때 한 번)
+  const stampCount = route ? route.places.filter((p) => stamped.has(p.id)).length : 0;
+  useEffect(() => {
+    if (!route || total0 === 0 || reached < total0 || !stampsRead || inMission) return;
+    if (!talkOnce('done')) return;
+    pushTalk({ who: 'hara', text: line('done', { count: stampCount }) });
+  }, [route, total0, reached, stampsRead, inMission, stampCount, talkOnce, pushTalk]);
 
   // 길 안내를 시작할 때 내 위치를 아직 못 읽었다면(첫 장소부터 잡힌 경로), 위치가 잡힌 뒤 한 번 내 위치에서 다시 잡는다.
   const lateTried = useRef(false);
@@ -423,6 +483,7 @@ export default function TravelScreen() {
       : [];
 
   const goBack = () => {
+    if (inMission) { chatMission.later(); return; } // 미션 중이면 [나중에 하기]와 같다
     if (full) { setFull(false); return; } // 확대 중이면 먼저 줄이기
     if (router.canGoBack()) router.back(); // 이전 화면이 있으면 그곳으로
     else router.replace('/today'); // 없으면 오늘의 길로
@@ -434,16 +495,138 @@ export default function TravelScreen() {
   // 완주 한 장(/trip_card?done=1)에 넘길 값: 길 이름과 장소 이름·id만 (좌표는 넘기지 않는다)
   // got: 장소별 도장 여부 (1 받음, 0 없음)
   const doneParams = () => ({ done: '1', title: route.title, names: placeNames.join('|'), ids: route.places.map((p) => p.id).join('|'), got: route.places.map((p) => (stamped.has(p.id) ? '1' : '0')).join('') });
+  // [미션 하기]: /mission 화면으로 가지 않고 이 화면의 대화에서 한다 (설계 4-1 A). 확대 중이면 줄이고 지도를 접는다.
   const openMission = (i: number) => {
+    const p = route.places[i];
+    if (!p || inMission) return;
     setArrivedAt(null);
-    router.push({ pathname: '/mission', params: { placeId: route.places[i]?.id ?? '', placeName: route.places[i]?.name ?? '' } });
+    setFull(false);
+    setTalkOpen(true);
+    void chatMission.start(i, p.id, p.name);
   };
   const openDone = () => router.push({ pathname: '/trip_card', params: doneParams() });
   // [완주 한 장 보기]: 첫 완주면 컷씬 ② 안내를 먼저 한 번 띄운다 (목업 #act → #cut → openDone)
   const onFinish = () => (firstCutShown ? openDone() : setSheet('cut'));
 
+  // ---- 하랑이 대화 ----
+  const talkOpen = (talk.open || inMission) && !full;
+  const routeIdList = route.places.map((p) => p.id);
+  const pending = pendingMissions(routeIdList, reached, stamped);
+  const travelChoices: TalkChoice[] = [
+    ...(denied ? locationChoices(Platform.OS === 'web' ? 'browser' : 'settings') : []),
+    ...pending.map((i) => ({ id: `mission:${i}`, label: `${i + 1}번 미션 하기`, match: new RegExp(`${i + 1}\\s*번.*미션`) })),
+    ...(reached >= total ? [{ id: 'card', label: '완주 카드', match: /카드|완주/, primary: true }] : []),
+    ...(aiRoute ? [{ id: 'newroute', label: '이 길로 바꾸기', match: /바꾸|바꿀/ }] : []),
+    { id: 'arrive', label: '도착', match: /도착|다\s*왔/, hidden: true },
+  ];
+  const travelQuestions: TalkChoice[] = [{ id: 'progress', label: '내 진행 어디까지?' }, { id: 'story', label: '이 장소 이야기 들려줘' }];
+  const talkChoices = mission ? missionChoices(mission) : travelChoices;
+  const quizMode = !!mission && mission.status === 'ready' && mission.kind === 'quiz' && !asking;
+  const now = travelNow({ loading: phase.name === 'loading', reached, total, mission });
+  const lastHara = [...talk.messages].reverse().find((m) => m.who === 'hara' && m.text)?.text;
+
+  const answerProgress = () => {
+    const content = progressText({ names: placeNames, reached, stamped: stampCount, missionName: mission ? `${mission.placeIndex + 1}번 ${mission.placeName}` : undefined });
+    pushTalk({ who: 'hara', text: line('progress', { content }) });
+  };
+
+  // 적은 말·이야기 칩 → 지휘자(/agents/talk). 퀴즈 중인 장소는 placeIds에서 뺀다 (대화 답으로 정답이 새지 않게).
+  const ask = async (text: string, placeIds?: string[]) => {
+    if (talkBusy) return;
+    setTalkBusy(true);
+    setAsking(false);
+    think.begin();
+    const quizPlace = mission?.kind === 'quiz' ? mission.placeId : null;
+    const ids = (placeIds ?? routeIdList).filter((id) => id !== quizPlace);
+    const a = await sayToHarangi(
+      text,
+      { step: mission ? 'mission' : reached >= total ? 'done' : 'travel', placeIds: ids, ticketId: mission?.ticketId ?? undefined, courseTitle: route.title, theme: today.prefs?.theme },
+      me ? { latitude: me.lat, longitude: me.lng } : undefined, // 위치는 요청 본문으로만 (미션 시작·코스 도구에만 쓰고 저장하지 않음)
+      think.onStep,
+    );
+    setTalkBusy(false);
+    const thought = think.end();
+    if (thought) pushTalk({ who: 'hara', card: thought });
+    pushTalk({ who: 'hara', text: a.text, ...(a.note ? { note: a.note } : {}) });
+    // 지휘자가 부른 도구 결과를 화면에 잇는다: 미션 시작 → 대화 미션, 새 길 → 길 카드, 하랑이 카드 → 그림
+    const started = missionFromResults(a.results).start;
+    if (started && !talk.currentMission()) {
+      const idx = routeIdList.indexOf(started.placeId);
+      setFull(false);
+      chatMission.adopt(started, { placeIndex: idx >= 0 ? idx : 0, placeId: started.placeId, placeName: started.placeName });
+    }
+    const course = courseFromResults(a.results);
+    if (course) {
+      setAiRoute(course);
+      pushTalk({ who: 'hara', text: line('aiRoute'), card: { type: 'route', route: course.route } });
+    }
+    const img = cardImageFromResults(a.results);
+    if (img) pushTalk({ who: 'hara', card: { type: 'image', base64: img.base64, mime: img.mime } });
+  };
+
+  const askStory = (label: string) => {
+    const i = storyPlaceIndex({ reached, total, askedAt });
+    void ask(label, routeIdList[i] ? [routeIdList[i]] : undefined);
+  };
+
+  // 칩 id 처리 (누르거나 적은 말이 칩과 맞을 때)
+  const handleTalk = (id: string) => {
+    if (id.startsWith('mission:')) { openMission(Number(id.slice(8))); return; }
+    switch (id) {
+      case 'hint': void chatMission.hint(); return;
+      case 'ask': setAsking(true); return;
+      case 'later': chatMission.later(); return;
+      case 'camera': void chatMission.photo('camera'); return;
+      case 'library': void chatMission.photo('library'); return;
+      case 'task': void chatMission.task(); return;
+      case 'retry': chatMission.retry(); return;
+      case 'card': onFinish(); return;
+      case 'arrive': onArrive(); return;
+      case 'loc:allow': retryLocation(); return;
+      case 'loc:settings': void Linking.openSettings(); return;
+      case 'newroute':
+        if (aiRoute && today.prefs) {
+          today.set({ prefs: today.prefs, result: { mode: aiRoute.mode, reason: 'OK', route: aiRoute.route, routes: [aiRoute.route] }, rounds: 0 });
+          today.choose(0);
+          setAiRoute(null);
+        }
+        return;
+    }
+  };
+  const onTalkChoice = (c: TalkChoice) => {
+    if (talkBusy) return;
+    pushTalk({ who: 'me', text: c.label });
+    handleTalk(c.id);
+  };
+  const onTalkQuestion = (c: TalkChoice) => {
+    if (talkBusy) return;
+    pushTalk({ who: 'me', text: c.label });
+    if (c.id === 'progress') answerProgress(); // 앱이 아는 값으로 답한다 (서버를 부르지 않음)
+    else askStory(c.label);
+  };
+  const onTalkSubmit = (text: string) => {
+    if (quizMode) {
+      const intent = routeInput(text, 'quiz', talkChoices);
+      if (intent.type === 'choice') { pushTalk({ who: 'me', text }); handleTalk(intent.id); }
+      else if (intent.type === 'answer') void chatMission.answer(intent.text); // 내 말풍선은 제출할 때 남긴다
+      return;
+    }
+    const intent = routeInput(text, 'free', talkChoices, { progress: true });
+    if (intent.type === 'none') return;
+    pushTalk({ who: 'me', text });
+    if (intent.type === 'choice') handleTalk(intent.id);
+    else if (intent.type === 'progress') answerProgress();
+    else if (intent.type === 'question') void ask(intent.text);
+  };
+  const renderTalkCard = (card: TalkCard) => {
+    if (card.type === 'stamp') return <Image source={require('../../assets/stamp_nungeum.webp')} style={{ width: 96, height: 96 }} resizeMode="contain" accessibilityLabel="도장" />;
+    if (card.type === 'route') return <RouteBriefCard route={card.route} />;
+    if (card.type === 'image') return <Image source={{ uri: `data:${card.mime};base64,${card.base64}` }} style={{ width: 200, height: 200, borderWidth: 1.5, borderColor: COLOR.ink }} resizeMode="cover" accessibilityLabel="하랑이 카드" />;
+    return null;
+  };
+
   return (
-    <View style={{ flex: 1, backgroundColor: COLOR.cream }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* 머리글: 다른 화면과 같은 모양 (목업: 뒤로 · 제목+설명 · 홈). 확대 중이면 [‹ 줄이기] */}
       <ScreenHead
         title="여행 지도"
@@ -452,9 +635,11 @@ export default function TravelScreen() {
         rightIcon={require('../../assets/tab_home.png')}
         onRight={() => router.dismissTo('/')}
       />
+      {/* 지금 단계 한 줄: 앱이 실제로 아는 상태만 (확대 중에는 숨김) */}
+      {!full ? <NowLine stage={now.stage} text={now.text} working={now.working} /> : null}
 
-      {/* 경로 이탈 팝업: 화면 전체의 가운데에 띄운다 (지도 밖). 바깥 칸은 터치를 막지 않아서 뒤의 버튼은 그대로 누를 수 있다 */}
-      {offRoute ? (
+      {/* 경로 이탈 팝업: 화면 전체의 가운데에 띄운다 (지도 밖). 바깥 칸은 터치를 막지 않아서 뒤의 버튼은 그대로 누를 수 있다. 미션 중에는 멈춘다 */}
+      {offRoute && !inMission ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 300, minHeight: 300, borderRadius: 28, borderWidth: 4, borderColor: COLOR.redDark, backgroundColor: '#ffe1d6', padding: 20, gap: 6, alignItems: 'center', justifyContent: 'center' }}>
             {/* 하랑이 얼굴: 팝업 위쪽 */}
@@ -475,7 +660,7 @@ export default function TravelScreen() {
       ) : null}
 
       {/* 다음 장소 일시 중단 띠 (목업 travel_map_mockup_v1.html 288행 문구). [대체 길 보기]는 경로 변경 화면(휴관)으로 간다 */}
-      {nextPaused && !full ? (
+      {nextPaused && !full && !inMission ? (
         <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
             {`${reached + 1}번 장소는 일시 중단 중이에요. 여행을 이어 가려면 대체 길을 확인해요.`}
@@ -489,7 +674,7 @@ export default function TravelScreen() {
 
       {/* 날씨 변경 알림창 (목업 "코스 변경 알림창"): 처음 알아챘을 때와 재평가 때 띄운다. 목업의 "하랑이가 대체 길을 준비했어요"는
           대체 길 서버 기능이 아직 없어서 쓰지 않고, [경로 변경 보기]로 경로 변경 화면(S-07)에 보낸다 [임시 문구] */}
-      {wxPopup && wxWorse && !offRoute ? (
+      {wxPopup && wxWorse && !offRoute && !inMission ? (
         <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(43,24,20,0.35)' }}>
           <View style={{ width: 310, ...pxBox(COLOR.paper, COLOR.ink), padding: 18, gap: 8 }}>
             <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 17 }}>날씨가 바뀌었어요</Text>
@@ -508,7 +693,7 @@ export default function TravelScreen() {
       ) : null}
 
       {/* 날씨 변경 띠 (목업 "날씨 변경 · 경로 변경 알림 띠"): 지금 모드가 길을 받을 때보다 나쁘면 계속 보인다 */}
-      {wxWorse && !full ? (
+      {wxWorse && !full && !inMission ? (
         <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
             {`날씨가 바뀌어서 길을 다시 고를 수 있어요. (${wxBasis})`}
@@ -520,13 +705,14 @@ export default function TravelScreen() {
         </View>
       ) : null}
 
-      {/* 지도 영역 (확대하면 남는 공간을 모두 쓴다) */}
+      {/* 지도 영역 (확대하면 남는 공간을 모두 쓴다). 화면이 낮으면 줄어든다(최소 150). 미션 중에는 접는다 (지도를 다시 만들지 않게 숨기기만) */}
       <View
         style={[
           { overflow: 'hidden', backgroundColor: COLOR.cream2 },
           full
             ? { flex: 1 }
-            : { height: 270, marginHorizontal: 16, marginTop: 10, ...pxBox(COLOR.cream2) },
+            : { flexBasis: 270, flexShrink: 1, minHeight: 150, marginHorizontal: 16, marginTop: 10, ...pxBox(COLOR.cream2) },
+          inMission && { display: 'none' },
         ]}
       >
         {phase.name === 'loading' ? (
@@ -626,7 +812,7 @@ export default function TravelScreen() {
         <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 0, gap: 8, overflow: 'hidden' }}>
           {rerouting ? <ActivityIndicator color={COLOR.red} /> : null}
 
-          {ready ? (
+          {ready && !inMission ? (
             <View style={{ gap: 6 }}>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: COLOR.ink }}>이동 방법</Text>
@@ -640,6 +826,10 @@ export default function TravelScreen() {
             </View>
           ) : null}
 
+          {/* 대화가 열리면 장소 카드 자리에 대화 목록을 둔다. 닫으면 장소 카드(지금과 같음) */}
+          {talkOpen ? (
+            <TalkLog messages={talk.messages} renderCard={renderTalkCard} busy={talkBusy || mission?.status === 'preparing' || mission?.status === 'checking'} thinking={think.thinking} style={{ minHeight: 110, marginHorizontal: -16 }} />
+          ) : (
           <CoursePlacesCard
             fill={!!ready}
             tags={route.places.map((_, i) => (i === reached ? NEXT_TAG[nextStatus ?? ''] : undefined))}
@@ -656,13 +846,24 @@ export default function TravelScreen() {
             notes={notes}
             onPlacePress={ready ? pressPlace : undefined}
           />
+          )}
         </View>
       ) : null}
 
-      {/* 하단 도크: 도착 확인 (기본·확대 공통) */}
-      {ready ? (
-        <View style={{ backgroundColor: COLOR.cream, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10 }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+      {/* 대화 막대: 닫혀 있으면 하랑이 마지막 말 · 대화 열기, 열려 있으면 장소 목록 보기 (미션 중·확대 중에는 없음) */}
+      {!full && !inMission ? (
+        talkOpen ? (
+          <TalkBar lastText="장소 목록 보기" label="▾" onOpen={() => setTalkOpen(false)} />
+        ) : (
+          <TalkBar lastText={lastHara} onOpen={() => setTalkOpen(true)} />
+        )
+      ) : null}
+
+      {/* 하단 도크: 도착 확인 (기본·확대 공통). 미션 중에는 버튼을 숨기고 대화 칩·입력칸만 둔다 */}
+      {ready || talkOpen ? (
+        <View style={{ backgroundColor: COLOR.cream, paddingHorizontal: talkOpen ? 0 : 14, paddingTop: 8, paddingBottom: talkOpen ? 0 : 10 }}>
+          {ready && !inMission ? (
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: talkOpen ? 14 : 0, marginBottom: talkOpen ? 6 : 0 }}>
             {/* 큰 버튼: 도착 확인 → (모두 도착하면) 완주 한 장 */}
             <Pressable
               onPress={reached >= total ? onFinish : onArrive}
@@ -675,6 +876,18 @@ export default function TravelScreen() {
               </Text>
             </Pressable>
           </View>
+          ) : null}
+          {talkOpen ? (
+            <TalkControls
+              choices={talkChoices}
+              questions={mission ? [] : travelQuestions}
+              busy={talkBusy || mission?.status === 'checking'}
+              mode={quizMode ? 'quiz' : 'free'}
+              onChoice={onTalkChoice}
+              onQuestion={onTalkQuestion}
+              onSubmit={onTalkSubmit}
+            />
+          ) : (
           <Text style={{ fontSize: 12, color: COLOR.muted, marginTop: 6, minHeight: 16 }}>
             {nextPaused
               ? '일시 중단된 장소는 도착 확인을 할 수 없어요. 대체 길을 먼저 봐 주세요.'
@@ -688,6 +901,7 @@ export default function TravelScreen() {
                       ? ''
                       : '내 위치를 찾는 중이에요'}
           </Text>
+          )}
         </View>
       ) : null}
 
@@ -705,6 +919,7 @@ export default function TravelScreen() {
           last={arrivedAt + 1 >= total}
           onStart={() => openMission(arrivedAt)}
           onLater={() => setArrivedAt(null)}
+          onAsk={() => { setAsked({ at: arrivedAt, reached }); setArrivedAt(null); setTalkOpen(true); }}
         />
       ) : null}
       {arriveFail ? (
@@ -725,6 +940,6 @@ export default function TravelScreen() {
           </Text>
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }

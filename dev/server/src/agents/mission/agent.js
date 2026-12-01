@@ -232,7 +232,7 @@ export function createMissionAgent({
       summary: () => ({ kind: t.kind }),
       run: async () => {
         const r = await checkSubmission({ kind: t.kind, submission, prepareImage, limits: mlimits });
-        return r.ok ? { ok: true, patch: { answer: r.answer, imageBase64: r.imageBase64, imageHash: r.imageHash } } : { ok: false, code: r.code };
+        return r.ok ? { ok: true, patch: { answer: r.answer, imageBase64: r.imageBase64, imageHash: r.imageHash, imageMime: r.imageMime } } : { ok: false, code: r.code };
       },
     };
 
@@ -264,6 +264,7 @@ export function createMissionAgent({
           ].join('\n'),
           user: `[과제] ${t.task}`,
           image: s.imageBase64,
+          imageMime: s.imageMime ?? 'image/jpeg', // 사진 종류 (JPEG·PNG)
         }),
         run: (s, { value }) => {
           const ok = value && typeof value === 'object' && ['placeVisible', 'poseMatch', 'inappropriate'].every((k) => typeof value[k] === 'boolean');
@@ -288,6 +289,7 @@ export function createMissionAgent({
           ].join('\n'),
           user: '[과제] 이 장소에서 산 것의 영수증',
           image: s.imageBase64,
+          imageMime: s.imageMime ?? 'image/jpeg', // 사진 종류 (JPEG·PNG)
         }),
         run: (s, { value }) => {
           const ok = value && typeof value === 'object' && typeof value.isReceipt === 'boolean';

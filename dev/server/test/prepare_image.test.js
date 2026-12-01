@@ -27,3 +27,30 @@ test('prepareImage: JPEG가 아니거나 구조가 깨지면 거절하고, 영�
   assert.equal(rc.ok, true);
   assert.ok(!Buffer.from(rc.base64, 'base64').includes('GPS-35.87'));
 });
+
+// PNG 조각 하나: 길이(4) + 종류(4) + 내용 + CRC(4, 시험에서는 0)
+const chunk = (type, body = Buffer.alloc(0)) => {
+  const len = Buffer.alloc(4); len.writeUInt32BE(body.length);
+  return Buffer.concat([len, Buffer.from(type, 'latin1'), body, Buffer.alloc(4)]);
+};
+const SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+test('prepareImage: PNG도 받고, 위치·촬영 정보가 들 수 있는 조각은 지운다 (종류는 image/png)', async () => {
+  const png = Buffer.concat([SIG, chunk('IHDR', Buffer.alloc(13)), chunk('eXIf', Buffer.from('GPS 35.86')), chunk('tEXt', Buffer.from('Location\0Daegu')), chunk('IDAT', Buffer.from([1, 2, 3])), chunk('IEND')]);
+  const r = await prepareImage(png.toString('base64'), { kind: 'photo' });
+  assert.equal(r.ok, true);
+  assert.equal(r.mime, 'image/png');
+  const out = Buffer.from(r.base64, 'base64');
+  assert.ok(!out.includes(Buffer.from('eXIf')) && !out.includes(Buffer.from('tEXt')) && !out.includes(Buffer.from('Daegu')));
+  assert.deepEqual(out, Buffer.concat([SIG, chunk('IHDR', Buffer.alloc(13)), chunk('IDAT', Buffer.from([1, 2, 3])), chunk('IEND')]));
+  assert.equal(typeof r.hash, 'string');
+  // 영수증도 같다
+  assert.equal((await prepareImage(png.toString('base64'), { kind: 'receipt' })).ok, true);
+});
+
+test('prepareImage: 깨진 PNG나 꼭 필요한 조각이 없는 PNG는 거절한다', async () => {
+  const noData = Buffer.concat([SIG, chunk('IHDR', Buffer.alloc(13)), chunk('IEND')]);
+  assert.equal((await prepareImage(noData.toString('base64'), { kind: 'photo' })).code, 'IMAGE_FORMAT');
+  const cut = Buffer.concat([SIG, chunk('IHDR', Buffer.alloc(13))]).subarray(0, 20);
+  assert.equal((await prepareImage(cut.toString('base64'), { kind: 'photo' })).code, 'IMAGE_FORMAT');
+});
