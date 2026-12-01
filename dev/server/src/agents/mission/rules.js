@@ -80,12 +80,17 @@ export const QUIZ_LIMITS = Object.freeze({ questionMax: 150, answerMax: 20 });
 
 // 출제 확인(코드): 문제·정답 길이, 금칙어, 정답이 고른 근거 글에 실제로 있는지, 문제에 정답이 드러나지 않는지.
 //   draft: { question, answer, evidenceId }, evidence: 공통 근거 조회 결과 (그 장소의 것)
-export function checkMadeQuiz(draft, evidence) {
+//   placeName: 그 장소 이름. 이용자는 이미 그 장소에 와 있으므로 장소 이름을 정답으로 내지 않는다 (2026-12-01, 시험 결과).
+export function checkMadeQuiz(draft, evidence, { placeName = '' } = {}) {
   if (draft === null || typeof draft !== 'object') return { ok: false, code: 'NOT_OBJECT' };
   const question = typeof draft.question === 'string' ? draft.question.trim() : '';
   const answer = typeof draft.answer === 'string' ? draft.answer.trim() : '';
   if (!question || question.length > QUIZ_LIMITS.questionMax || !answer || answer.length > QUIZ_LIMITS.answerMax) return { ok: false, code: 'LENGTH' };
   if (FORBIDDEN_WORDS.some((w) => question.includes(w))) return { ok: false, code: 'FORBIDDEN' };
+  const name = plain(placeName);
+  // 정답이 장소 이름을 품거나, 장소 이름의 대부분(60% 이상)이면 거부한다. "벽돌"처럼 이름 속 짧은 말은 허용한다.
+  const ans = plain(answer);
+  if (name && (ans.includes(name) || (name.includes(ans) && ans.length >= name.length * 0.6))) return { ok: false, code: 'ANSWER_IS_PLACE' };
   const ev = evidence.find((e) => e.id === draft.evidenceId);
   if (!ev) return { ok: false, code: 'NO_EVIDENCE' };
   if (!plain(ev.text).includes(plain(answer))) return { ok: false, code: 'ANSWER_NOT_IN_EVIDENCE' };

@@ -739,7 +739,7 @@ function toolCallCard() {
         h('td', {}, h('span', { class: `chip ${c.error ? 'warn' : c.ok ? 'ok' : 'fail'}` }, c.error ? '오류' : c.ok ? '통과' : '실패')),
         h('td', {}, `${c.group === 'holdout' ? '남겨 둔' : '조정'}${c.safety ? ' · 안전' : ''}`),
         h('td', {}, c.text), h('td', {}, expectText(c.expected)),
-        h('td', {}, c.error ? c.error : `${callText(c.got)}${c.by === 'safety' ? ' (안전 점검 코드)' : ''}`)))))));
+        h('td', {}, c.error ? c.error : `${callText(c.got)}${c.by === 'safety' ? ' (안전 점검 코드)' : c.by === 'guard' ? ' (지시 주입 차단 코드)' : ''}`)))))));
 }
 
 function pageTest() {

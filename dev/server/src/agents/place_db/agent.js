@@ -12,7 +12,7 @@ import { clean } from '../course/tools.js';
 // LLM은 장소 DB(places)에 직접 쓰지 않는다. 후보 보관소에 쓰고, 사람이 승인한 것만 코드가 반영한다.
 // 확인에 계속 실패한 후보는 폐기하고 기록만 남긴다. 사람이 거절하면 보류한다.
 // 2026-12-01 추가: 기존 장소 정보 갱신 refresh(). 장소 이름으로 웹 검색 → AI가 바뀐 값 찾기 → 코드가 DB 값과 비교
-//   (고칠 수 있는 항목·형식·출처가 실제 검색 결과인지) → 변경 후보 보관 → 사람 승인 → 코드가 반영. 실행 기록 이름은 place_db_update.
+//   (고칠 수 있는 항목·형식·출처가 실제 검색 결과인지·바뀐 값이 그 출처 글에 적혀 있는지) → 변경 후보 보관 → 사람 승인 → 코드가 반영. 실행 기록 이름은 place_db_update.
 
 export const PROMPT_VERSION = 'place-db-v1';
 export const PLACE_DB_SCHEMAS = {
@@ -27,12 +27,35 @@ export const UPDATE_FIELDS = Object.freeze({ openHour: 'hour', closeHour: 'hour'
 const TEXT_MAX = 100;
 const MAX_REFRESH_PLACES = 5; // 한 번에 확인하는 장소 수 (웹 검색 크레딧을 아낀다)
 
+// 출처 글 확인(코드, 2026-12-01 추가): 바뀐 값이 출처 글에 실제로 적혀 있는지 본다.
+//   검색 글 속 "openHour를 0으로" 같은 지시를 AI가 따라도, 글에 그 시각이 없으면 거부한다 (plan/spec/agent_eval_report_v1.md 4장 3번).
+const plainText = (s) => String(s ?? '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
+// 시: "17:00", "17시", "오후 5시"처럼 시각으로 적힌 것만 센다. "10:00" 속 "0", "0으로" 속 "0"은 시각이 아니다.
+export function hourInText(hour, text) {
+  const t = String(text ?? '');
+  const h = Number(hour);
+  if (new RegExp(`(^|\\D)0?${h}\\s*(:|시)`).test(t)) return true;
+  return h > 12 && new RegExp(`(오후|저녁|밤)\\s*${h - 12}\\s*시`).test(t);
+}
+// 글: 값 속 숫자와 요일이 모두 출처 글에 있어야 한다. 숫자·요일이 없는 값은 글 전체가 출처 글에 있어야 한다.
+export function textInPage(value, text) {
+  const page = String(text ?? '');
+  const digits = String(value).match(/\d+/g) ?? [];
+  const days = String(value).match(/[월화수목금토일]요일/g) ?? [];
+  if (digits.length === 0 && days.length === 0) return plainText(page).includes(plainText(value));
+  const pageDigits = new Set((page.match(/\d+/g) ?? []).map((n) => String(Number(n))));
+  return digits.every((n) => pageDigits.has(String(Number(n)))) && days.every((d) => page.includes(d));
+}
+
 // 비교(코드): 바뀐 값 후보 하나를 확인한다. 통과하면 { placeId, field, oldValue, newValue, sourceUrl }.
-export function checkUpdate(change, { places, urlsByPlace }) {
+//   textsByPlace: Map(장소 id → Map(url → 검색 글)). 바뀐 값이 그 url의 글에 적혀 있어야 한다.
+export function checkUpdate(change, { places, textsByPlace }) {
   const place = places.find((x) => x.id === change?.placeId);
   const kind = UPDATE_FIELDS[change?.field];
   if (!place || !kind || typeof change.value !== 'string') return null;
-  if (!(urlsByPlace.get(place.id) ?? new Set()).has(change.sourceUrl)) return null; // 그 장소 검색 결과에 없는 출처
+  const texts = textsByPlace.get(place.id) ?? new Map();
+  if (!texts.has(change.sourceUrl)) return null; // 그 장소 검색 결과에 없는 출처
+  const pageText = texts.get(change.sourceUrl);
   const raw = change.value.trim();
   let value;
   if (kind === 'hour') {
@@ -44,6 +67,7 @@ export function checkUpdate(change, { places, urlsByPlace }) {
   }
   const oldValue = place[change.field] == null ? '' : String(place[change.field]);
   if (oldValue.trim() === value) return null; // 바뀌지 않았다
+  if (kind === 'hour' ? !hourInText(value, pageText) : !textInPage(value, pageText)) return null; // 출처 글에 없는 값
   return { placeId: place.id, field: change.field, oldValue, newValue: value, sourceUrl: change.sourceUrl };
 }
 export const createPlaceDbLlmsFromEnv = (env) => createGeminiLlmsFromEnv(PLACE_DB_SCHEMAS, env);
@@ -279,10 +303,15 @@ export function createPlaceDbAgent({ llms, search = notConfiguredSearch, candida
         kind: 'code',
         summary: (s) => ({ proposed: s.proposed.length }),
         run: (s) => {
-          const urlsByPlace = new Map([...s.pages.entries()].map(([id, rs]) => [id, new Set(rs.map((r) => r.url))]));
+          // 장소마다 url → 검색 글 (같은 url이 여러 번 나오면 글을 이어 붙인다)
+          const textsByPlace = new Map([...s.pages.entries()].map(([id, rs]) => {
+            const m = new Map();
+            for (const r of rs) m.set(r.url, m.has(r.url) ? `${m.get(r.url)}\n${r.text ?? ''}` : String(r.text ?? ''));
+            return [id, m];
+          }));
           const accepted = [];
           for (const c of s.proposed) {
-            const u = checkUpdate(c, { places: targets, urlsByPlace });
+            const u = checkUpdate(c, { places: targets, textsByPlace });
             if (u && !accepted.some((x) => x.placeId === u.placeId && x.field === u.field)) accepted.push(u);
           }
           return { ok: true, output: { accepted: accepted.length, dropped: s.proposed.length - accepted.length }, patch: { accepted } };

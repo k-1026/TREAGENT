@@ -22,7 +22,7 @@ import {
 // 종류를 고른 뒤에야 에이전트 이름(mission_quiz | mission_photo | mission_receipt)이 정해지므로, 그 전 단계는 모아 두었다가 옮겨 적는다.
 // 시간이 지나거나 판정이 실패하면 저절로 통과시키지 않고 도장을 보류한다.
 
-export const PROMPT_VERSION = 'mission-v3';
+export const PROMPT_VERSION = 'mission-v4'; // v4: 장소 이름을 정답으로 내지 않음 (2026-12-01 시험 결과)
 // Gemini의 구조화 출력은 nullable 스키마를 받지 못한다 (400). 없음은 빈 문자열로 받는다.
 export const MISSION_SCHEMAS = {
   photo_check: z.object({ placeVisible: z.boolean(), poseMatch: z.boolean(), inappropriate: z.boolean() }),
@@ -163,6 +163,7 @@ export function createMissionAgent({
           system: [
             '장소 퀴즈를 하나 냅니다. 아래 근거에 있는 사실로만 냅니다.',
             `정답은 근거 글에 그대로 들어 있는 짧은 말(${QUIZ_LIMITS.answerMax}자 이내)이고, 문제 글에 정답을 쓰지 않습니다. 문제는 ${QUIZ_LIMITS.questionMax}자 이내입니다.`,
+            '이용자는 이미 이 장소에 와 있습니다. 장소 이름을 정답으로 내지 않습니다. 근거 글 속의 사물, 재료, 모양, 숫자를 정답으로 냅니다.',
             '쓴 근거의 번호를 evidenceId에 적습니다. 민감한 역사 소재는 문제로 내지 않습니다.',
             INFO_NOTE,
             '응답: { "question": "...", "answer": "...", "evidenceId": "E1" }',
@@ -178,7 +179,7 @@ export function createMissionAgent({
         run: (s) => {
           if (s.kind === 'quiz') {
             // 출제 확인(코드): 정답이 근거에 있고 문제에 드러나지 않으면 AI 퀴즈, 아니면 DB 값 문제 틀
-            const made = s.madeDraft ? checkMadeQuiz(s.madeDraft, s.items ?? []) : { ok: false, code: 'NO_DRAFT' };
+            const made = s.madeDraft ? checkMadeQuiz(s.madeDraft, s.items ?? [], { placeName: place.name }) : { ok: false, code: 'NO_DRAFT' };
             const quiz = made.ok ? made.quiz : quizFor(place, random);
             return { ok: true, code: made.ok ? null : made.code, output: { type: quiz.type }, patch: { quiz, task: quiz.task } };
           }
