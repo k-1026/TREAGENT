@@ -233,6 +233,11 @@ test('환경 변수: 없거나 예시 값이면 null', () => {
   assert.equal(createTokenVerifierFromEnv({}), null);
   assert.equal(createTokenVerifierFromEnv({ SUPABASE_URL: 'https://YOUR_PROJECT_REF.supabase.co' }), null);
   assert.equal(createTokenVerifierFromEnv({ SUPABASE_URL: 'http://insecure.example' }), null);
+  // 이 컴퓨터의 로컬 Supabase만 http를 허용한다 (다른 http 주소, 경로가 붙은 주소는 여전히 막는다)
+  assert.notEqual(createTokenVerifierFromEnv({ SUPABASE_URL: 'http://127.0.0.1:54321' }), null);
+  assert.notEqual(createTokenVerifierFromEnv({ SUPABASE_URL: 'http://localhost:54321' }), null);
+  assert.equal(createTokenVerifierFromEnv({ SUPABASE_URL: 'http://127.0.0.1.evil.example' }), null);
+  assert.equal(createTokenVerifierFromEnv({ SUPABASE_URL: 'http://192.168.0.10:54321' }), null);
 });
 
 test('환경 변수: user 방식은 공개(anon) 키가 있어야 만든다', () => {

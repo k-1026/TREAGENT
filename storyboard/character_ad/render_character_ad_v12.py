@@ -1,0 +1,864 @@
+"""캐릭터 소개 홍보 영상 v7 렌더러 (storyboard/character_intro_storyboard_v7.md 기준).
+
+0.0~1.7초   오른쪽 가장자리: 머리는 다 보이고 몸 아래는 화면 밖, 쑥 나왔다 쏙
+2.0~3.5초   왼쪽 벽 꼬리 (뿌리는 벽 안쪽)
+3.5~6.0초   미니 4방향 빙글빙글 (작게)
+6.0~6.5초   손 흔들기 (전신)
+6.5~9.6초   장부: 떨어짐 → 열쇠 → 펼쳐짐
+9.6~11.0초  능금이 굴러와 튐
+11.0~14.2초 소품(손수건·열쇠·능금) 위를 얼굴이 덮음: 느리게 시작 → 점점 빨라짐
+14.2~14.5초 얼굴이 화면을 넘칠 만큼 커지며 덮음
+14.5~15.8초 부채 와이프
+15.8~18.3초 얼굴 줄 (계속 흐름)
+18.5~25.0초 로고가 다가와 자리 잡음 (확대 → 축소, 끊김 없이)
+
+자막·소리 없음.
+
+  python render_character_ad_v7.py snap 1.0 4.5 ...   # 정지 화면 (qa/ 폴더)
+  python render_character_ad_v7.py video              # character_ad_v12.mp4
+"""
+import math
+import pathlib
+import random
+import subprocess
+import sys
+
+from PIL import Image, ImageDraw
+import imageio_ffmpeg
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SPR = ROOT / "brand/images/characters/sprites"
+BASE = ROOT / "brand/images/characters/base"
+ITM = ROOT / "brand/images/items"
+UI = ROOT / "brand/images/characters/ui"
+LOGO = ROOT / "dev/app/assets/title_logo.webp"
+HERE = pathlib.Path(__file__).resolve().parent
+
+W, H, FPS, DUR = 1080, 1920, 30, 24.3   # 빙글빙글 컷을 줄여 전체 길이를 줄임 (타임라인 보정은 render 참고)
+GROUND = 1550
+
+# 키치 팔레트 (장면마다 바꿔 씀)
+CREAM = (250, 236, 214)
+PINK = (255, 205, 214)
+PINK_DOT = (255, 214, 222)
+MINT = (200, 240, 224)
+LILAC = (226, 214, 250)
+BUTTER = (255, 240, 178)
+SKY = (196, 228, 250)
+RED = (226, 64, 52)
+PAPER = (255, 222, 196)
+INK = (91, 42, 34)
+
+FACE = UI / "harangi_face.webp"
+FAN = ITM / "fan_sprite_v1.png"   # 부채 소품 (전신 그림 아님)
+IDLE = SPR / "harangi_pixel_idle_transparent.png"
+WAVE = SPR / "harangi_pixel_wave_transparent.png"
+TAIL_SHEET = SPR / "harangi_tail_sprite_v1.webp"
+VIEW_FILES = {
+    "front": BASE / "harangi_view_front_v1.png",
+    "right": BASE / "harangi_view_right_v1.png",
+    "back": BASE / "harangi_view_back_v1.png",
+    "left": BASE / "harangi_view_left_v1.png",
+}
+LEDGER_CLOSED = ITM / "ledger_closed_sprite_v1.png"
+LEDGER_OPEN = ITM / "ledger_sprite_v1.webp"
+KEY = ITM / "key_sprite_v1.png"
+NUNGGEUM = ITM / "nunggeum_sprite_v1.png"
+HANDKERCHIEF = ITM / "handkerchief_sprite_v1.png"
+
+
+# ---------- 자산 ----------
+
+def _open(path, idx=0):
+    im = Image.open(path)
+    if getattr(im, "n_frames", 1) > 1:
+        im.seek(idx % im.n_frames)
+    return im.convert("RGBA")
+
+
+def _union_box(imgs):
+    boxes = [im.getchannel("A").getbbox() for im in imgs]
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes),
+            max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def _tail_frames():
+    sheet = _open(TAIL_SHEET)
+    cells = [sheet.crop((i * 667, 0, i * 667 + 667, 667)) for i in range(3)]
+    box = _union_box(cells)
+    return [c.crop(box) for c in cells]
+
+
+def _view_frames():
+    raw = {k: _open(p) for k, p in VIEW_FILES.items()}
+    box = _union_box(list(raw.values()))
+    return {k: v.crop(box) for k, v in raw.items()}
+
+
+def _single(path):
+    im = _open(path)
+    return im.crop(im.getchannel("A").getbbox())
+
+
+ASSET = {
+    "face": _single(FACE),
+    "idle": _single(IDLE),
+    "wave": _single(WAVE),
+    "ledger_closed": _single(LEDGER_CLOSED),
+    "ledger_open": _single(LEDGER_OPEN),
+    "key": _single(KEY),
+    "fan": _single(FAN),
+    "nunggeum": _single(NUNGGEUM),
+    "handkerchief": _single(HANDKERCHIEF),
+    "logo": _single(LOGO),
+}
+TAIL = _tail_frames()
+VIEWS = _view_frames()
+
+_scaled = {}
+
+
+def scaled(name, h=None, w=None, rot=0, src=None):
+    base = src if src is not None else ASSET[name]
+    if h is not None:
+        h = max(2, int(round(h)))
+        w = max(2, int(round(base.width * h / base.height)))
+    else:
+        w = max(2, int(round(w)))
+        h = max(2, int(round(base.height * w / base.width)))
+    key = (name, w, h, int(round(rot * 2)))
+    if key not in _scaled:
+        resample = Image.LANCZOS if name in ("logo", "face") else Image.NEAREST
+        img = base.resize((w, h), resample)
+        if rot:
+            img = img.rotate(rot, resample=Image.NEAREST, expand=True)
+        _scaled[key] = img
+        if len(_scaled) > 600:
+            _scaled.clear()
+    return _scaled[key]
+
+
+def faded(img, alpha):
+    r, g, b, a = img.split()
+    a = a.point(lambda v: int(v * alpha))
+    return Image.merge("RGBA", (r, g, b, a))
+
+
+# ---------- 기본 함수 ----------
+
+def put(canvas, img, x, y):
+    x, y = int(round(x)), int(round(y))
+    w, h = img.size
+    sx0, sy0 = max(0, -x), max(0, -y)
+    sx1, sy1 = min(w, W - x), min(h, H - y)
+    if sx1 <= sx0 or sy1 <= sy0:
+        return
+    part = img if (sx0, sy0, sx1, sy1) == (0, 0, w, h) else img.crop((sx0, sy0, sx1, sy1))
+    canvas.alpha_composite(part, (max(0, x), max(0, y)))
+
+
+def at_center(canvas, img, cx, cy):
+    put(canvas, img, cx - img.width / 2, cy - img.height / 2)
+
+
+def at_feet(canvas, img, cx, bottom):
+    put(canvas, img, cx - img.width / 2, bottom - img.height)
+
+
+def clamp(p):
+    return min(max(p, 0.0), 1.0)
+
+
+def smooth(p):
+    p = clamp(p)
+    return p * p * (3 - 2 * p)
+
+
+def ease_back(p):
+    p = clamp(p)
+    c1 = 1.70158
+    c3 = c1 + 1
+    return 1 + c3 * (p - 1) ** 3 + c1 * (p - 1) ** 2
+
+
+def lerp(a, b, p):
+    return a + (b - a) * p
+
+
+def ring(c, t, t0, cx, cy, color, dur=0.6, rmax=700, width=16):
+    """키치한 원형 강조: 중심에서 퍼지며 사라지는 동심원."""
+    if not (t0 <= t < t0 + dur):
+        return
+    p = (t - t0) / dur
+    r = rmax * smooth(p)
+    a = int(255 * (1 - p))
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(layer).ellipse([cx - r, cy - r, cx + r, cy + r],
+                                  outline=tuple(color) + (a,), width=width)
+    c.alpha_composite(layer)
+
+
+def star(draw, cx, cy, r, color, alpha):
+    """4각 별 반짝임 (✦)."""
+    pts = []
+    for k in range(8):
+        ang = k * math.pi / 4
+        rr = r if k % 2 == 0 else r * 0.22
+        pts.append((cx + math.cos(ang) * rr, cy + math.sin(ang) * rr))
+    draw.polygon(pts, fill=tuple(color) + (alpha,))
+
+
+def sparkles(c, t, t0, cx, cy, n=10, color=RED, life=0.6, spread=420):
+    if not (t0 <= t < t0 + life):
+        return
+    rnd = random.Random(int(t0 * 1000) + int(cx) + int(cy))
+    p = (t - t0) / life
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for _ in range(n):
+        ang = rnd.uniform(0, 2 * math.pi)
+        dist = rnd.uniform(100, spread) * smooth(p)
+        r = rnd.choice([16, 22, 28])
+        star(d, cx + math.cos(ang) * dist, cy + math.sin(ang) * dist, r, color, int(255 * (1 - p)))
+    c.alpha_composite(layer)
+
+
+def dots(c, color, alpha=70, step=72, r=6):
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for y in range(0, H, step):
+        off = (step // 2) if (y // step) % 2 else 0
+        for x in range(off, W, step):
+            d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(color) + (alpha,))
+    c.alpha_composite(layer)
+
+
+SHAKES = [(0.0, 8), (6.5, 6), (6.95, 14), (9.6, 8), (11.3, 8), (14.2, 14), (23.0, 4)]
+
+
+def shake_offset(t):
+    dx = dy = 0.0
+    for t0, amp in SHAKES:
+        if t0 <= t < t0 + 0.45:
+            a = amp * math.exp(-(t - t0) / 0.12)
+            dx += a * math.sin(t * 97.0 + t0)
+            dy += a * math.cos(t * 71.0 + t0)
+    return int(dx), int(dy)
+
+
+# ---------- 1. 오른쪽 가장자리: 머리는 보이고 몸 아래는 화면 밖 (0~1.7초) ----------
+
+PEEK_H = 920
+PEEK_VIS = 0.62      # 위쪽 62%(머리·턱까지)만 화면 안, 아래는 화면 밖
+PEEK_T_IN, PEEK_T_OUT = 0.22, 1.45
+
+
+def draw_peek(c, t):
+    if t >= PEEK_T_OUT + 0.3:
+        return
+    img = scaled("idle", h=PEEK_H)
+    iw, ih = img.size
+    cx_vis = W - 0.30 * iw                       # 오른쪽 가장자리에 걸침
+    feet_vis = H + (1 - PEEK_VIS) * ih           # 발 쪽은 화면 아래 밖
+    cy_vis = feet_vis - ih / 2
+    hidden_x = W + iw * 0.7
+    if t < PEEK_T_IN:
+        s = ease_back(t / PEEK_T_IN)
+    elif t < PEEK_T_OUT:
+        s = 1.0
+    else:
+        s = 1 - min((t - PEEK_T_OUT) / 0.3, 1.0) ** 2
+    x = lerp(hidden_x, cx_vis, clamp(s))
+    wig = 3 * math.sin(t * 9) if PEEK_T_IN <= t < PEEK_T_OUT else 0
+    frame = img.transpose(Image.FLIP_LEFT_RIGHT).rotate(-8 + wig, resample=Image.NEAREST, expand=True)
+    at_center(c, frame, x, cy_vis)
+    ring(c, t, 0.0, cx_vis, cy_vis, PINK, dur=0.5, rmax=520)
+
+
+# ---------- 2. 왼쪽 벽 꼬리 (2.0~3.5초) ----------
+
+TAIL_H = 900
+TAIL_T0, TAIL_T1 = 2.0, 3.5
+PIVOT_Y = 1190
+PIVOT_X = -424
+_TAIL_BASE = {}
+
+
+def _tail_base(fr):
+    if fr not in _TAIL_BASE:
+        img = TAIL[fr]
+        a = img.getchannel("A")
+        y = a.getbbox()[3] - 1
+        x0, _, x1, _ = a.crop((0, y, img.width, y + 1)).getbbox()
+        _TAIL_BASE[fr] = ((x0 + x1) / 2, y)
+    return _TAIL_BASE[fr]
+
+
+def draw_tail(c, t):
+    if t < TAIL_T0 or t >= TAIL_T1:
+        return
+    fr = [0, 1, 2, 1][int((t - TAIL_T0) * 4) % 4]
+    img = scaled(f"tail{fr}", h=TAIL_H, src=TAIL[fr])
+    tw, th = img.size
+    k = TAIL_H / TAIL[fr].height
+    bx, by = _tail_base(fr)
+    bx, by = bx * k, by * k
+    pad = Image.new("RGBA", (2 * tw, 2 * th), (0, 0, 0, 0))
+    pad.paste(img, (int(round(tw - bx)), int(round(th - by))))
+    ang = -45 + 8 * math.sin(2 * math.pi * (t - TAIL_T0) / 0.9)
+    pad = pad.rotate(ang, resample=Image.NEAREST, center=(tw, th))
+    away = 0.0
+    if t < TAIL_T0 + 0.4:
+        away = 1 - smooth((t - TAIL_T0) / 0.4)
+    elif t > TAIL_T1 - 0.4:
+        away = smooth((t - (TAIL_T1 - 0.4)) / 0.4)
+    shift = 380 * away
+    put(c, pad, PIVOT_X - 0.7071 * shift - tw, PIVOT_Y + 0.7071 * shift - th)
+
+
+# ---------- 3. 미니 4방향 빙글빙글 (3.5~6.0초, 작게) ----------
+
+SPIN_ORDER = ["front", "right", "back", "left"]
+SPIN_H = 680
+
+
+def draw_spin(c, t):
+    if t < 3.5 or t >= 5.3:
+        return
+    u = t - 3.5
+    name = SPIN_ORDER[int(u / 0.10) % 4]
+    bob = 6 * math.sin(u * 2 * math.pi * 2.5)
+    img = scaled(f"view_{name}", h=SPIN_H, src=VIEWS[name])
+    at_feet(c, img, W / 2, GROUND + bob)
+
+
+def draw_wave(c, t):
+    if t < 5.3 or t >= 5.8:
+        return
+    s = ease_back((t - 5.3) / 0.5)
+    if s < 0.02:
+        return
+    at_feet(c, scaled("wave", h=960 * s), W / 2, GROUND)
+
+
+# ---------- 4. 장부 (6.5~9.6초) ----------
+
+LEDGER_T0, OPEN_T, LEDGER_HIDE = 6.5, 8.2, 9.6
+
+
+def draw_ledger(c, t):
+    if t < LEDGER_T0 or t >= LEDGER_HIDE:
+        return
+    u = t - LEDGER_T0
+    cx, cy = W / 2, H / 2
+    h = 620
+    if t < OPEN_T:
+        y = lerp(-520, cy, clamp(u / 0.45) ** 2)
+        at_center(c, scaled("ledger_closed", h=h), cx, y)
+        if t >= 7.4:
+            k = clamp((t - 7.4) / 0.5)
+            size = 520 * (1 - smooth((t - 7.9) / 0.3))
+            if size > 12:
+                at_center(c, scaled("key", h=size, rot=-90 * smooth(k)), cx, cy - 40)
+    else:
+        s = ease_back((t - OPEN_T) / 0.35)
+        at_center(c, scaled("ledger_open", h=h * max(s, 0.05)), cx, cy)
+        ring(c, t, OPEN_T, cx, cy, BUTTER, dur=0.7, rmax=800)
+
+
+# ---------- 5. 능금이 굴러와 튐 (9.6~11.0초) ----------
+
+def draw_nunggeum(c, t):
+    if t < LEDGER_HIDE or t >= 11.0:
+        return
+    p = clamp((t - LEDGER_HIDE) / 1.3)
+    x = lerp(-0.25 * W, W / 2, 1 - (1 - p) ** 2)
+    bounce = abs(math.sin(p * math.pi * 2)) * 260 * (1 - p * 0.6)
+    y = 1450 - bounce
+    rot = -720 * p
+    if p >= 1:
+        y, rot = 1450, -720
+    at_center(c, scaled("nunggeum", h=340, rot=rot), x, y)
+    if p >= 0.98:
+        ring(c, t, LEDGER_HIDE + 1.3, W / 2, 1450, SKY, dur=0.5, rmax=520)
+
+
+# ---------- 6. 소품 (11.0~11.3초): 전신 스프라이트 없이 물건만 ----------
+
+PROPS = [
+    ("handkerchief", 360, -8, 250, 1480, 11.0),
+    ("key", 380, 15, 830, 1420, 11.05),
+    ("nunggeum", 230, 10, 800, 640, 11.1),
+]
+
+
+def draw_props(c, t):
+    for name, size, rot, x, y, t_in in PROPS:
+        if t < t_in or t >= 14.2:
+            continue
+        s = ease_back((t - t_in) / 0.3)
+        if s < 0.02:
+            continue
+        at_center(c, scaled(name, h=size * s, rot=rot), x, y)
+
+
+# ---------- 7. 얼굴이 느리게 시작해 점점 빨라지며 소품을 덮음 (11.3~14.2초) ----------
+
+FACE_T0 = 11.3
+FACE_N = 50
+FACE_D0 = 0.16
+FACE_DEND = 0.012
+FACE_R = (FACE_DEND / FACE_D0) ** (1 / (FACE_N - 1))
+
+
+def _face_plan():
+    rnd = random.Random(11)
+    cols, rows = 6, 9
+    cw, ch = W / cols, H / rows
+    cells = [(c, r) for c in range(cols) for r in range(rows)]
+    rnd.shuffle(cells)
+    faces = []
+    t = FACE_T0
+    for i, (cc, rr) in enumerate(cells[:FACE_N]):
+        if i == 0:
+            x, y, size, rot = W / 2, H / 2, 520, 0
+        else:
+            x = (cc + 0.5) * cw + rnd.uniform(-50, 50)
+            y = (rr + 0.5) * ch + rnd.uniform(-50, 50)
+            size = rnd.uniform(340, 460)
+            rot = rnd.uniform(-12, 12)
+        faces.append({"x": x, "y": y, "size": size, "rot": rot, "t_in": t})
+        # 첫 얼굴(중앙)은 하나의 스프라이트로 먼저 뜨고, 그다음부터 점점 빨라지며 늘어남
+        t = (t + 0.35) if i == 0 else t + FACE_D0 * FACE_R ** i
+    return faces
+
+
+FACES = _face_plan()
+WALL_END = FACES[-1]["t_in"] + 0.05
+GIANT_T0, GIANT_T1 = WALL_END, WALL_END + 0.35
+
+
+def draw_face_wall(c, t):
+    if t < FACE_T0 or t >= WALL_END:
+        return
+    for i, f in enumerate(FACES):
+        if t < f["t_in"]:
+            break
+        nxt = FACES[i + 1]["t_in"] if i + 1 < len(FACES) else WALL_END
+        pop = max(0.05, min(0.18, (nxt - f["t_in"]) * 0.8))
+        s = ease_back((t - f["t_in"]) / pop)
+        size = f["size"] * s
+        if size < 12:
+            continue
+        at_center(c, scaled("face", w=size, rot=f["rot"]), f["x"], f["y"])
+
+
+def _old_draw_giant(c, t):
+    """화면을 넘칠 만큼 큰 얼굴이 중앙에 커지며 덮음."""
+    if t < GIANT_T0 or t >= GIANT_T1:
+        return
+    p = smooth((t - GIANT_T0) / (GIANT_T1 - GIANT_T0))
+    size = lerp(300, 2800, p)   # 화면보다 훨씬 크게
+    at_center(c, scaled("face", w=size), W / 2, H / 2)
+
+
+# ---------- 8. 부채 와이프 (GIANT_T1~GIANT_T1+1.3초) ----------
+
+WIPE_T0 = GIANT_T1
+WIPE_T1 = WIPE_T0 + 1.3
+
+
+def _old_draw_fan_wipe(c, t):
+    if t < WIPE_T0 or t >= WIPE_T1:
+        return
+    rmax = math.hypot(W, H) + 10
+    px, py = W, H
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    mid = WIPE_T0 + 0.6
+    if t < mid:
+        r = rmax * smooth((t - WIPE_T0) / 0.6)
+    else:
+        r = rmax * (1 - smooth((t - mid) / 0.7))
+    if r > 1:
+        d.pieslice([px - r, py - r, px + r, py + r], 180, 270, fill=CORAL)
+        c.alpha_composite(layer)
+        if t < mid:
+            fh = 500 + 700 * smooth((t - WIPE_T0) / 0.6)
+            rot = -8 + 10 * math.sin((t - WIPE_T0) * 9)
+            at_center(c, scaled("fan", h=fh, rot=rot), px - 60, py - 60)
+
+
+# ---------- 9. 얼굴 줄 (WIPE_T1~18.3초): 끝까지 흐름 ----------
+
+ROWS_T0, ROWS_T1 = WIPE_T1, 18.3
+
+
+def draw_rows(c, t):
+    if t < ROWS_T0 or t >= ROWS_T1:
+        return
+    speed = 260
+    period = 5 * 300
+    for r in range(5):
+        y = 190 + r * 380
+        direction = 1 if r % 2 == 0 else -1
+        t_row = ROWS_T0 + r * 0.1
+        if t < t_row:
+            continue
+        s = ease_back((t - t_row) / 0.3)
+        if t >= ROWS_T1 - 0.5:
+            s *= 1 - smooth((t - (ROWS_T1 - 0.5)) / 0.5)
+        if s < 0.02:
+            continue
+        travel = direction * speed * (t - ROWS_T0)
+        for k in range(-1, 6):
+            x = ((k * 300 + travel) % period) - 300 + 150
+            at_center(c, scaled("face", w=300 * s), x, y)
+
+
+# ---------- 10. 로고 (18.5~25.0초): 다가와 자리 잡음 ----------
+
+LOGO_T0 = 18.5
+
+
+def draw_logo(c, t):
+    if t < LOGO_T0:
+        return
+    u = t - LOGO_T0
+    zoom = lerp(0.4, 1.0, 1 - (1 - clamp(u / 1.6)) ** 3)   # 작은 로고가 앞으로 와서 커지고 멈춤
+    a = clamp(u / 0.4)
+    w = 760 * zoom
+    img = scaled("logo", w=w)
+    at_center(c, faded(img, a), W / 2, H / 2)
+    ring(c, t, LOGO_T0 + 1.6, W / 2, H / 2, PINK, dur=0.6, rmax=620)
+
+
+def draw_sparkle_events(c, t):
+    sparkles(c, t, 6.95, W / 2, H / 2, n=12, color=PINK, life=0.7)
+    sparkles(c, t, 9.6, W / 2, 1300, n=10, color=(255, 255, 255), life=0.6, spread=360)
+    sparkles(c, t, 14.2, W / 2, H / 2, n=14, color=PINK, life=0.7, spread=600)
+    sparkles(c, t, 19.6, W / 2, H / 2, n=12, color=RED, life=0.7, spread=520)
+
+
+# ---------- 배경: 장면마다 다른 키치 색 ----------
+
+def _old_background(t):
+    if t < 2.0:
+        return CREAM
+    if t < 3.5:
+        return PINK
+    if t < 6.0:
+        return MINT
+    if t < 6.5:
+        return LILAC
+    if t < 9.6:
+        return BUTTER
+    if t < 11.0:
+        return SKY
+    if t < FACE_T0 + 3.0:
+        return PINK_DOT
+    if t < WIPE_T0:
+        return RED
+    if t < WIPE_T1:
+        return CORAL_BG
+    if t < ROWS_T1:
+        return BUTTER_WARM
+    return CREAM
+
+
+def _old_render(t):
+    bg = background(t)
+    canvas = Image.new("RGBA", (W, H), bg + (255,))
+    if bg == PINK_DOT:
+        dots(canvas, (235, 150, 170))
+    if LOGO_T0 <= t:
+        dots(canvas, (236, 214, 190), alpha=60)
+    draw_peek(canvas, t)
+    draw_tail(canvas, t)
+    draw_spin(canvas, t)
+    draw_wave(canvas, t)
+    draw_ledger(canvas, t)
+    draw_nunggeum(canvas, t)
+    draw_props(canvas, t)
+    draw_face_wall(canvas, t)
+    draw_giant(canvas, t)
+    draw_fan_wipe(canvas, t)
+    draw_rows(canvas, t)
+    draw_logo(canvas, t)
+    draw_sparkle_events(canvas, t)
+
+    dx, dy = shake_offset(t)
+    if dx or dy:
+        moved = Image.new("RGBA", (W, H), bg + (255,))
+        moved.paste(canvas, (dx, dy))
+        canvas = moved
+    return canvas.convert("RGB")
+
+
+# ---------- v8 정제된 팔레트와 타임라인 ----------
+
+# 세련된 톤: 오프화이트, 샌드, 더스티 로즈, 세이지, 차콜, 테라코타
+OFFWHITE = (255, 250, 244)
+DUSTY_ROSE = (255, 170, 206)
+SAGE2 = (168, 236, 214)
+SAND = (255, 236, 150)
+BEIGE = (255, 200, 160)
+PALE_BLUE = (170, 214, 255)
+CHARCOAL = (255, 92, 168)
+TERRACOTTA = (255, 150, 60)
+PALE_ROSE = (214, 186, 255)
+
+CORAL = (255, 110, 84)
+INTRO_BG = (200, 190, 255)
+CORAL_BG = (255, 150, 120)
+BUTTER_WARM = (255, 214, 120)
+TL_SHIFT = 0.7   # 빙글빙글 컷이 줄어든 만큼 뒤 장면을 앞당김
+
+
+def timeline(t):
+    return t if t < 5.8 else t + TL_SHIFT
+
+
+def background(t, tl):
+    if t < 2.0:
+        return OFFWHITE
+    if t < 3.5:
+        return DUSTY_ROSE
+    if t < 5.3:
+        return SAGE2
+    if t < 5.8:
+        return SAND
+    if tl < 9.6:
+        return BEIGE
+    if tl < 11.0:
+        return PALE_BLUE
+    if tl < 14.5:
+        return CHARCOAL if tl < 14.2 else TERRACOTTA
+    if tl < 18.3:
+        return CORAL_BG if tl < 15.8 else BUTTER_WARM   # 부채 와이프=웜 코랄, 얼굴 줄=웜 노랑
+    return OFFWHITE
+
+
+def _render_v10(t):
+    tl = timeline(t)
+    bg = background(t, tl)
+    canvas = Image.new("RGBA", (W, H), bg + (255,))
+    if bg == CHARCOAL:
+        dots(canvas, (255, 255, 255), alpha=120)
+    if tl >= LOGO_T0:
+        dots(canvas, (190, 170, 255), alpha=70)
+    draw_peek(canvas, t)
+    draw_tail(canvas, t)
+    draw_spin(canvas, t)
+    draw_wave(canvas, t)
+    draw_ledger(canvas, tl)
+    draw_nunggeum(canvas, tl)
+    draw_props(canvas, tl)
+    draw_face_wall(canvas, tl)
+    draw_giant(canvas, tl)
+    draw_fan_wipe(canvas, tl)
+    draw_rows(canvas, tl)
+    draw_logo(canvas, tl)
+    draw_sparkle_events(canvas, tl)
+
+    dx, dy = shake_offset(tl)
+    if dx or dy:
+        moved = Image.new("RGBA", (W, H), bg + (255,))
+        moved.paste(canvas, (dx, dy))
+        canvas = moved
+    return canvas.convert("RGB")
+
+
+# ---------- v11: 배경 도형, 천천히 커지는 큰 얼굴, 시원한 부채 장면 ----------
+
+DUR = 25.0
+
+# 장면 타임라인 (tl 기준). 큰 얼굴을 천천히 키우고, 부채 장면을 길게
+GIANT_T1 = WALL_END + 0.9
+WIPE_T0 = GIANT_T1
+SECTOR_T0 = WIPE_T0 + 1.0
+WIPE_T1 = SECTOR_T0 + 1.3
+ROWS_T0 = WIPE_T1 - 0.2
+ROWS_T1 = ROWS_T0 + 2.5
+LOGO_T0 = ROWS_T1 + 0.2
+
+SKY_BLUE = (112, 196, 255)
+PEACH = (255, 200, 160)
+ZIG_PINK = (255, 170, 200)
+ZIG_YELLOW = (255, 236, 150)
+ZIG_ORANGE = (255, 150, 90)
+ZIG_WHITE = (255, 255, 255)
+CREAM_BASE = (255, 250, 244)
+BUBBLE_PINK = (255, 170, 206)
+MINT2 = (168, 236, 214)
+PALE_BLUE2 = (170, 214, 255)
+HOT_PINK = (255, 92, 168)
+CORAL = (255, 110, 84)
+INTRO_BG = (200, 190, 255)
+
+
+def style(t, tl):
+    """장면마다 (바탕색, 도형 종류, 도형 색)."""
+    if t < 3.5:
+        return INTRO_BG, "circle", ZIG_WHITE
+    if t < 5.3:
+        return MINT2, "stripe", ZIG_WHITE
+    if t < 5.8:
+        return ZIG_YELLOW, "check", ZIG_ORANGE
+    if tl < 9.6:
+        return PEACH, "check", ZIG_YELLOW
+    if tl < 11.0:
+        return PALE_BLUE2, "circle", ZIG_WHITE
+    if tl < WALL_END:
+        return HOT_PINK, "solid", HOT_PINK
+    if tl < GIANT_T1:
+        return ZIG_ORANGE, "stripe", CORAL
+    if tl < SECTOR_T0 + 0.6:
+        return SKY_BLUE, "circle", ZIG_WHITE
+    if tl < ROWS_T1:
+        return ZIG_YELLOW, "hstripe", PEACH
+    return CREAM_BASE, "solid", CREAM_BASE
+
+
+def draw_pattern(c, kind, base, colb):
+    if kind == "solid":
+        return
+    d = ImageDraw.Draw(c)
+    if kind == "stripe":
+        band = 48
+        for x in range(0, W, band * 2):
+            d.rectangle([x + band, 0, x + band * 2 - 1, H], fill=tuple(colb) + (255,))
+    elif kind == "check":
+        sq = 80
+        for r in range(0, H // sq + 1):
+            for col in range(0, W // sq + 1):
+                if (r + col) % 2 == 1:
+                    d.rectangle([col * sq, r * sq, col * sq + sq - 1, r * sq + sq - 1],
+                                fill=tuple(colb) + (255,))
+    elif kind == "zig":
+        step = 150
+        amp = 46
+        for k in range(0, H // step + 2):
+            y0 = k * step
+            pts = [(x, y0 + amp * abs(((x % 180) - 90)) / 90) for x in range(-10, W + 20, 10)]
+            pts = pts + [(W + 20, y0 + step), (-10, y0 + step)]
+            d.polygon(pts, fill=tuple(colb) + (255,))
+    elif kind == "hstripe":
+        band = 60
+        for y in range(0, H, band * 2):
+            d.rectangle([0, y + band, W, y + band * 2 - 1], fill=tuple(colb) + (255,))
+    elif kind == "circle":
+        sp = 100
+        r = 24
+        for row in range(0, H // sp + 2):
+            off = (sp // 2) if row % 2 else 0
+            for col in range(-1, W // sp + 2):
+                cx = col * sp + off
+                cy = row * sp
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=tuple(colb) + (255,))
+
+
+def draw_giant(c, t):
+    """화면보다 훨씬 큰 얼굴이 천천히 커지며 덮음."""
+    if t < GIANT_T0 or t >= GIANT_T1:
+        return
+    p = smooth((t - GIANT_T0) / (GIANT_T1 - GIANT_T0))
+    size = lerp(300, 3200, p)
+    at_center(c, scaled("face", w=size), W / 2, H / 2)
+
+
+def draw_fan_wipe(c, t):
+    """구석의 큰 부채가 부치면 하늘색으로 시원해지고, 코랄 면이 펼쳐졌다 걷힘."""
+    if t < WIPE_T0 or t >= WIPE_T1:
+        return
+    rmax = math.hypot(W, H) + 10
+    px, py = W, H
+    # 부채: 구석에서 커지며 좌우로 부침
+    if t < SECTOR_T0 + 0.6:
+        build = smooth((t - WIPE_T0) / 0.5)
+        fh = 1300 * build
+        if fh > 12:
+            rot = -22 * math.sin((t - WIPE_T0) * 2 * math.pi * 2.0)
+            at_center(c, scaled("fan", h=fh, rot=rot), W - 170, H - 190)
+    # 코랄 면: 모서리에서 펼쳐졌다가 걷힘
+    if t >= SECTOR_T0:
+        p = t - SECTOR_T0
+        if p < 0.6:
+            r = rmax * smooth(p / 0.6)
+        elif p < 1.3:
+            r = rmax * (1 - smooth((p - 0.6) / 0.7))
+        else:
+            r = 0
+        if r > 1:
+            layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            ImageDraw.Draw(layer).pieslice([px - r, py - r, px + r, py + r], 180, 270, fill=CORAL)
+            c.alpha_composite(layer)
+
+
+def render(t):
+    tl = timeline(t)
+    base, kind, colb = style(t, tl)
+    canvas = Image.new("RGBA", (W, H), base + (255,))
+    draw_pattern(canvas, kind, base, colb)
+    if base == HOT_PINK:
+        dots(canvas, (255, 255, 255), alpha=120)
+    if tl >= LOGO_T0:
+        dots(canvas, (190, 170, 255), alpha=70)
+    draw_peek(canvas, t)
+    draw_tail(canvas, t)
+    draw_spin(canvas, t)
+    draw_wave(canvas, t)
+    draw_ledger(canvas, tl)
+    draw_nunggeum(canvas, tl)
+    draw_props(canvas, tl)
+    draw_face_wall(canvas, tl)
+    draw_giant(canvas, tl)
+    draw_fan_wipe(canvas, tl)
+    draw_rows(canvas, tl)
+    draw_logo(canvas, tl)
+    draw_sparkle_events(canvas, tl)
+
+    dx, dy = shake_offset(tl)
+    if dx or dy:
+        moved = Image.new("RGBA", (W, H), base + (255,))
+        moved.paste(canvas, (dx, dy))
+        canvas = moved
+    return canvas.convert("RGB")
+
+
+# ---------- 실행 ----------
+
+def snap(times):
+    out = HERE / "qa"
+    out.mkdir(exist_ok=True)
+    for t in times:
+        path = out / f"v12_t{float(t):05.2f}.png"
+        render(float(t)).save(path)
+        print("saved", path)
+
+
+def video():
+    n = int(round(DUR * FPS))
+    final = HERE / "character_ad_v12.mp4"
+    ff = subprocess.Popen(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
+         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+         "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p",
+         "-movflags", "+faststart", str(final)],
+        stdin=subprocess.PIPE,
+    )
+    for i in range(n):
+        ff.stdin.write(render(i / FPS).tobytes())
+        if i % 150 == 0:
+            print(f"frame {i}/{n}", flush=True)
+    ff.stdin.close()
+    ff.wait()
+    print("done", final)
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "video"
+    if cmd == "snap":
+        snap(sys.argv[2:])
+    else:
+        video()

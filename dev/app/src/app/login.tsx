@@ -16,6 +16,7 @@
  *  3) 실패하면 오류 문구를 보여 준다.
  *  4) 성공하면 열쇠 돌리기 연출을 켠다 (목업 ② 로그인 성공, key_overlay.tsx).
  *     화면 이동은 여기서 하지 않는다. session이 바뀌면 _layout.tsx가 다음 화면으로 보낸다.
+ *  5) [구글로 시작하기]·[카카오로 시작하기]는 social_login.ts로 로그인한다. 아이디가 없는 계정이면 _layout.tsx가 아이디 정하기로 보낸다.
  *
  * 주의
  *  - 비밀번호와 입력값은 console.log로 출력하지 않는다.
@@ -23,6 +24,7 @@
  */
 import { useState } from 'react';
 import { Link } from 'expo-router';
+import { readSocialErrorFromUrl, signInWithSocial, SocialProvider } from '../lib/social_login';
 import { StyleSheet, Text, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
@@ -65,9 +67,20 @@ export default function LoginScreen() {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  // 웹에서 구글·카카오 로그인에 실패하고 돌아오면 주소에 오류가 붙어 온다
+  const [errorMessage, setErrorMessage] = useState(() => readSocialErrorFromUrl() ?? '');
   const keyOverlay = useKeyOverlay();
   const captcha = useCaptcha();
+
+  // 구글·카카오 로그인. 성공하면 세션이 생기고 _layout.tsx가 다음 화면(아이디가 없으면 아이디 정하기)으로 보낸다.
+  const onSocial = async (provider: SocialProvider) => {
+    setSubmitting(true);
+    setErrorMessage('');
+    const problem = await signInWithSocial(provider);
+    if (problem) setErrorMessage(problem);
+    else if (problem === null) keyOverlay.play();
+    setSubmitting(false);
+  };
 
   const onLogin = async () => {
     setSubmitting(true);
@@ -112,6 +125,10 @@ export default function LoginScreen() {
 
       <PxButton label={submitting ? '로그인 중...' : '로그인'} onPress={onLogin} disabled={disabled} />
 
+      <Text style={styles.or}>또는</Text>
+      <PxButton label="구글로 시작하기" variant="sub" onPress={() => onSocial('google')} disabled={submitting} />
+      <PxButton label="카카오로 시작하기" variant="sub" onPress={() => onSocial('kakao')} disabled={submitting} />
+
       <Link href="/signup" style={styles.link}>
         계정이 없어요
       </Link>
@@ -132,6 +149,7 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   link: { color: COLOR.redDark, fontWeight: '700', fontSize: 13, textAlign: 'center', padding: 8 },
+  or: { fontSize: 12, color: COLOR.muted, textAlign: 'center' },
   findRow: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
   note: { fontSize: 12, color: COLOR.muted, lineHeight: 17 },
 });

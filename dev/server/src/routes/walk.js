@@ -14,11 +14,44 @@ const MAX_PLACES = 6; // 내 위치에서 출발하면 경유지가 최대 5개(
 // 이 거리(m)보다 가까운 구간은 대중교통을 타지 않고 걷는다 (타는 시간이 더 걸린다).
 const TRANSIT_MIN_M = 700;
 
+// 같은 점(1m 안)이 연달아 오면 TMAP이 400을 낸다 (2026-12-01 재현: 출발=도착이면 TMAP_HTTP_400).
+// 겹친 점은 빼고 부른 뒤, 앱이 장소 번호로 legs·legEnds를 읽으므로 길이 0 구간을 다시 끼운다.
+const SAME_M = 1;
+const isSame = (a, b) => distanceKm(a, b) * 1000 < SAME_M;
+
+function dropRepeats(points) {
+  const kept = [points[0]];
+  const map = [0]; // map[i]: 원래 점 i가 kept의 몇 번째 점인지
+  for (let i = 1; i < points.length; i++) {
+    if (!isSame(kept[kept.length - 1], points[i])) kept.push(points[i]);
+    map.push(kept.length - 1);
+  }
+  return { kept, map };
+}
+
+function restoreLegs(route, map) {
+  const legs = [];
+  const legEnds = [];
+  for (let i = 1; i < map.length; i++) {
+    if (map[i] === map[i - 1]) {
+      legs.push({ distance: 0, time: 0 });
+      legEnds.push(legEnds.length ? legEnds[legEnds.length - 1] : 0); // 제자리 구간
+    } else {
+      legs.push(route.legs[map[i] - 1]);
+      legEnds.push(route.legEnds[map[i] - 1]);
+    }
+  }
+  return { ...route, legs, legEnds };
+}
+
 // 구간 여러 개를 대중교통(안 되면 도보)으로 이어 붙여 도보 경로와 같은 모양으로 만든다.
 //   points: 지나갈 점들 (내 위치가 있으면 첫 점). 구간 i는 points[i] → points[i+1].
 async function composeTransit(points, { getRoute, getTransit }) {
   const segs = await Promise.all(points.slice(1).map(async (to, i) => {
     const from = points[i];
+    if (isSame(from, to)) {
+      return { kind: 'walk', path: [from], distance: 0, time: 0, fare: null, transfers: 0, legs: [], steps: [] }; // 제자리 구간
+    }
     const near = distanceKm(from, to) * 1000 < TRANSIT_MIN_M;
     if (!near) {
       try {
@@ -110,10 +143,19 @@ export function createWalkRouter({ placeLoader, poiFinder, getRoute = getWalking
     const mode = body.mode === 'transit' ? 'transit' : 'walk';
     let route;
     try {
-      route = mode === 'transit'
-        ? await composeTransit([from, ...rest], { getRoute, getTransit })
-        : await getRoute(from, rest[rest.length - 1], rest.slice(0, -1));
-    } catch {
+      if (mode === 'transit') {
+        route = await composeTransit([from, ...rest], { getRoute, getTransit });
+      } else {
+        const { kept, map } = dropRepeats([from, ...rest]);
+        route = kept.length === 1
+          ? { path: [kept[0]], distance: 0, time: 0, steps: [],
+              legs: rest.map(() => ({ distance: 0, time: 0 })), legEnds: rest.map(() => 0) }
+          : restoreLegs(await getRoute(kept[0], kept[kept.length - 1], kept.slice(1, -1)), map);
+      }
+    } catch (e) {
+      // 진단용: 에러 "코드"만 남긴다 (TMAP_HTTP_403 같은 값). 좌표가 섞인 원문은 남기지 않는다.
+      const sameEnds = from.lat === rest[rest.length - 1]?.lat && from.lng === rest[rest.length - 1]?.lng; // 출발·도착이 같은 점인지 (좌표 값은 남기지 않는다)
+      console.error('[walk] TMAP 실패 코드:', String(e?.message ?? 'UNKNOWN').slice(0, 40), '| mode:', mode, '| 장소 수:', rest.length, '| 출발=도착:', sameEnds);
       res.status(502).json({ error: 'TMAP_UNAVAILABLE' }); // 에러 원문은 버린다 (좌표가 섞일 수 있음)
       return;
     }

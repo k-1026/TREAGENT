@@ -63,6 +63,8 @@ function Gate() {
   // 로그인 전 화면: 타이틀, 로그인, 가입
   const onAuthScreen = segments[0] === 'title' || segments[0] === 'login' || segments[0] === 'signup';
   const onWelcome = segments[0] === 'welcome';
+  // 첫 만남 튜토리얼: 프로필을 저장한 뒤에도 끝까지 보여 준다 (ready가 되어도 홈으로 보내지 않는다)
+  const onTutorial = segments[0] === 'tutorial';
   const onSetUsername = segments[0] === 'set_username';
   // 아이디·비밀번호 찾기: 도중에 로그인 상태가 바뀌어도 프로필을 기다리거나 다른 화면으로 보내지 않는다
   const onRecovery = segments[0] === 'find_id' || segments[0] === 'forgot_password';
@@ -74,16 +76,16 @@ function Gate() {
   let redirectTo: Href | null = null;
   // 개발용 미리보기: 개발 빌드에서만 로그인 없이 연다 (배지 미리보기 화면, 또는 홈 주소에 ?state= 를 붙인 경우)
   const devHomePreview = __DEV__ && (segments as string[]).length === 0 && typeof window !== 'undefined' && window.location.search.includes('state=');
-  if (onRecovery || (__DEV__ && segments[0] === 'badge_preview') || devHomePreview) {
+  if (onRecovery || (__DEV__ && (segments[0] === 'badge_preview' || segments[0] === 'tutorial_preview')) || devHomePreview) {
     redirectTo = null;
   } else if (!session) {
     if (!onAuthScreen) redirectTo = '/title';
   } else if (account === 'missing') {
     if (!onSetUsername) redirectTo = '/set_username';
   } else if (onAuthScreen || onSetUsername) {
-    redirectTo = status === 'ready' ? '/' : '/welcome';
-  } else if (status === 'none' && !onWelcome) {
-    redirectTo = '/welcome';
+    redirectTo = status === 'ready' ? '/' : '/tutorial';
+  } else if (status === 'none' && !onWelcome && !onTutorial) {
+    redirectTo = '/tutorial';
   } else if (status === 'ready' && onWelcome) {
     redirectTo = '/';
   }

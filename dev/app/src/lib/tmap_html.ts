@@ -1,4 +1,4 @@
-import { HARANGI_FRAMES } from './harangi_frames';
+import { HARANGI_VIEWS } from './harangi_views';
 
 export type LatLng = { lat: number; lng: number };
 export type MapPlace = {
@@ -38,8 +38,10 @@ export function buildTmapHtml(appKey: string, center: LatLng, zoom = 15): string
     width: '100%', height: '100%', zoom: ${zoom}
   });
   var markers = [], line = null, dotted = null, meMarker = null;
-  var arrows = [], arrowKey = '', stepMarks = [], stepKey = '', frame = 0;
-  var FRAMES = ${JSON.stringify(HARANGI_FRAMES)};
+  var arrows = [], arrowKey = '', stepMarks = [], stepKey = '';
+  var VIEWS = ${JSON.stringify(HARANGI_VIEWS)};
+  var lastMe = null, lastMoveAt = 0, face = 'front';
+  var ME_SIZE = new Tmapv2.Size(48, 62); // 원본 약 180x237 비율
   var placesKey = '', pathKey = '', dottedKey = '', lastFocusN = 0, following = false;
 
   function toLL(p) { return new Tmapv2.LatLng(p.lat, p.lng); }
@@ -152,11 +154,16 @@ export function buildTmapHtml(appKey: string, center: LatLng, zoom = 15): string
       stepMarks = steps.map(function (x) { return new Tmapv2.Marker({ position: toLL(x), map: map, icon: turnIcon(x.turn), iconSize: new Tmapv2.Size(30, 30) }); });
     }
 
-    // 내 위치: 하랑이 걷기 4컷. 위치만 갱신하고, 그림은 아래 타이머가 돌려 가며 바꾼다.
+    // 내 위치: 걸어간 방향에 맞춰 하랑이 4방향 중 하나를 보여 준다.
+    // 위(북)로 가면 뒷모습, 아래(남)로 가면 정면, 오른쪽(동)·왼쪽(서)은 옆모습. 3m 미만 움직임은 흔들림으로 보고 무시한다.
     if (s.me) {
+      if (lastMe && dist(lastMe, s.me) >= 3) {
+        setFace(faceOf(bearing(lastMe, s.me)));
+        lastMe = s.me; lastMoveAt = Date.now();
+      } else if (!lastMe) { lastMe = s.me; }
       if (meMarker) meMarker.setPosition(toLL(s.me));
-      else meMarker = new Tmapv2.Marker({ position: toLL(s.me), map: map, icon: FRAMES[0], iconSize: new Tmapv2.Size(64, 66) });
-    } else if (meMarker) { meMarker.setMap(null); meMarker = null; }
+      else meMarker = new Tmapv2.Marker({ position: toLL(s.me), map: map, icon: VIEWS[face], iconSize: ME_SIZE });
+    } else if (meMarker) { meMarker.setMap(null); meMarker = null; lastMe = null; face = 'front'; }
 
     // 보기 지시: 장소를 눌렀으면 그 장소로 확대, 아니면 경로 전체가 보이게
     if (s.focus && s.focus.n !== lastFocusN) {
@@ -177,8 +184,20 @@ export function buildTmapHtml(appKey: string, center: LatLng, zoom = 15): string
     following = !!(s.follow && s.me);
   };
 
-  // 하랑이 걷기: 0.15초마다 그림을 바꾼다
-  setInterval(function () { if (meMarker) { frame = (frame + 1) % FRAMES.length; try { meMarker.setIcon(FRAMES[frame]); } catch (_) {} } }, 150);
+  // 방위(도) → 하랑이 모습. 북 0°를 기준으로 90°씩 나눈다.
+  function faceOf(deg) {
+    if (deg >= 315 || deg < 45) return 'back';
+    if (deg < 135) return 'right';
+    if (deg < 225) return 'front';
+    return 'left';
+  }
+  function setFace(f) {
+    if (f === face) return; // 같은 방향이면 그림을 다시 넣지 않는다
+    face = f;
+    if (meMarker) { try { meMarker.setIcon(VIEWS[face]); } catch (_) {} }
+  }
+  // 5초 동안 움직임이 없으면 멈춘 것으로 보고 정면으로 돌린다 (목업의 '멈춤 = 정면'과 같은 규칙)
+  setInterval(function () { if (meMarker && lastMoveAt && Date.now() - lastMoveAt > 5000) setFace('front'); }, 1000);
 
   function send(o) {
     var t = JSON.stringify(o);
