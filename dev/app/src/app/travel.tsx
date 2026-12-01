@@ -98,6 +98,9 @@ export default function TravelScreen() {
   const [sim, setSim] = useState(false);
   const [simAlong, setSimAlong] = useState(0);
   const [simOff, setSimOff] = useState(false);
+  const [simHold, setSimHold] = useState<string | null>(null); // 시뮬레이션: 이 장소의 미션(도장)을 마칠 때까지 멈춘다
+  // 그 장소 도장이 장부에 들어오면(미션 완료) 멈춤이 풀린다. 시뮬레이션 버튼을 누르면 멈춤도 지운다.
+  const simHolding = sim && !!simHold && !stamped.has(simHold);
 
   const showToast = (text: string) => {
     setToast(text);
@@ -266,10 +269,10 @@ export default function TravelScreen() {
     return gps ? { lat: gps.lat, lng: gps.lng } : null;
   }, [sim, simAlong, simOff, track, gps]);
   useEffect(() => {
-    if (!sim || !track) return;
+    if (!sim || !track || simHolding) return;
     const id = setInterval(() => setSimAlong((a) => Math.min(track.total, a + SIM_STEP_M)), 1000);
     return () => clearInterval(id);
-  }, [sim, track]);
+  }, [sim, track, simHolding]);
 
   // 경로 위 진행: 남은 거리, 다음 안내, 이탈
   const lastAlong = useRef(0);
@@ -296,7 +299,11 @@ export default function TravelScreen() {
     }
     const now = Date.now();
     offSince.current ??= now;
-    if (now - offSince.current >= OFF_ROUTE_SEC * 1000 && now > snoozeUntil.current) setOffRoute(true);
+    // 위치가 더 바뀌지 않아도(서 있어도) 정한 시간이 지나면 팝업을 띄운다
+    const wait = Math.max(offSince.current + OFF_ROUTE_SEC * 1000, snoozeUntil.current) - now;
+    if (wait <= 0) { setOffRoute(true); return; }
+    const t = setTimeout(() => setOffRoute(true), wait);
+    return () => clearTimeout(t);
   }, [prog]);
 
   const keepRoute = () => {
@@ -329,7 +336,9 @@ export default function TravelScreen() {
     setArrivedAt(i);
     setArriveFail(null);
     markReached(routeIds, i + 1);
-  }, [routeIds, markReached]);
+    const id = route?.places[i]?.id;
+    if (sim && id && !stamped.has(id)) setSimHold(id); // 시뮬레이션은 미션을 마칠 때까지 이 장소에 멈춘다
+  }, [routeIds, markReached, sim, route, stamped]);
 
   // 도착 자동 감지: 이 화면을 보는 중에 다음 장소에서 ARRIVE_M 안으로 들어오면 도착으로 본다. 창이 떠 있으면 닫힌 뒤에 본다.
   const nearNext = !!me && !!all && reached < all.length && all[reached].id === route?.places[reached]?.id && distM(me, all[reached]) <= ARRIVE_M;
@@ -755,21 +764,35 @@ export default function TravelScreen() {
           <>
             <TmapView appKey={APP_KEY} center={all[0]} state={state} />
             {/* 경로 이탈: 지도 위에서 바로 보이게 한다. 자동으로 바꾸지 않고 [다시 길 찾기]를 누르면 지금 위치에서 새 경로를 받는다 */}
-            {/* 길 안내 한 줄: 다음 안내 지점까지 남은 거리와 문장 */}
-            {step && !offRoute ? (
-              <View
-                style={{
-                  position: 'absolute', top: 8, left: 8, right: 8, zIndex: 5, backgroundColor: COLOR.paper,
-                  paddingVertical: 6, paddingHorizontal: 10,
-                }}
-                pointerEvents="none"
-              >
-                <Text numberOfLines={2} style={{ color: COLOR.ink, fontWeight: '800', fontSize: 13 }}>
-                  {turnMark(step.step.turn)} {step.distance >= 5 ? `${Math.round(step.distance)}m 앞 · ` : ''}
-                  {step.step.text}
-                </Text>
-              </View>
-            ) : null}
+            {/* 지도 위쪽: 길 안내 한 줄(다음 안내 지점까지 남은 거리와 문장) → (개발용) 시뮬레이션 버튼.
+                한 칸에 위아래로 쌓아서, 안내 문장이 두 줄이 되어도 버튼과 겹치지 않게 한다 */}
+            <View pointerEvents="box-none" style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 6, gap: 6 }}>
+              {step && !offRoute ? (
+                <View pointerEvents="none" style={{ backgroundColor: COLOR.paper, paddingVertical: 6, paddingHorizontal: 10 }}>
+                  <Text numberOfLines={2} style={{ color: COLOR.ink, fontWeight: '800', fontSize: 13 }}>
+                    {turnMark(step.step.turn)} {step.distance >= 5 ? `${Math.round(step.distance)}m 앞 · ` : ''}
+                    {step.step.text}
+                  </Text>
+                </View>
+              ) : null}
+              {__DEV__ ? (
+                <View pointerEvents="box-none" style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                  <Pressable onPress={() => { setSimAlong(prog?.along ?? 0); setSimOff(false); setSimHold(null); setFollow(true); setSim((v) => !v); }} style={smallBtn}>
+                    <Text style={{ color: COLOR.ink, fontSize: 12, fontWeight: '800' }}>{sim ? '■ 시뮬레이션 끄기' : '▶ 걷기 시뮬레이션 (개발용)'}</Text>
+                  </Pressable>
+                  {sim ? (
+                    <Pressable onPress={() => setSimOff((v) => !v)} style={smallBtn}>
+                      <Text style={{ color: COLOR.ink, fontSize: 12, fontWeight: '800' }}>{simOff ? '경로로 돌아가기' : '경로 벗어나기'}</Text>
+                    </Pressable>
+                  ) : null}
+                  {simHolding ? (
+                    <View style={smallBtn}>
+                      <Text style={{ color: COLOR.ink, fontSize: 12, fontWeight: '800' }}>⏸ 미션 끝날 때까지 멈춤</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
             <Pressable
               onPress={toggleFollow}
               style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 5, ...pxBox(followOn ? COLOR.red : COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
@@ -793,18 +816,6 @@ export default function TravelScreen() {
             </Pressable>
           </>
         ) : null}
-        {ready && __DEV__ ? (
-            <View style={{ position: 'absolute', left: 10, top: 10, zIndex: 6, flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Pressable onPress={() => { setSimAlong(prog?.along ?? 0); setSimOff(false); setFollow(true); setSim((v) => !v); }} style={smallBtn}>
-                <Text style={{ color: COLOR.ink, fontSize: 12, fontWeight: '800' }}>{sim ? '■ 시뮬레이션 끄기' : '▶ 걷기 시뮬레이션 (개발용)'}</Text>
-              </Pressable>
-              {sim ? (
-                <Pressable onPress={() => setSimOff((v) => !v)} style={smallBtn}>
-                  <Text style={{ color: COLOR.ink, fontSize: 12, fontWeight: '800' }}>{simOff ? '경로로 돌아가기' : '경로 벗어나기'}</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
       </View>
 
       {/* 안내 영역 (기본 화면만) */}
