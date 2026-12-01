@@ -601,7 +601,7 @@ export default function TravelScreen() {
       case 'camera': void chatMission.photo('camera'); return;
       case 'library': void chatMission.photo('library'); return;
       case 'task': void chatMission.task(); return;
-      case 'retry': chatMission.retry(); return;
+      case 'retry': if (mission?.locIssue) retryLocation(); chatMission.retry(); return;
       case 'card': onFinish(); return;
       case 'arrive': onArrive(); return;
       case 'loc:allow': retryLocation(); return;

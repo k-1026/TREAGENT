@@ -9,8 +9,10 @@
  */
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback } from 'react';
+import { Platform } from 'react-native';
 import { AgentResult, Mission, missionErrorText, missionHintByAgent, missionStartByAgent, MissionSubmit, missionTaskByAgent, submitMissionAnswer } from './agents_api';
 import { getCurrentLocation } from './location';
+import { LOCATION_HELP, LocationIssue, locationIssue } from './location_help';
 import type { OnStep } from './agents_api';
 import type { TalkCard } from './talk_input';
 import { line } from './talk_lines';
@@ -29,9 +31,11 @@ function retryText(code: string | null, kind: Mission['kind'], left: number | nu
   return `아쉬워요. 다시 해 봐요. (남은 기회 ${left ?? 0}번)`;
 }
 
-async function readPosition() {
+// 위치와, 못 읽었으면 그 이유(권한 거절·브라우저 차단·GPS 꺼짐)를 함께 돌려준다
+async function readPosition(): Promise<{ pos?: { latitude: number; longitude: number }; issue: LocationIssue | null }> {
   const loc = await getCurrentLocation();
-  return loc.status === 'ok' ? { latitude: loc.latitude, longitude: loc.longitude } : undefined;
+  if (loc.status === 'ok') return { pos: { latitude: loc.latitude, longitude: loc.longitude }, issue: null };
+  return { issue: locationIssue(loc, Platform.OS) };
 }
 
 // think: 생각 과정 (lib/use_thinking.ts). 시작·제출 동안 서버 단계를 보여 주고 끝나면 접은 요약을 남긴다.
@@ -60,11 +64,12 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     const seq = nextSeq();
     setMission({ status: 'preparing', placeIndex, placeId, placeName, seq, ticketId: null });
     push({ who: 'hara', text: line('prep'), note: `${placeIndex + 1}번 ${placeName}` });
-    const pos = await readPosition();
+    const { pos, issue } = await readPosition();
     if (stale(seq)) return;
     if (!pos) {
-      push({ who: 'hara', text: missionErrorText('NO_POSITION') });
-      setMission((m) => (m ? { ...m, status: 'error' } : m));
+      // 위치를 못 읽은 이유에 맞는 안내를 붙이고, [위치 권한 허용하기]·[설정 열기] 칩을 낸다 (talk_input.ts missionChoices)
+      push({ who: 'hara', text: missionErrorText('NO_POSITION'), ...(issue ? { note: LOCATION_HELP[issue] } : {}) });
+      setMission((m) => (m ? { ...m, status: 'error', locIssue: issue ?? 'off' } : m));
       return;
     }
     think?.begin();
@@ -114,8 +119,14 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     if (!m || m.status !== 'ready' || !m.ticketId || m.kind !== 'quiz') return;
     push({ who: 'me', text });
     setMission({ ...m, status: 'checking' });
-    const pos = await readPosition();
+    const { pos, issue } = await readPosition();
     if (stale(m.seq)) return;
+    if (!pos) {
+      // 제출할 때 위치를 못 읽으면 서버에 보내지 않고 안내만 한다. 권한을 허용한 뒤 다시 내면 된다.
+      push({ who: 'hara', text: missionErrorText('NO_POSITION'), ...(issue ? { note: LOCATION_HELP[issue] } : {}) });
+      setMission({ ...m, status: 'ready' });
+      return;
+    }
     think?.begin();
     const r = await submitMissionAnswer(m.ticketId, { answer: text }, context, pos, think?.onStep);
     thinkEnd();
@@ -138,8 +149,14 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     if (!b64 || stale(m.seq)) return;
     push({ who: 'me', text: '사진을 보냈어요' }); // 사진 원본은 대화에 넣지 않는다
     setMission({ ...m, status: 'checking' });
-    const pos = await readPosition();
+    const { pos, issue } = await readPosition();
     if (stale(m.seq)) return;
+    if (!pos) {
+      // 제출할 때 위치를 못 읽으면 서버에 보내지 않고 안내만 한다. 권한을 허용한 뒤 다시 내면 된다.
+      push({ who: 'hara', text: missionErrorText('NO_POSITION'), ...(issue ? { note: LOCATION_HELP[issue] } : {}) });
+      setMission({ ...m, status: 'ready' });
+      return;
+    }
     think?.begin();
     const r = await submitMissionAnswer(m.ticketId, { imageBase64: b64 }, context, pos, think?.onStep);
     thinkEnd();
