@@ -183,7 +183,8 @@ export function joinErrorText(error: string, labels: Record<string, string>): st
 // ---- 여행 중 ----
 export type MissionKind = 'quiz' | 'photo' | 'receipt';
 export const KIND_LABEL: Record<MissionKind, string> = { quiz: '퀴즈형', photo: '인증샷형', receipt: '영수증형' };
-export type MissionView = { status: 'preparing' | 'ready' | 'checking' | 'error' | 'lost'; kind?: MissionKind; submitsLeft?: number };
+// locIssue: 위치를 못 읽어서 멈췄을 때의 이유 (location_help.ts의 LocationIssue와 같은 값)
+export type MissionView = { status: 'preparing' | 'ready' | 'checking' | 'error' | 'lost'; kind?: MissionKind; submitsLeft?: number; locIssue?: 'ask' | 'settings' | 'browser' | 'off' };
 
 export function travelNow(o: { loading: boolean; reached: number; total: number; mission: MissionView | null }): { stage: string; text: string; working: boolean } {
   const m = o.mission;
@@ -219,6 +220,12 @@ export function missionChoices(m: MissionView): TalkChoice[] {
   const later: TalkChoice = { id: 'later', label: '나중에 하기', match: /나중|그만|넘어/, aliases: ['나중에'] };
   if (m.status === 'preparing') return [later];
   if (m.status === 'checking') return [];
+  // 위치 때문에 멈췄으면 [위치 권한 허용하기](= 권한을 다시 묻고 미션을 다시 시작)와, 다시 물을 수 없는 폰이면 [설정 열기]
+  if (m.status === 'error' && m.locIssue) return [
+    { id: 'retry', label: '위치 권한 허용하기', match: /권한|허용|다시/, primary: true },
+    ...(m.locIssue === 'settings' ? [{ id: 'loc:settings', label: '설정 열기', match: /설정/ }] : []),
+    later,
+  ];
   if (m.status === 'error') return [{ id: 'retry', label: '다시 시도', match: /다시/, primary: true }, later];
   if (m.status === 'lost') return [{ id: 'retry', label: '미션 다시 받기', match: /다시/, primary: true }, later];
   if (m.kind === 'quiz') return [{ id: 'hint', label: '힌트 보기', match: /힌트/, aliases: ['힌트'] }, { id: 'ask', label: '질문하기', aliases: ['질문'] }, later];
