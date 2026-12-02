@@ -19,7 +19,7 @@ type GameItem = { id: string; name: string; desc: string; ready: boolean };
 
 const GAMES: GameItem[] = [
   { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true },
-  { id: 'stairs', name: '계단 오르기', desc: '준비 중', ready: false },
+  { id: 'stairs', name: '계단 오르기', desc: '다음 계단 쪽을 눌러 하랑이와 올라요', ready: true },
   { id: 'mole', name: '두더지잡기', desc: '준비 중', ready: false },
   { id: 'sacheon', name: '사천왕', desc: '준비 중', ready: false },
   { id: 'card_flip', name: '카드 뒤집기', desc: '준비 중', ready: false },
