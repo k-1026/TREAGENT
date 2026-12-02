@@ -32,8 +32,8 @@ export const GAMES: GameItem[] = [
   // [창작] 이름 후보 ① 카드 뒤집기 ② 하랑이 짝맞추기, 설명 후보 ① 같은 그림 두 장을 찾아요 ② 하랑이 카드를 뒤집어 짝을 맞춰요 — 팀 결정 전이라 ①로 둔다
   { id: 'card_flip', name: '카드 뒤집기', desc: '같은 그림 두 장을 찾아요', ready: true, icon: require('../../../assets/games/game_icon_card_flip_v1.png') },
   // [창작] 이름 후보 ① 하랑이 카드 쌓기 ② 하랑이 솔리테어, 설명 후보 ① 카드를 차례대로 모아요 ② 하랑이와 카드를 한 줄씩 정리해요
-  //   — 2026-12-02 사용자가 ①을 골랐다 (팀 확인 전). 아이콘은 아직 없어 하랑이 얼굴을 보여 준다.
-  { id: 'solitaire', name: '하랑이 카드 쌓기', desc: '카드를 차례대로 모아요', ready: true },
+  //   — 2026-12-02 사용자가 ①을 골랐다 (팀 확인 전).
+  { id: 'solitaire', name: '하랑이 카드 쌓기', desc: '카드를 차례대로 모아요', ready: true, icon: require('../../../assets/games/game_icon_solitaire_v1.png') },
 ];
 
 // 주머니에서 들어오므로, 기록이 없으면(주소로 바로 연 경우) 주머니로 보낸다

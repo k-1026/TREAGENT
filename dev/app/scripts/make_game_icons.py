@@ -1,5 +1,5 @@
 """
-[make_game_icons.py] 게임 주머니(/games) 목록 아이콘 5개를 만든다.
+[make_game_icons.py] 게임 주머니(/games) 목록 아이콘 6개를 만든다.
 
 - 새 그림을 그리지 않고, 앱에 이미 있는 그림(하랑이 표정 시트, 스티커, 아이템, 계단 배경)을
   각 게임 판의 모습(색, 블록, 계단, 구멍, 타일, 카드)대로 한 칸에 합성한다.
@@ -191,9 +191,53 @@ def card_flip():
     return im
 
 
+def font(size):
+    """굵은 글꼴 (Windows Arial Bold, 없으면 DejaVu Sans Bold). 카드 숫자와 무늬(♥♠)를 쓴다"""
+    from PIL import ImageFont
+    for name in ['arialbd.ttf', 'DejaVuSans-Bold.ttf']:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            pass
+    return ImageFont.load_default(size)
+
+
+def solitaire():
+    """연한 파랑 바탕 + 비스듬히 겹쳐 쌓은 카드 세 장 (games/solitaire/card.tsx 카드 그림)
+    뒷면(빨강 + 하랑이 얼굴) → 5♠ → K♥(하랑이 앞모습). 판 바탕 크림색과 다른 칸들과 겹치지 않게 바탕은 파랑 계열."""
+    im = Image.new('RGBA', (S, S), '#d6e5f1')
+    W, H, R = 78, 108, 9
+    BLACK = '#2b1a16'  # card.tsx SUIT_BLACK
+
+    def card(kind):
+        c = Image.new('RGBA', (W + 6, H + 8)); cd = ImageDraw.Draw(c)
+        cd.rounded_rectangle([3, 6, 3 + W, 6 + H], R, fill=(91, 42, 34, 70))
+        if kind == 'back':
+            cd.rounded_rectangle([3, 3, 3 + W, 3 + H], R, fill=RED, outline=INK, width=4)
+            cd.rounded_rectangle([10, 10, W - 4, H - 4], 6, outline='#fbefdc', width=2)
+            f = face('normal').resize((54, 54), Image.LANCZOS)
+            c.alpha_composite(f, (3 + W // 2 - 27, 3 + H // 2 - 27))
+            return c
+        rank, suit, color = kind
+        cd.rounded_rectangle([3, 3, 3 + W, 3 + H], R, fill=PAPER, outline=INK, width=4)
+        cd.text((11, 8), rank + suit, font=font(20), fill=color)
+        if rank == 'K':
+            pic = fit_h(load('harangi_view_front_v1.png'), 70)
+            c.alpha_composite(pic, (3 + W // 2 - pic.width // 2, 3 + H - pic.height - 6))
+        else:
+            cd.text((3 + W // 2, 3 + H // 2 + 10), suit, font=font(44), fill=color, anchor='mm')
+        return c
+
+    x0, y0, dx, dy = 27, 16, 30, 26
+    for i, kind in enumerate(['back', ('5', '♠', BLACK), ('K', '♥', RED)]):
+        im.alpha_composite(card(kind), (x0 + dx * i - 3, y0 + dy * i - 3))
+    return im
+
+
 if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
-    for gid, make in [('tetris', tetris), ('stairs', stairs), ('mole', mole), ('sacheon', sacheon), ('card_flip', card_flip)]:
+    for gid, make in [('tetris', tetris), ('stairs', stairs), ('mole', mole), ('sacheon', sacheon), ('card_flip', card_flip),
+                      ('solitaire', solitaire)]:
         path = OUT / f'game_icon_{gid}_v1.png'
         make().save(path, optimize=True)
         print(path.relative_to(APP.parents[1]))
