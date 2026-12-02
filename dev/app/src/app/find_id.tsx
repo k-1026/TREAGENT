@@ -86,6 +86,14 @@ export default function FindIdScreen() {
     });
   };
 
+  const sendDisabled = submitting || !captcha.ready || email.trim().length === 0;
+  const showDisabled = submitting || code.trim().length === 0;
+  // Enter: 지금 단계의 버튼(코드 받기/아이디 확인)을 누를 수 있을 때만 누른다
+  const submitIfReady = () => {
+    if (step === 'email' && !sendDisabled) sendCode();
+    if (step === 'code' && !showDisabled) showId();
+  };
+
   return (
     <AuthFrame title="아이디 찾기" subtitle="이메일로 찾기">
       {step === 'email' && (
@@ -96,6 +104,7 @@ export default function FindIdScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
           autoCorrect={false}
+          onSubmitEditing={submitIfReady}
         />
       )}
       {step === 'code' && (
@@ -106,6 +115,7 @@ export default function FindIdScreen() {
           keyboardType="number-pad"
           maxLength={CODE_MAX}
           autoCorrect={false}
+          onSubmitEditing={submitIfReady}
         />
       )}
 
@@ -113,11 +123,11 @@ export default function FindIdScreen() {
       {step !== 'done' && captcha.box}
 
       {step === 'email' && (
-        <PxButton label={submitting ? '보내는 중...' : '코드 받기'} onPress={sendCode} disabled={submitting || !captcha.ready || email.trim().length === 0} />
+        <PxButton label={submitting ? '보내는 중...' : '코드 받기'} onPress={sendCode} disabled={sendDisabled} />
       )}
       {step === 'code' && (
         <>
-          <PxButton label={submitting ? '확인하는 중...' : '아이디 확인'} onPress={showId} disabled={submitting || code.trim().length === 0} />
+          <PxButton label={submitting ? '확인하는 중...' : '아이디 확인'} onPress={showId} disabled={showDisabled} />
           <Pressable onPress={sendCode} disabled={submitting || !captcha.ready}>
             <Text style={styles.link}>코드 다시 받기</Text>
           </Pressable>

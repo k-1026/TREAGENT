@@ -27,7 +27,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
-import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
+import { AuthFrame, PasswordCheck, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useCaptcha } from '../components/use_captcha';
 import { CAPTCHA_FAILED } from '../lib/captcha';
 import { ERROR_LABEL } from '../lib/labels';
@@ -112,6 +112,10 @@ export default function SignupScreen() {
   const disabled = submitting || (formStep
     ? !captcha.ready || [username, email, password, confirm].some((v) => v.length === 0)
     : code.trim().length === 0);
+  // Enter: 지금 단계의 버튼(가입하기/인증하기)을 누를 수 있을 때만 누른다
+  const submitIfReady = () => {
+    if (!disabled) (formStep ? onSignup : verifyCode)();
+  };
 
   return (
     <AuthFrame title="처음이에요" subtitle="가입">
@@ -124,6 +128,8 @@ export default function SignupScreen() {
             maxLength={USERNAME_MAX}
             autoCapitalize="none"
             autoCorrect={false}
+            required
+            onSubmitEditing={submitIfReady}
           />
           <PxInput
             placeholder="이메일"
@@ -132,21 +138,28 @@ export default function SignupScreen() {
             autoCapitalize="none"
             keyboardType="email-address"
             autoCorrect={false}
+            required
+            onSubmitEditing={submitIfReady}
           />
           <PxInput
             placeholder={`비밀번호 (${MIN_PASSWORD}자 이상)`}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            password
             autoCapitalize="none"
+            required
+            onSubmitEditing={submitIfReady}
           />
           <PxInput
             placeholder="비밀번호 확인"
             value={confirm}
             onChangeText={setConfirm}
-            secureTextEntry
+            password
             autoCapitalize="none"
+            required
+            onSubmitEditing={submitIfReady}
           />
+          <PasswordCheck password={password} confirm={confirm} min={MIN_PASSWORD} />
         </>
       ) : (
         <PxInput
@@ -156,6 +169,7 @@ export default function SignupScreen() {
           keyboardType="number-pad"
           maxLength={CODE_MAX}
           autoCorrect={false}
+          onSubmitEditing={submitIfReady}
         />
       )}
 

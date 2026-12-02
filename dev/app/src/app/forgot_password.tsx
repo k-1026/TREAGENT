@@ -23,7 +23,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
+import { AuthFrame, PasswordCheck, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useCaptcha } from '../components/use_captcha';
 import { CAPTCHA_FAILED } from '../lib/captcha';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
@@ -95,6 +95,10 @@ export default function ForgotPasswordScreen() {
   const disabled = submitting || (emailStep
     ? !captcha.ready || email.trim().length === 0
     : (!verified && code.trim().length === 0) || password.length === 0 || confirm.length === 0);
+  // Enter: 지금 단계의 버튼(코드 받기/바꾸기)을 누를 수 있을 때만 누른다
+  const submitIfReady = () => {
+    if (!disabled) (emailStep ? sendCode : changePassword)();
+  };
 
   return (
     <AuthFrame title="비밀번호 찾기" subtitle="새로 정하기">
@@ -106,6 +110,7 @@ export default function ForgotPasswordScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
           autoCorrect={false}
+          onSubmitEditing={submitIfReady}
         />
       ) : (
         <>
@@ -117,22 +122,26 @@ export default function ForgotPasswordScreen() {
               keyboardType="number-pad"
               maxLength={CODE_MAX}
               autoCorrect={false}
+              onSubmitEditing={submitIfReady}
             />
           )}
           <PxInput
             placeholder={`새 비밀번호 (${MIN_PASSWORD}자 이상)`}
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            password
             autoCapitalize="none"
+            onSubmitEditing={submitIfReady}
           />
           <PxInput
             placeholder="새 비밀번호 확인"
             value={confirm}
             onChangeText={setConfirm}
-            secureTextEntry
+            password
             autoCapitalize="none"
+            onSubmitEditing={submitIfReady}
           />
+          <PasswordCheck password={password} confirm={confirm} min={MIN_PASSWORD} />
         </>
       )}
 
