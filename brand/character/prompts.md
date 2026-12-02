@@ -381,3 +381,131 @@ Composition: the scene fills the entire frame edge to edge, no white margins. Ke
 한국어 참고: 대구 중구의 좁은 골목, 한낮 여름. 양옆 붉은 벽돌 담장, 담 위로 회색 기와 처마. 크림색 차양 아래 작은 가게 앞에 나무 의자와 화분 (초록 식물, 노란 국화). 덩굴과 작은 나무가 가장자리에 늘어짐. 전깃줄, 둥근 흰 등. 바닥은 시멘트 또는 벽돌 포장, 한쪽의 나무 그늘과 아지랑이. 멀리 고층 빌딩이 연한 파란 하늘에 흐림. 베이지, 벽돌 빨강, 세이지 초록에 능금 빨강 포인트 하나. 읽을 수 있는 글자, 사람, 차량 없음. 1080×1920 기준 픽셀 한 칸 약 4px, 색 32색 안팎, 주요 형태에 1픽셀 짙은 갈색 외곽선, 하늘·바닥·나뭇잎은 외곽선 없음.
 
 - 채택 기록 (2026-12-01): 세로 비율, 저해상도 픽셀, 외곽선 조건을 모두 확인한 결과입니다. 목업 확인 전 기록이며, 하랑이 크기와 대사창 배치는 목업에서 확인합니다 (`storyboard/tutorial_first_meet_mockup_v1.html`).
+
+## P19 · 방 배경 다른 각도 (2026-12-01, 초안, 세로 9:16)
+
+용도: 홈 화면 상단 방 배경 (rand/images/scenes/에 저장 예정). 정면 방 배경(26.webp)과 같은 방을 대각선 시점으로 그린다. 화면 UI는 앱이 따로 올린다.
+참고 이미지: 정면 방 배경 (26.webp), 화면 목업 (25.png). 두 장의 가구 배치를 그대로 맞춘다.
+저장 위치(예정): rand/images/scenes/home_room_angle_v1.webp.
+
+영문 프롬프트:
+"Pixel art interior of a cozy traditional Korean-inspired room, seen from a three-quarter diagonal angle. Camera at the front-left corner, slightly above eye level, looking toward the back-right corner. Warm orange wood plank floor with visible plank lines, cream plaster walls, dark brown beams along the top. On the left wall, an arched wooden door with a round porthole window and a gold knob, with a small gold hook beside it. On the back wall, a grid-paned wooden window showing a village view with blue sky, grey tiled roofs and a green tree. On the right wall, a small wooden wall shelf holding a red folding fan. In the middle of the floor, a low wooden table with an open book and a white bowl of red apples. Next to the table, a red round cushion on the floor and a red-and-cream round rug. Bold dark brown 1-pixel outlines on all main shapes, chunky visible pixel blocks, limited palette of about 24 colors (warm orange, cream, brick red, wood brown, sky blue, sage green, one soft gold accent), flat even lighting with a soft warm light patch on the floor, no characters, no text, no people, no animals, no signs. Clean composition with the center area kept simple for a UI overlay. Tall 9:16 portrait frame, 1080x1920. Room floor in the lower half, back wall with the window in the middle, top third kept simple for a UI header, bottom third simple for a dialogue box."
+
+Negative: "no characters, no text, no photorealism, no blur, no gradients, no smooth shading, no fine detail smaller than one pixel block, no extra furniture."
+
+한국어 참고: 정면 방과 같은 방을 왼쪽 앞 모서리에서 대각선으로 본 장면. 왼쪽 벽에 둥근 창이 달린 아치 나무문과 금색 고리, 뒤쪽 벽에 격자 창(하늘·기와지붕·나무), 오른쪽 벽에 접이 부채가 있는 작은 선반. 바닥 가운데 나무 탁자(펼친 책, 능금 그릇), 탁자 옆 빨간 방석과 빨간·크림 둥근 러그. 픽셀 한 칸이 보이게, 약 24색, 밝은 나무 바닥과 크림 벽. 사람·글자 없음. 가운데를 비워 UI가 올라갈 자리를 남김.
+
+- 수정 기록 (2026-12-01): 가로 3:2로 잘못 적었던 것을 세로 9:16(1080×1920)으로 고침. 첫 생성본은 가로 구도라 다시 생성해야 함.
+- 초안 기록 (2026-12-01): 아직 생성하지 않음. 생성 결과를 보고 채택 여부와 저장 위치를 기록한다.
+
+## 러너 게임 스프라이트 (2026-12-01, 픽셀 RPG 스타일 확정, 생성 전 초안)
+
+공통 조건: 픽셀 RPG 스타일, 진한 갈색 외곽선 `#5b2a22`, 평면 색 + 2단계 음영, 눈에 보이는 픽셀 격자, 안티앨리어싱 없음. 하랑이 고정 조건은 P-A~P-C와 같습니다 (능금 빨강 몸, 크림 얼굴과 배, 파란 눈, 머리 위 능금 이파리, 크림 조끼와 빨간 끈, 납작만두 포쉐트). 위험하거나 공포스러운 형태는 넣지 않습니다 (CLAUDE.md 민감한 소재 규칙).
+
+### P20 · 달리기 4프레임
+
+용도: 러너에서 하랑이가 자동으로 달리는 루프. 점프는 P21.
+참고 이미지: `brand/images/characters/sprites/harangi_fullbody_pixel_transparent.png`, `brand/images/characters/sprites/harangi_pixel_walk_side_sheet_transparent.png` (몸 비율과 외곽선 맞춤용).
+
+영문 프롬프트:
+"Pixel-art RPG style sprite sheet of the chibi squirrel mascot Harangi running sideways to the right, a 4-frame run cycle in one row. Same identity as the reference: apple-red fur, cream face and belly, bright blue eyes, one green leaf on top of the head, cream hood vest with a red strap, small cream nakjakmandu-shaped pouch on the side. Thick dark brown outline (#5b2a22), flat colors with two-tone shading, chunky visible pixel blocks, no anti-aliasing. Frame 1: right leg forward. Frame 2: legs passing under the body. Frame 3: left leg forward. Frame 4: legs passing under the body. Arms swing opposite to the legs, body leaning slightly forward. Each frame is a 128 by 128 px cell, all four in one row, feet on the same baseline at the bottom of each cell, character centered horizontally and about 100 px tall. Background fully transparent (alpha 0 outside the character; true alpha-channel PNG; no white, cream, or checkerboard fill). No ground shadow, no motion lines, no dust, no text, no logos, no brand marks, no people other than Harangi. Output 512x128 px PNG with alpha."
+
+한국어 참고: 옆 방향으로 달리는 4프레임 한 줄. 발은 모두 같은 바닥선에 둡니다. 그림자, 먼지, 속도선은 넣지 않습니다 (그림자는 앱이 그림).
+
+### P21 · 점프 1프레임
+
+영문 프롬프트:
+"Pixel-art RPG style single sprite of the chibi squirrel mascot Harangi jumping sideways to the right. Same identity and outline as the reference: apple-red fur, cream face and belly, blue eyes, green leaf on head, cream hood vest with red strap, cream pouch. Pose: both legs tucked up, arms raised slightly for balance, happy closed-eye smile. Thick dark brown outline (#5b2a22), flat colors, chunky pixel blocks. One frame in a 128 by 128 px cell, body centered with about 16 px margin at the bottom. Background fully transparent (true alpha-channel PNG). No ground shadow, no motion lines, no text, no logos, no people other than Harangi. Output 128x128 px PNG with alpha."
+
+한국어 참고: 옆 점프 한 장. 다리를 모으고 팔을 살짝 올립니다. 웃는 눈. 점프 높이와 바닥 위치는 앱에서 조정합니다.
+
+### P22 · 장애물 2종 (창작 후보 A 적용)
+
+- 후보 A (이번 프롬프트): 낮은 장애물 = 골목 화분, 높은 장애물 = 나무 상자 2단.
+- 후보 B (대체): 낮은 장애물 = 우산꽂이, 높은 장애물 = 빨간 우편함. 글자와 로고는 넣지 않습니다.
+
+영문 프롬프트 (후보 A):
+"Pixel-art RPG style sprite sheet of two obstacle props for a side-scrolling runner game, in one row on a fully transparent background. Left: a low clay flower pot with green plants and yellow chrysanthemums, about 96 px tall. Right: a stack of two wooden crates, about 160 px tall. Same style as the reference character: thick dark brown outline (#5b2a22), flat warm palette (cream, apple red accent on the pot rim, wood brown, sage green), two-tone shading, chunky pixel blocks. Each prop in its own 192 by 192 px cell, bottom of each prop at the bottom-center of its cell, same baseline. Friendly and cozy, no sharp spikes, no fire, no blood, no danger, no text, no readable labels, no logos, no people, no ground shadow. Background fully transparent (alpha 0 outside the props; true alpha-channel PNG). Output 384x192 px PNG with alpha."
+
+한국어 참고: 한 줄에 두 칸. 화분은 낮아서 점프로 넘고, 상자는 높아서 점프 높이 기준에 맞춰 조정합니다 `[확인 필요: 점프 최고 높이]`. 뾰족하거나 위험해 보이는 형태는 넣지 않습니다.
+
+### P23 · 바닥 타일 (가로 반복용)
+
+영문 프롬프트:
+"Pixel-art RPG style seamless horizontal tile for the ground of a runner game: a strip of worn brick and stone paving from a Daegu alley. Top edge has a lighter cream highlight line, body in flat warm grey-beige and brick red tones, thin 1-pixel dark brown outline on the top edge only. The tile repeats seamlessly left and right: left and right edges match exactly, no visible seam, no single landmark. Cracks must not look like holes or pits. Fully opaque. No text, no logos, no people, no object shadows. Output 128x64 px PNG."
+
+한국어 참고: 좌우 끝이 이어지는 바닥 한 칸. 금 간 자리가 구멍처럼 보이지 않게 합니다. 구멍(빈 바닥)은 그림 없이 타일을 빼는 방식으로 처리하는 것을 추천합니다 `[확인 필요]`.
+
+### 공통 확인과 저장 위치 (채택 시)
+
+- 외곽선 두께와 색(`#5b2a22`), 팔레트가 `brand/images/scenes/tutorial_alley_bg_v1.webp`(P18)와 맞는지 봅니다.
+- 프레임 크기(128)와 장애물 크기(192)는 기존 하랑이 프레임 해상도와 다르면 맞춥니다 `[확인 필요: 기존 프레임 픽셀 크기]`.
+- 저장 예정: 달리기 `brand/images/characters/sprites/harangi_run_sheet_v1.png`, 점프 `brand/images/characters/sprites/harangi_jump_v1.png`, 장애물 `brand/images/items/obstacle_props_sheet_v1.png`, 바닥 `brand/images/scenes/tile_alley_ground_v1.png`. 앱용 사본은 `dev/app/assets/`에 따로 복사합니다.
+- 결정 필요: 장애물 후보 A·B 중 선택, 프레임 크기 확정, 구멍 처리 방식.
+
+## 세로 러너용 뒷모습 (2026-12-02, 픽셀 RPG, 생성 전 초안)
+
+- 참고 그림: 픽셀 전신 정면 (`brand/images/characters/sprites/harangi_fullbody_pixel_transparent.png`, 몸 비율 기준). 3D 턴어라운드 시트는 형태 참고용이고 픽셀 프롬프트에 3D 질감 단어를 넣지 않습니다.
+- 비율: 미니 뒷모습 (머리 크고 몸 작음)을 그대로 쓰지 않습니다. 머리 비율은 전신 정면과 같게 (키의 약 40%), 몸과 다리를 충분히 보이게 합니다.
+- 공통 고정 조건: 능금 빨강 몸과 머리, 머리 위 능금 이파리 1장, 둥근 귀 2개, 크림색 후드 조끼의 뒷면, 후드 안쪽 와인색 (목 뒤 깃에 보임, 2026-12-02 추가), 조끼 위를 가로지르는 빨간 끈, 꼬리 (빨강, 끝 3분의 1 크림색, 몸 뒤로 흔들림), 뛰는 동안에는 부채를 들지 않습니다 (2026-12-02 결정). 납작만두 포쉐트는 뒤에서 보이지 않으므로 넣지 않습니다.
+- 공통 규격: 픽셀 RPG 스타일, 진한 갈색 외곽선 `#5b2a22`, 평면 색 + 2단계 음영, 안티앨리어싱 없음, 배경 완전 투명.
+
+### P24 · 뒷모습 달리기 4프레임 (큰 버전)
+
+영문 프롬프트:
+"Pixel-art RPG style sprite sheet of the chibi squirrel mascot Harangi seen from behind, running away from the viewer into the screen, a 4-frame run cycle in one row. Same identity as the reference pixel character: apple-red fur, big round head with two round ears on top, one green leaf on top of the head, cream hood vest with a deep wine-colored hood lining visible at the back collar, a red strap crossing the back, apple-red bushy tail with a cream tip swaying with the run. No fan in the hands. Head about 40 percent of the total height, body and legs clearly visible, proportions of the reference full-body pixel sprite (not a mini head-heavy sprite). Thick dark brown outline (#5b2a22), flat colors with two-tone shading, chunky visible pixel blocks, no anti-aliasing. Frame 1: right leg forward, left arm forward. Frame 2: legs passing under the body. Frame 3: left leg forward, right arm forward. Frame 4: legs passing under the body. Each frame is a 160 by 192 px cell, all four in one row, feet on the same baseline at the bottom of each cell, character centered horizontally and about 170 px tall. Background fully transparent (alpha 0 outside the character; true alpha-channel PNG; no white, cream, or checkerboard fill). No ground shadow, no motion lines, no dust, no text, no logos, no brand marks, no people other than Harangi. Output 640x192 px PNG with alpha."
+
+한국어 참고: 화면 안쪽으로 달려가는 뒷모습 4프레임 한 줄. 머리 비율은 키의 약 40%로, 미니 뒷모습처럼 머리만 크게 그리지 않습니다. 발은 모두 같은 바닥선에 둡니다. 그림자, 먼지, 속도선은 넣지 않습니다.
+
+### P25 · 뒷모습 점프 1프레임
+
+영문 프롬프트:
+"Pixel-art RPG style single sprite of the chibi squirrel mascot Harangi seen from behind, jumping forward into the screen. Same identity and outline as the reference: apple-red fur, big round head with two round ears, green leaf on top of the head, cream hood vest with a deep wine-colored hood lining visible at the back collar, a red strap across the back, apple-red bushy tail with a cream tip flowing upward. No fan in the hands. Pose: both legs tucked up under the body, arms slightly raised for balance. Head about 40 percent of the total height, proportions of the reference full-body pixel sprite. Thick dark brown outline (#5b2a22), flat colors, chunky pixel blocks. One frame in a 160 by 192 px cell, body centered with about 12 px margin at the bottom. Background fully transparent (true alpha-channel PNG). No ground shadow, no motion lines, no text, no logos, no people other than Harangi. Output 160x192 px PNG with alpha."
+
+한국어 참고: 뒷모습 점프 한 장. 다리를 몸 아래로 모으고 팔을 살짝 올립니다. 꼬리는 위로 흔들린 모양. 점프 높이와 그림자는 앱이 조정합니다.
+
+### 확인할 것
+
+- 세 프레임(또는 점프)의 발 위치가 같은 바닥선인지 봅니다.
+- 꼬리 끝 크림색과 이파리가 프레임마다 같은지 봅니다.
+- 머리 비율이 미니 뒷모습보다 작은지, 전신 정면 그림과 비슷한지 봅니다.
+- 기존 옆모습 P20, P21은 세로 러너에서 쓰지 않습니다. 교체되는 프롬프트입니다.
+
+### 결정 필요
+
+- 프레임 크기 160x192가 장애물 크기와 맞는지 (장애물 P22의 192 셀과 함께 조정).
+- 부채: 달리는 동안 들지 않는 것으로 확정 (2026-12-02, 사용자 결정).
+- 후드 안쪽 와인색 (2026-12-02, 사용자 추가 요청): 뒷모습에서는 목 뒤 깃에만 보이게 그립니다. 1차 결과에는 없어서 재생성 때 반영합니다.
+- 와인색 값 `[결정 필요]`: 후보 A `#6e1f2e` (진한 와인), 후보 B `#7b2a3a` (밝은 와인). 빨간 끈(짙은 적갈색)과 구분되는 쪽을 고릅니다.
+
+### P24 시도 기록
+
+- 1차 결과 (2026-12-02, 4프레임 시트, 보류): 뒷모습, 4프레임 한 줄, 진한 갈색 외곽선, 능금 이파리·둥근 귀·꼬리 크림 끝은 맞음. 문제: ① 4프레임 모두 부채가 남아 있음 (부채 제거 결정 미반영), ② 1·3프레임 발이 줄무늬 있는 어두운 신발처럼 보임 (발은 빨간 발 모양으로), ③ 머리가 키의 약 50%로 기준 40%보다 큼, ④ 배경 투명 여부 미확인 (흰 배경으로 보임).
+- 수정 방향: 부채 제거와 발 교체는 편집 요청으로 고칩니다 (P24-2). 머리 비율은 편집으로 바꾸기 어려우므로 재생성합니다.
+- 2차 결과 (2026-12-02, 5번 이미지, 부분 채택): 부채 제거, 후드 안쪽 와인색 반영. 사용자 승인 비율로 채택 (머리가 키의 약 절반, 몸과 다리 비율 포함). 남은 문제: ① 1·3프레임 다리 끝이 여전히 줄무늬 있는 신발처럼 보임, ② 오른팔이 몸에 붙어 부자연스러움.
+- 3차 자세 참고 (2026-12-02, 6번 이미지): 팔과 몸통 자세가 더 자연스러움. 단, 부채가 남아 있고 와인색 안감이 안 보임. 자세는 이 결과를, 나머지는 2차 결과를 따릅니다.
+- 비율 기준 변경: 사용자 승인 비율(머리 키의 약 절반)을 기준으로 합니다. P24·P25의 "40 percent" 문구는 이 기준으로 바뀐 것으로 봅니다.
+
+### P24-3 · 최종 편집 요청 (2026-12-02, 초안)
+
+첨부 순서:
+- 1번 (편집 대상): 2차 결과 5번 (`5.webp`). 비율, 레이아웃, 머리 크기의 기준.
+- 2번 (자세 참고만): 3차 자세 6번 (`6.webp`). 팔 자세만 참고. 부채와 안감은 가져오지 않습니다. 영문 프롬프트에 "Use the second image only as an arm-pose reference; do not copy its fan" 문장을 함께 넣습니다.
+
+영문 프롬프트:
+"Edit this pixel-art sprite sheet of four running frames. Keep the layout, cell size, overall ratio, head size, and outline color #5b2a22 exactly the same. Change only these things: (1) remove the folding fan from all four frames; the right hand becomes a relaxed apple-red paw hanging at the side of the body, swinging naturally; (2) add a deep wine-colored hood lining visible at the back collar, between the head and the cream vest; (3) replace the dark brown striped shoe-like feet with plain apple-red legs ending in simple rounded red paws in all four frames (no shoes, no stripes, no soles); (4) make the arm swing natural and consistent: each arm moves opposite to the leg on the same side. Keep the head, green leaf, ears, cream vest with red strap, and the tail with cream tip unchanged. Background fully transparent (alpha 0 outside the character, no white fill). Output the same size as the input. No text, no logos, no people."
+
+한국어 참고: 부채를 지우고 오른손은 몸 옆에 늘어뜨려 자연스럽게 흔듭니다. 목 뒤 깃에 와인색 안감을 넣습니다. 신발처럼 보이는 발을 빨간 다리와 발 모양으로 바꿉니다. 비율, 머리 크기, 외곽선, 레이아웃은 그대로 둡니다.
+
+- 확인할 것: 부채가 모든 프레임에서 사라졌는지, 와인색 안감이 목 뒤에 보이는지, 발이 신발로 읽히지 않는지, 팔 흔들림이 다리와 반대인지.
+
+### P24-2 · 1차 결과 편집 요청 (2026-12-02, 초안)
+
+참고 이미지: P24 1차 결과 (4프레임 시트).
+
+영문 프롬프트:
+"Edit this pixel-art sprite sheet of four running frames. Only change two things: (1) remove the folding fan from the right hand in all four frames; the right hand becomes a relaxed apple-red paw at the side of the body, swinging naturally with each frame; (2) replace the dark brown striped shoe-like feet with small rounded apple-red paws with a cream sole tip, matching the other paw shapes. Keep the sheet layout exactly: four frames in one row, same cell size, feet on one baseline, same outline color #5b2a22, same palette and pixel grid. Keep the head, leaf, ears, vest with red strap, tail with cream tip, and each frame's pose unchanged. Background fully transparent (alpha 0 everywhere outside the character), no white fill. Output the same size as the input. No text, no logos, no people."
+
+한국어 참고: 부채를 지우고 오른손은 몸 옆에서 자연스럽게 흔듭니다. 어두운 신발 대신 빨간 발을 씁니다. 나머지 구도와 색은 그대로 둡니다. 머리 크기는 편집에서 건드리지 않습니다 (재생성 필요).
+
+- 확인할 것: 부채가 4프레임 모두에서 사라졌는지, 발 위치가 같은 바닥선인지, 머리 비율이 여전히 큰지 (크면 P24를 재생성).
