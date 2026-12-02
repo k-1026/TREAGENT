@@ -9,6 +9,8 @@
 - 전체 흐름 점검(E2E) 결과: [e2e_flow_check_report_v1.md](e2e_flow_check_report_v1.md) (실행기 `server/scripts/e2e_full_flow.mjs`, 관리자 화면 "E2E 점검" 탭)
 - 하랑이 두더지잡기(가칭 "쏙쏙 하랑이") 앱 화면: 주소 `/games/mole` (게임 모음 `/games`에서 들어감, 앱·웹 공통). 화면 [app/src/app/games/mole.tsx](app/src/app/games/mole.tsx), 규칙 [engine.ts](app/src/games/mole/engine.ts), 시간 흐름 [use_mole.ts](app/src/games/mole/use_mole.ts), 그리기 [board.tsx](app/src/games/mole/board.tsx), 조작 [controls.tsx](app/src/games/mole/controls.tsx). 빨강 판의 구멍 3×3에서 하랑이(표정 시트 상반신)가 올라오고, 누르면 10점, 가끔 나오는 놀란 하랑이는 20점입니다 `[결정 필요]`. 게임 규칙은 [app/src/games/CLAUDE.md](app/src/games/CLAUDE.md)를 따릅니다. 이름은 `[결정 필요]`입니다.
 
+- 집 3D 방 데모: [room_demo/room_iso_demo_v1.html](room_demo/room_iso_demo_v1.html). 떠 있는 섬 위 방(벽·창·문에 `brand/home/` 방 그림을 입힘), 가구 옮기기와 꾸미기, 날씨 7가지, 바닥을 누르면 걸어가는 3D 하랑이(`brand/character/model/harangi_model_v3.glb`). 시안이며 앱에는 아직 들어가지 않았습니다. `dev/`는 GitHub Pages 배포에서 빠지므로 이 html도 배포되지 않습니다.
+
 ## 한눈에 보기
 
 ![서비스 구조도: 앱, Supabase, 서버, 외부 서비스](images/service_architecture.svg)
@@ -27,6 +29,7 @@
 | `app/` | Expo 앱 (폰과 웹) | `npm install` 후 `npx expo start -c` |
 | `server/` | Node.js 서버 (날씨·규칙·추천·코스) | `npm start` 또는 `docker compose up --build` |
 | `supabase/` | DB 구조(SQL) 기록 | Supabase SQL Editor에서 실행 (순서는 `supabase/README.md`) |
+| `room_demo/` | 집 3D 방 데모 (three.js 한 장짜리 html) | 브라우저로 열기. 저장소 루트에서 `python3 -m http.server` 후 `/dev/room_demo/room_iso_demo_v1.html` |
 
 ## 배포
 
