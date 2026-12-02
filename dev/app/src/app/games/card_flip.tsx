@@ -75,30 +75,38 @@ export default function CardFlipScreen() {
   }
 
   const body = (
-    <View style={[styles.body, CONTENT]}>
+    <View style={[styles.body, CONTENT, !game && styles.bodyCenter]}>
       {!game ? (
         // 1) 판 크기 고르기 (버튼이 두 개라 GameCover 대신 같은 모양의 상자를 쓴다)
         <View style={[pxBox(), styles.panel]}>
           <View style={{ alignSelf: 'center' }}>
-            <HaraFace size={56} mood="normal" />
+            <HaraFace size={64} mood="normal" />
           </View>
           <Text style={styles.panelTitle}>판 크기를 골라요</Text>
           <Text style={styles.panelSub}>하랑이 카드를 뒤집어 같은 그림 두 장을 찾아요.</Text>
-          {(Object.keys(BOARD_SIZES) as BoardSize[]).map((key) => (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              onPress={() => void begin(key)}
-              disabled={busy}
-              style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={styles.btnText}>{BOARD_SIZES[key].label}</Text>
-            </Pressable>
-          ))}
-          {busy ? <Text style={styles.panelSub}>{board.line}</Text> : null}
           <Pressable accessibilityRole="button" onPress={board.openBoard} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>
             <Text style={[styles.btnText, { color: COLOR.ink }]}>순위 보기</Text>
           </Pressable>
+          {/* 판 크기: 정사각형 상자 두 개 */}
+          <View style={styles.sizeRow}>
+            {(Object.keys(BOARD_SIZES) as BoardSize[]).map((key) => {
+              const [grid, pairs] = BOARD_SIZES[key].label.split(' '); // '4×3 (6쌍)' → '4×3', '(6쌍)'
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={BOARD_SIZES[key].label}
+                  onPress={() => void begin(key)}
+                  disabled={busy}
+                  style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.sizeBox, pressed && { opacity: 0.85 }]}
+                >
+                  <Text style={styles.sizeGrid}>{grid}</Text>
+                  <Text style={styles.sizePairs}>{pairs.replace(/[()]/g, '')}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {busy ? <Text style={styles.panelSub}>{board.line}</Text> : null}
         </View>
       ) : (
         <>
@@ -156,11 +164,16 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
   bg: { flex: 1 },
   body: { flex: 1, padding: PAD, alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 320, padding: 18, gap: 12, alignItems: 'stretch' },
-  panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  panelSub: { fontSize: 13, lineHeight: 19, color: COLOR.muted, textAlign: 'center' },
+  bodyCenter: { justifyContent: 'center' }, // 판 크기 고르기 상자를 화면 세로 가운데에
+  panel: { width: '100%', maxWidth: 360, padding: 22, gap: 14, alignItems: 'stretch' },
+  panelTitle: { fontSize: 20, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
+  panelSub: { fontSize: 14, lineHeight: 20, color: COLOR.muted, textAlign: 'center' },
   btn: { paddingVertical: 12, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
+  sizeRow: { flexDirection: 'row', gap: 12 },
+  sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
+  sizePairs: { fontSize: 16, fontWeight: '700', color: COLOR.paper },
   bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
   face: { width: 52, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
   change: { paddingHorizontal: 12, justifyContent: 'center' },
