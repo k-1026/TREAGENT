@@ -32,6 +32,7 @@ import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const SACHEON_TITLE = '대프리카 사천성'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
@@ -71,10 +72,11 @@ export default function SacheonScreen() {
 
   // 타일 크기: 판(여백 반 칸씩 포함)이 앱 폭과 남은 높이 안에 들어가는 가장 큰 값
   const { width, height } = useWindowDimensions();
+  const nav = useNavSpace();
   let tile = 0;
   if (game) {
     const availW = Math.min(width, CONTENT_MAX_WIDTH) - PAD * 2;
-    const availH = height - HEAD_H - BAR_H - CONTROLS_H - PAD * 2;
+    const availH = height - nav - HEAD_H - BAR_H - CONTROLS_H - PAD * 2;
     tile = Math.floor(Math.min(availW / (game.cols + 1), availH / (game.rows + 1)));
   }
 
@@ -152,7 +154,7 @@ export default function SacheonScreen() {
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title={SACHEON_TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>

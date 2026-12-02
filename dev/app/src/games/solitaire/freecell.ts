@@ -92,8 +92,8 @@ const rules: StackRules = {
   },
 };
 
-export function freecellTap(g: Game, pile: number, index: number): Game {
-  return stackTap(g, pile, index, rules);
+export function freecellTap(g: Game, pile: number, index: number, auto = true): Game {
+  return stackTap(g, pile, index, rules, auto);
 }
 
 export function freecellHint(g: Game): Game {

@@ -32,6 +32,7 @@ import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const TITLE = '하랑이 숨바꼭질'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
@@ -59,8 +60,9 @@ export default function MoleScreen() {
 
   // 판 폭: 앱 폭과 남은 높이 안에 판 전체가 들어가는 가장 큰 값
   const { width, height } = useWindowDimensions();
+  const nav = useNavSpace();
   const boardW = Math.floor(
-    Math.min(Math.min(width, APP_MAX_WIDTH) - 24, ((height - HEAD_H - STATS_H - 40) * BOARD.w) / BOARD.h),
+    Math.min(Math.min(width, APP_MAX_WIDTH) - 24, ((height - nav - HEAD_H - STATS_H - 40) * BOARD.w) / BOARD.h),
   );
 
   // 기본 화면(장소 사진 없음): 하늘·풀밭 그림을 꽉 차게 깔고 그림 속 구멍에서 하랑이가 나온다 (board.tsx MoleScene)
@@ -113,7 +115,7 @@ export default function MoleScreen() {
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title={TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         // 장소 사진이 있으면 전처럼: 사진 위에 점수 줄 + 빨강 판
