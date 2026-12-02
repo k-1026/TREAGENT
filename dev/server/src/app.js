@@ -23,6 +23,8 @@ import { createPlaceWebSearch, createAreaWebSearch, createTopicWebSearch } from 
 import { createCoursesRouter } from './routes/courses.js';
 import { createCourseLoader } from './courses/load_courses.js';
 import { createWalkRouter } from './routes/walk.js';
+import { createGamesRouter } from './routes/games.js';
+import { createMemoryBoardStore, createPgBoardStore } from './games/board_store.js';
 import { createPlaceStatusRouter } from './routes/place_status.js';
 import { createPoiFinder } from './tmap/poi_search.js';
 import { createAdminGuardFromEnv } from './admin/admin_guard.js';
@@ -125,6 +127,8 @@ export function createApp({
   // 에이전트: 키·모델 전환 풀 하나를 모두가 같이 쓴다. GOOGLE_API_KEYS와 GEMINI_MODELS(쉼표로 여러 개)가 없으면 LLM 에이전트는 꺼진다.
   // 코스 설계 에이전트는 COURSE_AGENT=on일 때만 /recommend에 끼운다 (기본 꺼짐). 꺼져 있으면 예전과 똑같이 동작한다.
   const gameStores = useDb ? createPgGameStores({ query }) : createMemoryGameStores();
+  // 미니 게임 순위표: DATABASE_URL이 있으면 game_plays 표에, 없으면 서버 메모리에 쓴다.
+  const boardStore = useDb ? createPgBoardStore({ query }) : createMemoryBoardStore();
   const aiPool = createPoolFromEnv();
   const agents = createAgents({ pool: aiPool, stores: gameStores, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createImageGenFromEnv() });
   composeRoute ??= createComposeRoute({ llm: createLlmFromEnv(), cache: createRouteCache(), courseAgent: agents.course });
@@ -173,6 +177,7 @@ export function createApp({
   const loginJson = express.json({ limit: '8kb' });
   app.use((req, res, next) => {
     if (req.path.startsWith('/agents')) return next();
+    if (req.path === '/games/finish') return next(); // 한 수 목록이 길어서 라우터 안에서 512KB까지 따로 읽는다
     return (req.path === '/account/login' ? loginJson : smallJson)(req, res, next);
   });
 
@@ -211,6 +216,7 @@ export function createApp({
   const dailyLimit = dailyMax ? createDailyLimit({ max: dailyMax }) : (_req, _res, next) => next();
   app.use('/agents', requireLogin, gate.in, gate.out, dailyLimit, createAgentsRouter({ agents, stores: gameStores, placeLoader, orchestrator }));
   app.use('/walk', requireLogin, createWalkRouter({ placeLoader, poiFinder: createPoiFinder() }));
+  app.use('/games', requireLogin, createGamesRouter({ store: boardStore, placeLoader, now }));
   // 여행 중인 장소의 운영 상태 (여행 지도의 "다음 장소 일시 중단"). 운영자 웹에서 바꾼 places.status를 알려 준다.
   app.use('/place-status', requireLogin, createPlaceStatusRouter({ placeLoader }));
   // 관리자 확인 화면: 관리자 전용 아이디·비밀번호(ADMIN_USERNAME, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET)로 로그인한다.
