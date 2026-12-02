@@ -33,12 +33,18 @@ const STATS_H = 64;
 const BUTTONS_H = 84;
 const LABEL = ['', '한 줄!', '두 줄!', '세 줄!', '네 줄!!'];
 
+// 장소 사진이 없을 때 배경: 바랜 연노랑 그러데이션 (scripts/make_tetris_backdrops.py로 만듦).
+// 2026-12-02 사용자가 한옥 창살 · 밤하늘 · 노랑 후보 중 노랑으로 정했다 (팀 확인 전 [확인 필요])
+const DEFAULT_BG = require('../../../assets/games/tetris_bg_sunny_v1.webp');
+
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
 
 export default function TetrisScreen() {
   const { place, demo } = useLocalSearchParams<{ place?: string; demo?: string }>();
   const placeName = place ? stations[place]?.name : undefined;
-  const bg = placeBackground(place);
+  const placeBg = placeBackground(place);
+  const bg = placeBg ?? DEFAULT_BG;
+  const lightBoard = !placeBg; // 기본 노랑 배경이면 판도 밝게, 장소 사진 위에서는 어둡게
 
   // 개발 중(__DEV__)에만 ?demo=clear 로 "Space 한 번이면 한 줄이 지워지는 판"에서 시작한다 (mission.tsx의 ?scr= 와 같은 방식)
   const { game, status, laughing, controls, start, togglePause, pause } = useTetris(__DEV__ && demo === 'clear');
@@ -81,7 +87,7 @@ export default function TetrisScreen() {
 
       <SwipeArea c={controls} cellSize={cell} enabled={playing}>
         <View>
-          <TetrisBoard cells={cells} cellSize={cell} laughing={laughing} clearing={game.clearing} />
+          <TetrisBoard cells={cells} cellSize={cell} laughing={laughing} clearing={game.clearing} light={lightBoard} />
           {game.laugh && (
             <View style={styles.pop} pointerEvents="none">
               <Text style={styles.popText}>{LABEL[game.laugh.lines]}</Text>
@@ -111,13 +117,9 @@ export default function TetrisScreen() {
   return (
     <View style={styles.safe}>
       <ScreenHead title="하랑이 테트리스" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
-      {bg ? (
-        <ImageBackground source={bg} style={styles.bg} resizeMode="cover">
-          {body}
-        </ImageBackground>
-      ) : (
-        <View style={[styles.bg, { backgroundColor: COLOR.ink }]}>{body}</View>
-      )}
+      <ImageBackground source={bg} style={[styles.bg, { backgroundColor: placeBg ? COLOR.ink : COLOR.cream2 }]} resizeMode="cover">
+        {body}
+      </ImageBackground>
     </View>
   );
 }
