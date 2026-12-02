@@ -22,7 +22,8 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Image, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FontScaleCap, Text } from './app_text';
 import { findDistrict } from '../lib/districts';
 import { getCurrentLocation, LocationResult } from '../lib/location';
 import { usePlace } from '../lib/place_context';
@@ -93,10 +94,11 @@ export function LocationScreen({ mode }: { mode: 'first' | 'setting' }) {
       {/* 내 정보에서 열었을 때만 보이는 뒤로 버튼 (위치는 홈 머리글 뒤로와 같다) */}
       {isSetting && (
         <Pressable onPress={goBack} style={styles.backButton}>
-          <Text style={styles.backText}>‹ 뒤로</Text>
+          <Text style={styles.backText} maxFontSizeMultiplier={1.2}>‹ 뒤로</Text>
         </Pressable>
       )}
-      {/* 위쪽 장면: 방 그림, 하랑이, 말풍선 */}
+      {/* 위쪽 장면: 방 그림, 하랑이, 말풍선. 그림 위 좌표에 얹은 글자라서 글자 크기 설정을 따르지 않는다 */}
+      <FontScaleCap max={1}>
       <View style={[styles.scene, { height: 316 * k }]}>
         {/* 방 그림: 목업 위치(위 56) 그대로, 화면 폭에 맞춘 크기 */}
         <Image
@@ -128,6 +130,7 @@ export function LocationScreen({ mode }: { mode: 'first' | 'setting' }) {
         />
 
       </View>
+      </FontScaleCap>
 
       {/* 아래쪽 패널: 제목, 안내, 버튼, 상태 문구 */}
       <ScrollView style={styles.panel} contentContainerStyle={[styles.panelContent, CONTENT]}>

@@ -1,7 +1,8 @@
 // 팀 후보 길 (주소: /team/ID/candidates, 방장만) — 후보 3개 중 하나를 골라 팀의 길로 정한다
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../../../components/app_text';
 import { RouteCard } from '../../../components/route_card';
 import { ScreenHead } from '../../../components/screen_head';
 import { useAuth } from '../../../lib/auth_context';

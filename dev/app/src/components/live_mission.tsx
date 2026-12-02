@@ -9,7 +9,8 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './app_text';
 import { askHint, Mission, missionErrorText, replayTask, startMission, submitPhoto, submitQuizAnswer } from '../lib/agents_api';
 import { getCurrentLocation } from '../lib/location';
 import { COLOR } from '../lib/theme';

@@ -1,7 +1,8 @@
 // 팀 만들기 (주소: /team/create) — 테마와 동행을 고르면 팀이 만들어지고, 대기실에서 초대 코드를 받는다
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View  } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { Chip } from '../../components/chip';
 import { ScreenHead } from '../../components/screen_head';
 import { useAuth } from '../../lib/auth_context';

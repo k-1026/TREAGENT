@@ -17,7 +17,8 @@
  *   아이콘이 없는 게임은 전처럼 하랑이 얼굴(HaraFace)을 보여 준다.
  */
 import { Href, router, useLocalSearchParams } from 'expo-router';
-import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { HaraFace } from '../../games/shared/hara_face';
@@ -89,7 +90,8 @@ const styles = StyleSheet.create({
   // 정사각형 카드 2열. 목록이 화면보다 짧으면 세로 가운데에 놓고, 홀수 개면 마지막 카드는 가운데에 온다
   list: { padding: 16, gap: 12, flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center' },
   // 카드: 아이콘 위, 이름·설명 아래 가운데 정렬 (2026-12-02 사용자 요청, 팀 확인 전 [확인 필요])
-  item: { width: '47%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 6 },
+  // 높이는 글자 크기에 따라 늘어난다 (정사각형 고정이면 큰 글자가 아이콘을 덮는다). 같은 줄 카드는 높이를 맞춘다
+  item: { width: '47%', minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 6 },
   off: { opacity: 0.5 },
   face: { width: 64, height: 64, borderRadius: 8, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 64, height: 64, borderRadius: 8, borderWidth: 1.5, borderColor: COLOR.ink },

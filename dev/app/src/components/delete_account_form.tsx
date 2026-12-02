@@ -2,7 +2,8 @@
 // 삭제는 서버가 한다 (POST /account/delete). 끝나면 이 기기에서 로그아웃하고, _layout.tsx가 타이틀로 보낸다.
 // 입력값은 팝업을 닫으면 사라진다. 비밀번호는 console.log로 출력하지 않는다.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './app_text';
 import { useAuth } from '../lib/auth_context';
 import { CAPTCHA_FAILED } from '../lib/captcha';
 import { ERROR_LABEL } from '../lib/labels';

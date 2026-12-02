@@ -9,7 +9,8 @@
  * 개발 중 미리보기: ?state=active·notice는 도장 2/3, ?state=empty는 "오늘 칸 없음" 빈 상태
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { EmptyState } from '../components/empty_state';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';

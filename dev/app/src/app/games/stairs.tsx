@@ -14,7 +14,8 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';

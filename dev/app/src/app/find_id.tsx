@@ -21,7 +21,8 @@
  */
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Text } from '../components/app_text';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useCaptcha } from '../components/use_captcha';
 import { CAPTCHA_FAILED } from '../lib/captcha';

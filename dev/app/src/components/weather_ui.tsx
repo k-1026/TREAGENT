@@ -6,7 +6,8 @@
  * 문구는 목업 자리표시 그대로다 ([기준 시각], [운영 시간] 등). 안전 정보는 기준(시각, 운영 시간, AWS 여부)을 함께 적는다 (CLAUDE.md).
  */
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './app_text';
 import { WeatherKind } from '../lib/use_home_weather';
 import { COLOR, pxBox } from '../lib/theme';
 

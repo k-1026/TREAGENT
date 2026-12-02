@@ -19,7 +19,8 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { CONTENT, CONTENT_MAX_WIDTH } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
   btn: { paddingVertical: 12, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
   sizeRow: { flexDirection: 'row', gap: 12 },
-  sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  sizeBox: { flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 4 },
   sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
   sizePairs: { fontSize: 16, fontWeight: '700', color: COLOR.paper },
   bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch' },

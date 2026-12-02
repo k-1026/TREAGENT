@@ -1,6 +1,7 @@
 // 코스 장소 카드: 제목 + 태그 + 1·2·3 장소 목록 (여행 지도 안내 영역용). 장소를 누를 수 있다.
 import type { ReactNode } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
+import { Text } from './app_text';
 import { TYPE_LABEL } from '../lib/labels';
 import type { TodayRoute } from '../lib/server_api';
 import { COLOR, pxBox } from '../lib/theme';

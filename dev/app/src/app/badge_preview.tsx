@@ -1,5 +1,6 @@
 // 개발용 미리보기 (로그인 없이 날씨 배지 아이콘 확인). 배포 빌드에서는 게이트가 막는다 (_layout.tsx의 __DEV__ 조건).
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 
 import { PixelIcon, type PixelIconName } from '../components/pixel_icons';
 import { BADGE_TONE } from '../lib/home_state';

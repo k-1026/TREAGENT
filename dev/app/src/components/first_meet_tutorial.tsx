@@ -4,19 +4,8 @@
 // 입력 화면에서 [확인]을 누르면 프로필을 저장한다. 저장 뒤에도 튜토리얼은 끝까지 간다 (_layout.tsx Gate가 /tutorial은 건드리지 않는다).
 // 이름을 건너뛰면 닉네임 없이 저장하고, 화면에서는 "길동무"로 부른다 (profile.ts DEFAULT_NICKNAME).
 import { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Image,
-  ImageSourcePropType,
-  PanResponder,
-  Pressable,
-  useWindowDimensions,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Animated, Easing, Image, ImageSourcePropType, PanResponder, Platform, Pressable, useWindowDimensions, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './app_text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PxButton, PxMessage } from './auth_ui';
 import { APP_MAX_WIDTH } from './phone_column';
@@ -43,6 +32,26 @@ const POSE: Record<Pose, ImageSourcePropType> = {
 const BG_ALLEY = require('../../assets/tutorial/alley_bg_v1.webp');
 const BG_HOME = require('../../assets/tutorial/home_room_v1.webp');
 const BG_SHADE = require('../../assets/tutorial/shade_bg_v1.webp');
+
+// 개발용: 웹 미리보기에는 폰 네비게이션 바가 없어서 높이가 0이다.
+// 주소 끝에 ?fake_nav=48 을 붙이면 그 높이의 가짜 바를 아래에 그리고, 대사창도 그만큼 올린다. 배포 빌드에서는 0이다.
+const DEV_FAKE_NAV =
+  __DEV__ && Platform.OS === 'web' && typeof window !== 'undefined'
+    ? Number(new URLSearchParams(window.location.search).get('fake_nav')) || 0
+    : 0;
+// 배경 그림 원본 크기 (가로, 세로)
+const BG_SIZE = { alley: [941, 1672], home: [941, 1672], shade: [916, 1717] } as const;
+
+// 배경을 화면에 맞춘다 (2026-12-03 사용자 요청, 팀 확인 전).
+//  - 화면을 빈틈없이 덮을 만큼 키우고, 가로는 가운데(하랑이가 서는 곳)에 맞춘다.
+//  - 세로는 아래에 맞춘다. 화면 비율이 그림과 다르면 위쪽이 잘리고, 하랑이가 선 바닥은 늘 보인다.
+//  - zoom: 그림을 더 키우는 배율. anchor: 화면 바닥에 오는 그림 높이 비율 (1이면 그림 맨 아래)
+function bgFit(size: readonly [number, number], W: number, H: number, zoom = 1, anchor = 1) {
+  const s = Math.max(W / size[0], H / size[1]) * zoom;
+  const w = size[0] * s;
+  const h = size[1] * s;
+  return { position: 'absolute' as const, left: (W - w) / 2, top: H - h * anchor, width: w, height: h };
+}
 const WALK = [
   require('../../assets/tutorial/walk_01.png'),
   require('../../assets/tutorial/walk_02.png'),
@@ -111,11 +120,13 @@ const WHITE_SPARKS: { dx: number; dy: number; grid: string[]; cell: number }[] =
 // 길 안내 카드 제목 (칸 안에는 짧은 명사형만 쓴다. 설명은 대사에서 한다)
 const CARD_TITLES = ['길 고르기', '문 열고 출발', '같이 걷기', '하루 끝'];
 
-const WAIT_HINT: Record<Wait, string> = {
-  apple: '👆 굴러온 능금을 눌러 주세요',
-  hanky: '✋ 손수건을 하랑이에게 끌어다 주세요',
-  key: '✋ 열쇠를 장부 위로 끌어다 놓아 주세요',
-  input: '✍ 이름과 나이대를 고르고 확인을 눌러 주세요',
+// 기다리는 동안 대사창 아래에 띄우는 안내. hand는 손 그림, move는 손이 움직이는 모양
+//  tap: 콕 누르듯 위아래로, drag: 끌어 옮기듯 옆으로 밀었다 돌아옴, write: 쓰듯 좌우로 까딱임
+const WAIT_HINT: Record<Wait, { hand: string; text: string; move: 'tap' | 'drag' | 'write' }> = {
+  apple: { hand: '👆', text: '굴러온 능금을 눌러 주세요', move: 'tap' },
+  hanky: { hand: '✋', text: '손수건을 하랑이에게 끌어다 주세요', move: 'drag' },
+  key: { hand: '✋', text: '열쇠를 장부 위로 끌어다 놓아 주세요', move: 'drag' },
+  input: { hand: '✍', text: '이름과 나이대를 고르고 확인을 눌러 주세요', move: 'write' },
 };
 
 export function FirstMeetTutorial({
@@ -210,6 +221,10 @@ export function FirstMeetTutorial({
   const [walkFrame, setWalkFrame] = useState(0);
   const [blackA] = useState(() => new Animated.Value(0));
   const [pulseA] = useState(() => new Animated.Value(0));
+  // 안내 손 움직임 (0 → 1 → 0을 되풀이)
+  const [handA] = useState(() => new Animated.Value(0));
+  // 장면 위 안내 손 (능금 누르기, 손수건·열쇠 끌기). 0 → 1을 되풀이한다
+  const [guideA] = useState(() => new Animated.Value(0));
 
   const scene = TUTORIAL_SCENES[si];
   const line = scene.lines[li];
@@ -267,7 +282,24 @@ export function FirstMeetTutorial({
     return () => loop.stop();
   }, [pulseOn, pulseA]);
 
-  // 손수건은 대사가 끝난 뒤 0.5초 쉬었다가 페이드인한다
+  // 안내 손: 대사가 끝나고 행동을 기다리는 동안 계속 움직인다
+  // 능금·손수건·열쇠는 장면 위 안내 손이 대신 움직이므로, 대사창 손은 이름 쓰기 때만 움직인다
+  const handOn = done && waitKind === 'input' && !showGo;
+  useEffect(() => {
+    if (!handOn) return;
+    handA.setValue(0);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(handA, { toValue: 1, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(handA, { toValue: 0, duration: 450, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        Animated.delay(250),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [handOn, handA]);
+
+  // 손수건은 대사가 끝난 뒤 0.5초 쉬었다가 페이드인한다 (아래 안내 손 반복은 guideKey가 바뀔 때 다시 시작)
   useEffect(() => {
     if (!hankyOn || !done) return;
     hankyA.setValue(0);
@@ -649,26 +681,63 @@ export function FirstMeetTutorial({
     else complete('input');
   };
 
-  const hintText = waitKind ? WAIT_HINT[waitKind] : '';
+  // 장면 위 안내 손: 할 일을 그 물건 위에서 직접 보여 준다 (2026-12-03 사용자 요청, 팀 확인 전)
+  //  - 능금: 능금 위를 콕 누르고, 누른 자리에 동그라미가 퍼진다
+  //  - 손수건: 손수건에서 하랑이까지 끌어 옮긴다 / 열쇠: 열쇠에서 장부까지 끌어 옮긴다
+  // 좌표는 장면과 같이 화면 바닥 기준(bottom)이다. 원본 물건을 이미 옮겼으면 손을 감춘다
+  const guide: { kind: 'tap' | 'drag'; from: [number, number]; to: [number, number] } | null =
+    !done || showGo
+      ? null
+      : waitKind === 'apple' && appleOn && !appleTaken
+        ? (() => {
+            const c: [number, number] = [W * 0.4 + (W * APPLE_W) / 2, H * APPLE_BOTTOM - 25 + (W * APPLE_W) / 2];
+            return { kind: 'tap', from: c, to: c };
+          })()
+        : waitKind === 'hanky' && hankyOn && !hankyTaken
+          ? { kind: 'drag', from: [HANKY_L + HANKY_W / 2, HANKY_B + HANKY_H / 2], to: [W / 2, spriteBottom + stage / 2] }
+          : waitKind === 'key' && keyOn && !keyTaken
+            ? { kind: 'drag', from: [KEY_L + KEY_W / 2, KEY_B + keyH / 2], to: [LEDGER_L + LEDGER_W / 2, LEDGER_B + LEDGER_W / 2] }
+            : null;
+  const guideKey = guide ? `${guide.kind}${waitKind}` : '';
+  useEffect(() => {
+    if (!guideKey) return;
+    guideA.setValue(0);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(guideA, { toValue: 1, duration: guideKey.startsWith('tap') ? 1100 : 1700, easing: Easing.linear, useNativeDriver: true }),
+        Animated.delay(350),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [guideKey, guideA]);
+
+  const hint = waitKind ? WAIT_HINT[waitKind] : null;
+  const handMove =
+    hint?.move === 'drag'
+      ? [{ translateX: handA.interpolate({ inputRange: [0, 1], outputRange: [-6, 10] }) }, { rotate: '-10deg' }]
+      : hint?.move === 'write'
+        ? [{ rotate: handA.interpolate({ inputRange: [0, 1], outputRange: ['-14deg', '14deg'] }) }]
+        : [
+            { translateY: handA.interpolate({ inputRange: [0, 1], outputRange: [-5, 3] }) },
+            { scale: handA.interpolate({ inputRange: [0, 1], outputRange: [1, 0.85] }) },
+          ];
 
   return (
     <View style={styles.root}>
       {isHome ? (
         <Image
           source={BG_HOME}
-          style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }}
-          resizeMode="cover"
+          style={bgFit(BG_SIZE.home, W, H)}
+          resizeMode="stretch"
         />
       ) : (
         // 그늘 배경은 한 단계 키워서 하랑이가 상대적으로 작아 보이게 한다 (가운데 기준)
         <Image
           source={bg === 'shade' ? BG_SHADE : BG_ALLEY}
-          style={
-            bg === 'shade'
-              ? { position: 'absolute', left: -W * 0.3, top: -H * 0.55, width: W * 1.6, height: H * 1.6 }
-              : { position: 'absolute', left: 0, top: 0, width: W, height: H }
-          }
-          resizeMode="cover"
+          // 그늘: 1.6배로 키우고, 예전과 같은 부분(그림 높이의 65.6% 지점)이 화면 바닥에 오게 한다
+          style={bg === 'shade' ? bgFit(BG_SIZE.shade, W, H, 1.6, 1.05 / 1.6) : bgFit(BG_SIZE.alley, W, H)}
+          resizeMode="stretch"
         />
       )}
 
@@ -805,6 +874,60 @@ export function FirstMeetTutorial({
           );
         })}
 
+      {guide && (() => {
+        // 👆 그림의 손가락 끝(위 가운데)이 물건 가운데에 오도록 손 상자를 놓는다
+        const HAND = 40;
+        const [fx, fy] = guide.from;
+        const dx = guide.to[0] - fx;
+        const dy = -(guide.to[1] - fy); // 화면 아래 기준 → 위에서 아래 방향
+        const handStyle =
+          guide.kind === 'tap'
+            ? {
+                opacity: 1,
+                transform: [
+                  { translateY: guideA.interpolate({ inputRange: [0, 0.35, 0.5, 0.75, 1], outputRange: [-16, 0, 0, -16, -16] }) },
+                  { scale: guideA.interpolate({ inputRange: [0, 0.35, 0.5, 0.75, 1], outputRange: [1, 0.88, 0.88, 1, 1] }) },
+                ],
+              }
+            : {
+                opacity: guideA.interpolate({ inputRange: [0, 0.12, 0.82, 0.95, 1], outputRange: [0, 1, 1, 0, 0] }),
+                transform: [
+                  { translateX: guideA.interpolate({ inputRange: [0, 0.22, 0.8, 1], outputRange: [0, 0, dx, dx] }) },
+                  { translateY: guideA.interpolate({ inputRange: [0, 0.22, 0.8, 1], outputRange: [0, 0, dy, dy] }) },
+                  { scale: guideA.interpolate({ inputRange: [0, 0.12, 0.22, 1], outputRange: [1, 1, 0.88, 0.88] }) },
+                ],
+              };
+        return (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 15 }]}>
+            {/* 누른 자리에 퍼지는 동그라미 (누르기: 물건 위, 끌기: 출발점) */}
+            <Animated.View
+              style={[
+                styles.guideRing,
+                {
+                  left: fx - 22,
+                  bottom: fy - 22,
+                  opacity: guideA.interpolate({
+                    inputRange: guide.kind === 'tap' ? [0, 0.35, 0.8, 1] : [0, 0.12, 0.4, 1],
+                    outputRange: [0, 0.9, 0, 0],
+                  }),
+                  transform: [
+                    {
+                      scale: guideA.interpolate({
+                        inputRange: guide.kind === 'tap' ? [0, 0.35, 0.8, 1] : [0, 0.12, 0.4, 1],
+                        outputRange: [0.4, 0.4, 1.5, 1.5],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            />
+            <Animated.View style={[{ position: 'absolute', left: fx - HAND / 2, bottom: fy - HAND, width: HAND, height: HAND }, handStyle]}>
+              <Text maxFontSizeMultiplier={1} style={styles.guideHand}>👆</Text>
+            </Animated.View>
+          </View>
+        );
+      })()}
+
       {overlay.card && (
         <Animated.View style={[styles.overlayTop, { top: insets.top + 60, opacity: cardA }]}>
           <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
@@ -918,7 +1041,7 @@ export function FirstMeetTutorial({
         <Animated.View
           style={[
             styles.dialogWrap,
-            { bottom: insets.bottom + 14, transform: [{ translateX: dialogX }, { scale: dialogS }] },
+            { bottom: insets.bottom + DEV_FAKE_NAV + 14, transform: [{ translateX: dialogX }, { scale: dialogS }] },
           ]}
         >
         <Pressable
@@ -937,21 +1060,20 @@ export function FirstMeetTutorial({
               <PxButton label="같이 가자" onPress={advance} />
             </View>
           ) : waitKind ? (
-            done && (
-              <Animated.Text
-                style={[
-                  styles.hint,
-                  {
-                    opacity: pulseA.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
-                    transform: [{ translateY: pulseA.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }],
-                  },
-                ]}
-              >
-                {hintText}
-              </Animated.Text>
+            done &&
+            hint && (
+              <View style={styles.hintRow}>
+                <Animated.View style={{ transform: handMove }}>
+                  <Text style={styles.hintHand}>{hint.hand}</Text>
+                </Animated.View>
+                <Animated.View style={{ opacity: pulseA.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }), flexShrink: 1 }}>
+                  <Text style={styles.hint}>{hint.text}</Text>
+                </Animated.View>
+              </View>
             )
           ) : (
             <View style={styles.nextRow}>
+              {iconOn && <Text style={styles.nextText}>다음</Text>}
               {iconOn && (
                 <Animated.Image
                   source={NEXT_ICON}
@@ -969,6 +1091,12 @@ export function FirstMeetTutorial({
           )}
         </Pressable>
         </Animated.View>
+      )}
+
+      {DEV_FAKE_NAV > 0 && (
+        <View pointerEvents="none" style={[styles.fakeNav, { height: DEV_FAKE_NAV }]}>
+          <View style={styles.fakeNavPill} />
+        </View>
       )}
 
       {/* 장면 전환용 검은 막 (맨 위, 터치는 막지 않는다) */}
@@ -1009,14 +1137,26 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10, marginTop: 6 },
   half: { flex: 1 },
   dialogWrap: { position: 'absolute', left: 12, right: 12 },
-  dialog: { height: DIALOG_H, padding: 14, paddingBottom: 12 },
+  // 높이는 최소값만 둔다. 글자를 키우면 대사창이 위로 길어져서 대사와 버튼이 겹치지 않는다
+  dialog: { minHeight: DIALOG_H, padding: 14, paddingBottom: 12 },
   nameTag: { alignSelf: 'flex-start', backgroundColor: COLOR.red, paddingHorizontal: 10, paddingVertical: 2, borderRadius: 6, marginBottom: 6 },
   nameText: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  text: { fontSize: 15, lineHeight: 23, color: COLOR.ink, minHeight: 46 },
-  hint: { alignSelf: 'flex-end', fontSize: 12, color: COLOR.muted, marginTop: 4 },
+  text: { fontSize: 15, lineHeight: 23, color: COLOR.ink, minHeight: 23 },
+  // 안내: 대사 아래 오른쪽. 글자 12 → 14로 키우고 진하게 (2026-12-03 사용자 요청)
+  hintRow: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 'auto', paddingTop: 6 },
+  hintHand: { fontSize: 20 },
+  hint: { fontSize: 14, fontWeight: '700', color: COLOR.beam },
   // 다음 아이콘은 대사창 안쪽 우측 하단에 붙는다 (테두리에 걸리지 않게)
-  nextRow: { position: 'absolute', right: 12, bottom: 10, width: 40, height: 40 },
+  // 대사 아래 오른쪽에 차례로 놓는다 (예전에는 칸 바닥에 고정해서 긴 대사와 겹쳤다)
+  nextRow: { alignSelf: 'flex-end', marginTop: 'auto', height: 40, marginBottom: -4, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nextText: { fontSize: 13, fontWeight: '800', color: COLOR.muted },
   nextIcon: { width: 40, height: 40 },
   // 같이 가자 버튼은 대사창 안쪽 아래에 가로로 채운다
-  goRow: { position: 'absolute', right: 12, bottom: 10, width: 170 },
+  // 장면 위 안내 손과 동그라미
+  guideRing: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 3, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,0.25)' },
+  guideHand: { fontSize: 32, lineHeight: 40, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 1, height: 2 }, textShadowRadius: 2 },
+  // 개발용 가짜 네비게이션 바 (DEV_FAKE_NAV)
+  fakeNav: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 50, backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center' },
+  fakeNavPill: { width: 110, height: 5, borderRadius: 3, backgroundColor: '#fff' },
+  goRow: { alignSelf: 'flex-end', marginTop: 'auto', width: 170 },
 });

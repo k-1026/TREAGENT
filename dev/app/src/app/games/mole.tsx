@@ -17,7 +17,8 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ImageBackground, LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ImageBackground, LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH, CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -98,7 +99,7 @@ export default function MoleScreen() {
           <View style={styles.face}>
             <HaraFace size={30} mood={game.talk.laugh ? 'laugh' : 'normal'} />
           </View>
-          <Text style={styles.line} numberOfLines={1}>
+          <Text style={styles.line} numberOfLines={1} maxFontSizeMultiplier={1.15}>
             {game.talk.line}
           </Text>
         </View>
@@ -109,7 +110,7 @@ export default function MoleScreen() {
           disabled={!(status === 'playing' || status === 'paused')}
           style={({ pressed }) => [pxBox(), styles.pause, pressed && { opacity: 0.85 }]}
         >
-          <Text style={styles.pauseText}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
+          <Text style={styles.pauseText} maxFontSizeMultiplier={1}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
         </Pressable>
     </View>
   );
