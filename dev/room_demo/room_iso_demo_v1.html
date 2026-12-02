@@ -825,12 +825,16 @@ float fnoise(vec3 p) {
 function plushMat(src) {
   const n = src.name || '';
   const eye = /ink|blue|white|mouth|nose/.test(n);
-  const fur = /red|deep|cream|vest|body|head_m/.test(n);
-  const base = src.map ? new THREE.Color(1, 1, 1) : src.color.clone();
+  if (/fur_card/.test(n)) { // v6 털 카드: 털 그림(알파)을 꼭짓점 색으로 물들인 작은 판
+    return new THREE.MeshStandardMaterial({ map: src.map || null, vertexColors: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.9, envMap: softEnv, envMapIntensity: 0.4 });
+  }
+  const fur = /red|deep|cream|vest|body|head_m|fur/.test(n);
+  const vcol = !!src.vertexColors; // v6 몸은 색이 꼭짓점 색으로 들어 있다
+  const base = (src.map || vcol) ? new THREE.Color(1, 1, 1) : src.color.clone();
   const m = new THREE.MeshPhysicalMaterial({
-    color: base, map: src.map || null, envMap: softEnv, envMapIntensity: 0.5,
+    color: base, map: src.map || null, vertexColors: vcol, envMap: softEnv, envMapIntensity: 0.5,
     roughness: eye ? 0.12 : 0.95, clearcoat: eye ? 1 : 0, clearcoatRoughness: 0.04,
-    sheen: fur ? 0.7 : 0, sheenRoughness: 0.45, sheenColor: (src.map ? new THREE.Color('#ff9f8c') : base.clone().lerp(new THREE.Color(1, 1, 1), 0.3)),
+    sheen: fur ? 0.7 : 0, sheenRoughness: 0.45, sheenColor: ((src.map || vcol) ? new THREE.Color('#ff9f8c') : base.clone().lerp(new THREE.Color(1, 1, 1), 0.3)),
   });
   if (fur) {
     m.onBeforeCompile = (sh) => {
@@ -844,9 +848,10 @@ function plushMat(src) {
   }
   return m;
 }
-// Blender에서 그림(hr_idle.png)을 따라 손으로 만든 하랑이 v3 (brand/character/model/harangi_model_v3.glb). 못 불러오면 위 모형을 그대로 쓴다.
-if (USE_3D) new GLTFLoader().load('../../brand/character/model/harangi_model_v3.glb', (gltf) => {
-  const model = gltf.scene.getObjectByName('harangi_v3_root') || gltf.scene;
+// Blender에서 손으로 만든 하랑이 v6 (brand/character/model/harangi_model_v6.glb): 털 부분을 한 덩어리로 합치고 털 카드를 심었다. v6는 v5에서 목 둘레 깃을 뺐다. 못 불러오면 위 모형을 그대로 쓴다.
+// v6는 몸이 한 덩어리라 다리·팔·머리·꼬리 노드는 비어 있다 (걸을 때 몸 전체만 움직인다).
+if (USE_3D) new GLTFLoader().load('../../brand/character/model/harangi_model_v6.glb', (gltf) => {
+  const model = gltf.scene.getObjectByName('harangi_v6_root') || gltf.scene;
   const cache = new Map();
   model.traverse((o) => {
     if (!o.isMesh) return;
@@ -855,9 +860,9 @@ if (USE_3D) new GLTFLoader().load('../../brand/character/model/harangi_model_v3.
     o.material = cache.get(src);
     o.castShadow = o.receiveShadow = true;
     if (/tail_(tip|patch)/.test(o.name)) o.visible = false; // 꼬리 위 크림색 무늬 두 개는 뺀다
-    if (/^(h3_)?(fx_|vest|collar)/.test(o.name)) o.userData.noInk = true; // 눈·코·입처럼 작은 부품과 두께가 얇은 조끼는 테두리 없이
+    if (/^(h[356]_)?(fx_|vest|collar|fur_cards)/.test(o.name)) o.userData.noInk = true; // 눈·코·입처럼 작은 부품과 두께가 얇은 조끼는 테두리 없이
   });
-  const by = (n) => { let f = null; model.traverse((o) => { if (!f && [n, 'h3_' + n, n + '001'].includes(o.name)) f = o; }); return f; };
+  const by = (n) => { let f = null; model.traverse((o) => { if (!f && [n, 'h6_' + n, 'h5_' + n, 'h3_' + n, n + '001'].includes(o.name)) f = o; }); return f; };
   model.position.set(0, 0, 0);
   model.scale.setScalar(1.5);
   harangi.clear();
@@ -872,7 +877,7 @@ if (USE_3D) new GLTFLoader().load('../../brand/character/model/harangi_model_v3.
   handFan.position.set(-0.2, 0.42, 0.2);
   handFan.rotation.set(-0.15, 0, 0.35);
   // 하랑이는 영상처럼 인형 느낌을 살리려고 검정 테두리를 붙이지 않는다 (방과 물건에는 그대로)
-}, undefined, (e) => console.warn('하랑이 v3 glb를 못 불러와 임시 모형을 씁니다', e));
+}, undefined, (e) => console.warn('하랑이 v6 glb를 못 불러와 임시 모형을 씁니다', e));
 
 const pos = { x: -0.4, z: 1.6 };
 let target = null, yaw = 0.72, walkT = 0, blinkT = 2; // 처음에는 카메라 쪽을 본다
