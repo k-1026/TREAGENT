@@ -4,6 +4,8 @@
  * 하랑이 미니 게임 6개를 한 곳에 모아 보여 준다. 만든 게임만 누를 수 있고, 나머지는 "준비 중"으로 흐리게 보인다.
  * 게임 코드는 src/games/<게임>/, 화면은 src/app/games/<게임>.tsx 에 둔다 (게임마다 같은 짜임).
  *
+ * 게임 칸을 누르면 먼저 게임 페이지(/games/guide?game=, 설명과 그 게임 순위표)로 가고, 거기서 [시작하기]로 게임을 연다.
+ * 순위표는 각 게임 페이지 안에서만 보여 준다. 이 목록 머리글의 [순위표] 버튼은 뺐다 (2026-12-02 사용자 요청, 팀 확인 전).
  * 들어오는 곳: 주머니(/pouch)의 "놀거리 → 게임 주머니" 칸. 뒤로 가면 주머니로 돌아간다.
  * 화면 이름 "게임 주머니"는 팀 확인 전 [확인 필요]
  * GAMES는 주머니 칸의 개수 안내(pouch.tsx)도 함께 쓴다. 게임을 열면 ready만 바꾸면 된다.
@@ -44,15 +46,14 @@ export default function GamesScreen() {
   const { place } = useLocalSearchParams<{ place?: string }>();
 
   const open = (g: GameItem) => {
-    const path = `/games/${g.id}${place ? `?place=${encodeURIComponent(place)}` : ''}`;
+    // 게임을 바로 열지 않고 설명 페이지(guide.tsx)를 먼저 보여 준다 (2026-12-02 사용자 요청, 팀 확인 전)
+    const path = `/games/guide?game=${g.id}${place ? `&place=${encodeURIComponent(place)}` : ''}`;
     router.push(path as Href);
   };
-  // 순위표: 장소에서 열었으면 그 장소 순위부터 보여 준다 (place 값 검사는 순위표 화면이 한다)
-  const openBoard = () => router.push(`/games/board${place ? `?place=${encodeURIComponent(place)}` : ''}` as Href);
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title="게임 주머니" sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} rightLabel="순위표" onRight={openBoard} />
+      <ScreenHead title="게임 주머니" sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} />
       <ScrollView contentContainerStyle={[CONTENT, styles.list]}>
         {GAMES.map((g) => (
           <Pressable
