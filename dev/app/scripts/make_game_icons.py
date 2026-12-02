@@ -82,10 +82,12 @@ def perspective(src, dst):
 
 
 def tetris():
-    """밤색 판 바닥에 하랑이 얼굴 블록 T 조각 (games/tetris 블록 색)"""
-    im = Image.new('RGBA', (S, S), PIT); d = ImageDraw.Draw(im)
+    """밝은 노랑 판 바닥에 하랑이 얼굴 블록 T 조각 (games/tetris 블록 색)
+    2026-12-02 게임 기본 배경이 노랑(밝은 판)으로 바뀌어 아이콘도 맞췄다 (전에는 밤색 판)."""
+    im = Image.new('RGBA', (S, S), '#f8ebcd'); d = ImageDraw.Draw(im)  # 노랑 배경 위 크림 반투명 판의 색
+    # 칸 선: 목록에서는 64px로 줄어 보여서, 가늘고 옅으면 사라진다 → 2px, 진하기 70 (2026-12-02 사용자: 선이 안 보인다)
     for i in range(0, S, 32):
-        d.line([i, 0, i, S], fill=(255, 240, 220, 16)); d.line([0, i, S, i], fill=(255, 240, 220, 16))
+        d.line([i, 0, i, S], fill=(91, 42, 34, 70), width=2); d.line([0, i, S, i], fill=(91, 42, 34, 70), width=2)
     B = 60
 
     def block(x, y, color, mood):
