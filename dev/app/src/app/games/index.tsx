@@ -23,9 +23,10 @@ import { COLOR, pxBox } from '../../lib/theme';
 
 type GameItem = { id: string; name: string; desc: string; ready: boolean; icon?: ImageSourcePropType };
 
+// 순서 = 목록에 보이는 순서. 2026-12-02 사용자 요청으로 계단 오르기를 맨 앞에 둔다 (팀 확인 전)
 export const GAMES: GameItem[] = [
-  { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true, icon: require('../../../assets/games/game_icon_tetris_v1.png') },
   { id: 'stairs', name: '계단 오르기', desc: '다음 계단 쪽을 눌러 하랑이와 올라요', ready: true, icon: require('../../../assets/games/game_icon_stairs_v1.png') },
+  { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true, icon: require('../../../assets/games/game_icon_tetris_v1.png') },
   { id: 'mole', name: '쏙쏙 하랑이', desc: '구멍에서 나온 하랑이를 눌러요', ready: true, icon: require('../../../assets/games/game_icon_mole_v1.png') },
   // [창작] 이름 후보 ① 하랑이 사천성 ② 길 잇는 하랑이, 설명 후보 ① 같은 그림을 두 번까지 꺾어 이어요 ② 길이 닿는 같은 그림을 찾아 지워요 — 팀 결정 전이라 ①로 둔다
   { id: 'sacheon', name: '하랑이 사천성', desc: '같은 그림을 두 번까지 꺾어 이어요', ready: true, icon: require('../../../assets/games/game_icon_sacheon_v1.png') },
