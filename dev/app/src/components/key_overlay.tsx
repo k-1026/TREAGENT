@@ -12,10 +12,13 @@
  * 문구: "열쇠가 돌아가요... ○월 ○일에 열렸어요" [임시 문구]
  */
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
-import { PixelKey } from './pixel_book';
+import { Animated, Image, StyleSheet, View } from 'react-native';
 
 const SHOW_MS = 1600;
+// 열쇠 그림: 로즈골드 스프라이트 (dev/app/assets/key_sprite_v1.png, 345x583)
+const KEY_IMG = require('../../assets/key_sprite_v1.png');
+const KEY_W = 84;
+const KEY_H = Math.round((KEY_W * 583) / 345);
 
 const KeyOverlayContext = createContext<{ play: () => void }>({ play: () => {} });
 
@@ -72,7 +75,7 @@ function KeyOverlay() {
   return (
     <View style={styles.dim} pointerEvents="auto">
       <Animated.View style={{ transform: [{ rotate }] }}>
-        <PixelKey cell={6} />
+        <Image source={KEY_IMG} style={{ width: KEY_W, height: KEY_H }} resizeMode="contain" />
       </Animated.View>
       <Animated.Text style={[styles.text, { opacity: fade }]}>
         {`열쇠가 돌아가요... ${now.getMonth() + 1}월 ${now.getDate()}일에 열렸어요`}
