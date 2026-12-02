@@ -110,8 +110,11 @@ export function createTopicWebSearch({
   timeoutMs = 7000,
   textMax = 1000,
   maxResults = 4,
+  maxEntries = 300,
 } = {}) {
-  const memo = new Map(); // 검색어 → { at, results } (크레딧 아끼기, 실패는 기억하지 않는다)
+  // 검색어 → { at, results } (크레딧 아끼기, 실패는 기억하지 않는다).
+  // 검색어는 이용자 말이라 끝없이 늘 수 있어서 개수 상한(maxEntries)을 둔다. 넘으면 가장 오래 넣은 것부터 지운다 (Map은 넣은 순서를 지킨다).
+  const memo = new Map();
   const call = async (query, domains) => {
     const res = await fetchImpl(URL, {
       method: 'POST',
@@ -143,6 +146,8 @@ export function createTopicWebSearch({
       return { query, results: [] }; // 원본 에러는 버린다
     }
     for (const [k, v] of memo) if (now() - v.at >= ttlMs) memo.delete(k);
+    memo.delete(query); // 다시 넣어서 순서를 맨 뒤로
+    while (memo.size >= maxEntries) memo.delete(memo.keys().next().value);
     memo.set(query, { at: now(), results });
     return { query, results };
   };

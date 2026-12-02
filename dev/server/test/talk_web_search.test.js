@@ -57,6 +57,21 @@ test('주제 검색: 공식 사이트 결과가 모자라면 일반 웹까지 �
   assert.equal(t.sent.length, 2); // 기억한 결과를 쓴다
 });
 
+test('주제 검색: 기억하는 검색어 수에 상한이 있고, 넘으면 가장 오래된 것부터 잊는다', async () => {
+  const t = fakeTavily({ official: [ENC, { ...ENC, url: 'https://heritage.go.kr/x' }] });
+  const search = createTopicWebSearch({ apiKey: 'k', fetchImpl: t.fetchImpl, maxEntries: 2 });
+  await search('검색어 가');
+  await search('검색어 나');
+  await search('검색어 가'); // 기억함 → 다시 찾지 않는다
+  assert.equal(t.sent.length, 2);
+  await search('검색어 다'); // 상한 2개를 넘어서 가장 오래된 '검색어 가'를 잊는다
+  assert.equal(t.sent.length, 3);
+  await search('검색어 나'); // 아직 기억함
+  assert.equal(t.sent.length, 3);
+  await search('검색어 가'); // 잊었으니 다시 찾는다
+  assert.equal(t.sent.length, 4);
+});
+
 test('주제 검색: 키가 없거나 실패하면 빈 결과 (원본 에러는 버린다)', async () => {
   assert.deepEqual((await createTopicWebSearch({ apiKey: '' })('삼성')).results, []);
   const boom = createTopicWebSearch({ apiKey: 'k', fetchImpl: async () => { throw new Error('secret-key-in-message'); } });
