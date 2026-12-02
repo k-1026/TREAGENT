@@ -3,16 +3,17 @@
  *
  * 들어 있는 것
  *  - AuthFrame  : 위쪽 주황 헤더(장부 그림 + 제목) + 아래쪽 크림 바탕 입력 영역
- *  - PxInput    : 잉크색 테두리 입력칸
- *  - PxButton   : 빨간 버튼 (목업 .btn.px). 누를 수 없을 때는 흐리게 보인다.
+ *  - PxInput    : 잉크색 테두리 입력칸. required면 빨간 *, password면 눈 버튼(보기/숨기기)
+ *  - PxButton   : 빨간 버튼 (목업 .btn.px). 누를 수 없을 때는 흐리게 보인다. icon으로 글자 앞에 그림을 붙인다.
  *  - PxMessage  : 오류(분홍) 또는 안내(연두) 문구 상자
+ *  - PasswordCheck : 비밀번호 칸 아래의 "8자 이상"·"비밀번호가 같아요" 표시 (가입, 비밀번호 찾기)
  *
  * 색 규칙
  *  - 버튼 빨강은 BTN_RED(#d03a2f). contrast_compare_v1.html의 권장값이다.
  *    앱 전체 빨강(COLOR.red)은 팀 결정 전까지 그대로 둔다.
  */
-import { ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { ReactNode, useState } from 'react';
+import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import { CONTENT } from './phone_column';
 
@@ -45,21 +46,90 @@ export function AuthFrame({ title, subtitle, children }: { title: string; subtit
   );
 }
 
-export function PxInput(props: TextInputProps) {
-  return <TextInput placeholderTextColor={COLOR.muted} {...props} style={[styles.input, props.style]} />;
+// required: 칸 오른쪽에 빨간 * (꼭 입력해야 하는 칸). 입력해도 사라지지 않는다.
+// password: 값을 가리고, 눈 버튼으로 보기/숨기기를 바꾼다.
+// 테두리는 바깥 상자(inputBox)가 그리므로 다른 화면의 입력칸 모양은 그대로다.
+type PxInputProps = TextInputProps & { required?: boolean; password?: boolean };
+
+export function PxInput({ required, password, style, ...props }: PxInputProps) {
+  const [shown, setShown] = useState(false);
+  return (
+    <View style={styles.inputBox}>
+      <TextInput
+        placeholderTextColor={COLOR.muted}
+        returnKeyType="done"
+        {...props}
+        secureTextEntry={password ? !shown : props.secureTextEntry}
+        style={[styles.inputText, style]}
+      />
+      {required && (
+        <Text style={styles.required} accessibilityLabel="필수 입력">
+          *
+        </Text>
+      )}
+      {password && (
+        <Pressable
+          onPress={() => setShown((v) => !v)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={shown ? '비밀번호 숨기기' : '비밀번호 보기'}
+          style={styles.eyeButton}
+        >
+          <EyeIcon open={shown} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+// 눈 모양을 상자와 점으로 그린다 (아이콘 라이브러리 없이). 가려진 상태면 사선을 긋는다.
+function EyeIcon({ open }: { open: boolean }) {
+  return (
+    <View style={styles.eye}>
+      <View style={styles.eyePupil} />
+      {!open && <View style={styles.eyeSlash} />}
+    </View>
+  );
+}
+
+// 비밀번호 조건을 입력하는 동안 바로 보여 준다. 맞으면 초록 ✓, 아직이면 회색 ·, 다르면 빨강 ✕.
+// 판정은 안내용이다. 실제로 막는 검사는 각 화면의 제출 함수와 Supabase가 한다.
+export function PasswordCheck({ password, confirm, min }: { password: string; confirm: string; min: number }) {
+  if (password.length === 0 && confirm.length === 0) return null;
+  const longEnough = password.length >= min;
+  const same = password === confirm;
+  return (
+    <View style={styles.checkBox}>
+      <CheckLine state={longEnough ? 'ok' : 'wait'} text={`${min}자 이상`} />
+      {confirm.length > 0 && <CheckLine state={same ? 'ok' : 'bad'} text={same ? '비밀번호가 같아요' : '비밀번호가 서로 달라요'} />}
+    </View>
+  );
+}
+
+function CheckLine({ state, text }: { state: 'ok' | 'wait' | 'bad'; text: string }) {
+  const mark = state === 'ok' ? '✓' : state === 'bad' ? '✕' : '·';
+  const color = state === 'ok' ? styles.checkOk : state === 'bad' ? styles.checkBad : styles.checkWait;
+  return (
+    <Text style={[styles.checkText, color]}>
+      {mark} {text}
+    </Text>
+  );
 }
 
 // variant: primary = 빨간 버튼, sub = 종이색 버튼 (목업 .btn.sub)
+// icon: 글자 앞에 붙는 작은 그림 (예: 구글 로고)
 export function PxButton({
   label,
   onPress,
   disabled,
   variant = 'primary',
+  icon,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   variant?: 'primary' | 'sub';
+  icon?: ImageSourcePropType;
 }) {
   const isSub = variant === 'sub';
   return (
@@ -73,7 +143,10 @@ export function PxButton({
         pressed && !disabled && styles.pressed,
       ]}
     >
-      <Text style={[styles.buttonText, isSub && { color: COLOR.ink }]}>{label}</Text>
+      <View style={styles.buttonRow}>
+        {icon && <Image source={icon} style={styles.buttonIcon} resizeMode="contain" />}
+        <Text style={[styles.buttonText, isSub && { color: COLOR.ink }]}>{label}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -113,15 +186,36 @@ const styles = StyleSheet.create({
   form: { flex: 1, backgroundColor: COLOR.cream },
   formContent: { padding: 26, paddingHorizontal: 24, gap: 12 },
 
-  input: {
+  inputBox: {
     ...pxBox(COLOR.paper, COLOR.shade),
-    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 14,
-    fontSize: 14,
-    color: COLOR.ink,
   },
+  inputText: { flex: 1, minWidth: 0, paddingVertical: 12, fontSize: 14, color: COLOR.ink },
+  required: { color: BTN_RED, fontSize: 16, fontWeight: '800', marginLeft: 6 },
+  eyeButton: { marginLeft: 8, padding: 2 },
+  eye: {
+    width: 22,
+    height: 14,
+    borderWidth: 2,
+    borderColor: COLOR.ink,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eyePupil: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLOR.ink },
+  eyeSlash: { position: 'absolute', width: 26, height: 2, backgroundColor: COLOR.ink, transform: [{ rotate: '-35deg' }] },
+
+  checkBox: { gap: 2, marginTop: -4, paddingHorizontal: 4 },
+  checkText: { fontSize: 12, fontWeight: '700' },
+  checkOk: { color: COLOR.sageInk },
+  checkWait: { color: COLOR.muted },
+  checkBad: { color: COLOR.redDark },
 
   button: { paddingVertical: 14, alignItems: 'center' },
+  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  buttonIcon: { width: 18, height: 18 },
   // 누를 수 없을 때도 글씨가 읽히도록 흐리기를 약하게 한다
   buttonOff: { opacity: 0.6 },
   pressed: { opacity: 0.85 },
