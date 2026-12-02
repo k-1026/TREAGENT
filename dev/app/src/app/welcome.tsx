@@ -4,7 +4,8 @@
 // 목업 규칙: 닉네임과 나이대를 꼭 정해야 시작할 수 있다. 닉네임을 비우면 "닉네임을 정해 주세요"로 막는다.
 //   [팀 확인 필요] 기존 앱은 닉네임을 건너뛰면 "길동무"로 불렀다 (plan/app_mockup_gap_check_v1.md 1번 표).
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { Chip } from '../components/chip';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { AGE_OPTIONS, ERROR_LABEL } from '../lib/labels';

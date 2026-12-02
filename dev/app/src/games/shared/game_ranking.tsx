@@ -10,7 +10,8 @@
  * 순위는 보여 주기만 한다. 도장·포인트와 잇지 않는다 (dev/CLAUDE.md 절대 규칙 3). 문구는 [임시 문구] (창작, 팀 확인 전).
  */
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import type { BoardRow, Period } from '../../lib/games_api';
 import { COLOR, pxBox } from '../../lib/theme';
 import { byTime, modeLabel, modesOf } from './board_labels';

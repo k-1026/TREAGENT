@@ -189,15 +189,17 @@ export function moveCards(g      , s     , to        , rules            )       
   return commit(g, done.piles, toFoundation + done.good);
 }
 
+// 놓을 수 있는 곳으로 옮긴다. 쓸모 있는 이동(기초 더미, 뒷면 카드가 드러나는 이동 등)을 먼저 찾는다
 function tryAuto(g      , s     , rules            )              {
-  for (const to of rules.autoTargets(g, s)) {
-    if (to !== s.pile && rules.canDrop(g, s, to)) return moveCards(g, s, to, rules);
-  }
-  return null;
+  const targets = rules.autoTargets(g, s).filter((to) => to !== s.pile && rules.canDrop(g, s, to));
+  const to = targets.find((t) => rules.useful(g, s, t)) ?? targets[0];
+  return to === undefined ? null : moveCards(g, s, to, rules);
 }
 
 // 카드나 빈 더미를 눌렀을 때. index가 -1이면 더미 자체(빈 자리)를 누른 것
-export function stackTap(g      , pile        , index        , rules            )       {
+// auto가 true(손가락으로 누름)면 카드를 한 번만 눌러도 놓을 수 있는 곳으로 바로 옮긴다 (2026-12-02 사용자 요청).
+// 끌어서 놓기(dropGame)는 놓을 곳을 사람이 정하므로 auto를 끄고 고르기만 한다.
+export function stackTap(g      , pile        , index        , rules            , auto = true)       {
   const p = g.piles[pile];
   if (!p) return g;
   if (p.kind === 'stock') return rules.stockTap(clearMarks(g));
@@ -211,6 +213,10 @@ export function stackTap(g      , pile        , index        , rules            
   if (index < 0) return clearMarks(g);
   const s = { pile, index };
   if (!rules.movable(g, s)) return clearMarks(g);
+  if (auto) {
+    const moved = tryAuto(clearMarks(g), s, rules);
+    if (moved) return moved;
+  }
   return { ...g, selected: s, hint: null, hintMiss: false };
 }
 

@@ -1,7 +1,8 @@
 // 내 정보(/me)의 비밀번호 변경 팝업 내용. 현재 비밀번호로 본인을 다시 확인한 뒤 새 비밀번호를 저장한다.
 // 입력값은 팝업을 닫으면 사라진다. 비밀번호는 console.log로 출력하지 않는다.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './app_text';
 import { useAuth } from '../lib/auth_context';
 import { CAPTCHA_FAILED } from '../lib/captcha';
 import { checkNewPassword, MIN_PASSWORD, passwordSaveError } from '../lib/password';

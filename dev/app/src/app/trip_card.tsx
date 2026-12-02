@@ -25,7 +25,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ImageSourcePropType, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, ImageSourcePropType, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { APP_MAX_WIDTH, CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { TripCard } from '../components/trip_card';

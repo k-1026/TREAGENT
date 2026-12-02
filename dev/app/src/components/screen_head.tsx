@@ -5,7 +5,8 @@
  *       제목은 가운데(18px), 작은 설명은 제목 아래 가운데, 뒤로 버튼은 왼쪽.
  * 오른쪽 버튼(rightLabel, onRight)은 필요할 때만 넣는다 (예: 하랑이와 대화하기의 ⌂ 홈).
  */
-import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './app_text';
 import { COLOR } from '../lib/theme';
 import { CONTENT } from './phone_column';
 
@@ -30,17 +31,18 @@ export function ScreenHead({
     <View style={styles.head}>
       {/* 제목과 버튼은 화면 내용과 같은 폭(CONTENT) 안에 둔다. 넓은 웹 화면에서도 아래 내용과 줄이 맞는다. */}
       <View style={[CONTENT, { flex: 1 }]}>
-        <Text style={[styles.title, !sub && { top: 55 }]} numberOfLines={1}>
+        {/* 머리 띠 높이가 고정이라 제목·설명은 글자 크기 설정을 1.2배까지만 따른다 */}
+        <Text style={[styles.title, !sub && { top: 55 }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
           {title}
         </Text>
         {sub ? (
-          <Text style={styles.sub} numberOfLines={1}>
+          <Text style={styles.sub} numberOfLines={1} maxFontSizeMultiplier={1.2}>
             {sub}
           </Text>
         ) : null}
         {backLabel && onBack ? (
           <Pressable onPress={onBack} style={[styles.navButton, { left: 12 }]}>
-            <Text style={styles.navText}>{backLabel}</Text>
+            <Text style={styles.navText} maxFontSizeMultiplier={1.2}>{backLabel}</Text>
           </Pressable>
         ) : null}
         {(rightLabel || rightIcon) && onRight ? (

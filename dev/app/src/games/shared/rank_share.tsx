@@ -12,7 +12,8 @@
  * 문구는 [임시 문구] (창작, 팀 확인 전). 해요체, 금칙어(유일·최초·최고) 없음.
  */
 import { ComponentRef, useRef, useState } from 'react';
-import { Image, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { GAMES } from '../../app/games';
 import type { BoardRow, Period } from '../../lib/games_api';
 import { shareCardImage } from '../../lib/save_card';

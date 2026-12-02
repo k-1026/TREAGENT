@@ -2,7 +2,8 @@
 // 실시간 알림이 없어서 몇 초마다 서버에서 다시 읽는다.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View  } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../../../components/app_text';
 import { RouteCard } from '../../../components/route_card';
 import { ScreenHead } from '../../../components/screen_head';
 import { useAuth } from '../../../lib/auth_context';

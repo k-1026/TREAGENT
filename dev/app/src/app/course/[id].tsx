@@ -5,7 +5,8 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { Tag } from '../../components/chip';
 import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';

@@ -1,7 +1,8 @@
 // 오늘의 길 후보 (주소: /today/routes) — 목업 "오늘의 길 3개". 카드를 누르면 하랑이 브리핑(/today/route/N)으로 간다.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { RouteCard } from '../../components/route_card';
 import { ScreenHead } from '../../components/screen_head';
 import { ERROR_LABEL } from '../../lib/labels';

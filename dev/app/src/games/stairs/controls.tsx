@@ -4,7 +4,8 @@
  *  - StairButtons: 판 아래 큰 버튼 2개 (◀ 왼쪽 계단, ▶ 오른쪽 계단). 누르는 순간 한 칸. 꾹 눌러도 반복하지 않는다
  *  - stairKeys: 웹 키보드 표 (← → 오르기, P 멈춤, M 소리). shared/use_game_keys.ts에 넘긴다
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR, pxBox } from '../../lib/theme';
 import type { StairControls } from './use_stairs';
 

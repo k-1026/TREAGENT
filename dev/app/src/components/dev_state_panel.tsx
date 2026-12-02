@@ -6,7 +6,8 @@
  *  - 서버 데이터가 없어도 상황별 화면 모양을 볼 수 있게 하는 용도다. 데이터를 가짜로 만들지는 않는다.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './app_text';
 import { HOME_STATE_KEYS, HomeStateKey, isHomeStateKey } from '../lib/home_state';
 import { COLOR } from '../lib/theme';
 

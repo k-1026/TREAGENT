@@ -10,7 +10,8 @@
  *  - [지역 바꾸기]: 배지가 날씨 상세로 바뀌어서, 위치 확인 화면으로 가는 길을 여기에 둔다 (목업에 없음) [확인 필요]
  */
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { WX, WxBanner, WxButton, WxCard, WxRow, wxText } from '../components/weather_ui';

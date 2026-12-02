@@ -11,7 +11,8 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { ComponentRef, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { CONTENT } from '../components/phone_column';
 import { PixelSprite } from '../components/pixel_book';
 import { ScreenHead } from '../components/screen_head';

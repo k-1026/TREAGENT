@@ -2,7 +2,8 @@
 // 내 위치는 처음 경로를 받을 때와 "새 경로 보기"를 누를 때만 서버로 보낸다. 걷는 동안의 위치는 기기 안에서만 쓴다.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Text, Vibration, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Vibration, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { CoursePlacesCard } from '../components/course_places_card';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
@@ -812,21 +813,24 @@ export default function TravelScreen() {
                 </View>
               ) : null}
             </View>
-            <Pressable
-              onPress={toggleFollow}
-              style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 5, ...pxBox(followOn ? COLOR.red : COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
-            >
-              <Text style={{ color: followOn ? '#fff' : COLOR.ink, fontWeight: '800', fontSize: 12 }}>
-                {followOn ? '내 위치 따라가는 중' : '내 위치 따라가기'}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={acceptReroute}
-              accessibilityLabel="지금 위치에서 다시 길 찾기"
-              style={{ position: 'absolute', left: 10, bottom: 46, zIndex: 5, ...pxBox(COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
-            >
-              <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 12 }}>{rerouting ? '찾는 중…' : '다시 길 찾기'}</Text>
-            </Pressable>
+            {/* 지도 왼쪽 아래 버튼 두 개는 한 칸에 위아래로 쌓는다. 글자를 키워도 버튼끼리 겹치지 않는다 */}
+            <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 5, gap: 8, alignItems: 'flex-start' }}>
+              <Pressable
+                onPress={acceptReroute}
+                accessibilityLabel="지금 위치에서 다시 길 찾기"
+                style={{ ...pxBox(COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
+              >
+                <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 12 }}>{rerouting ? '찾는 중…' : '다시 길 찾기'}</Text>
+              </Pressable>
+              <Pressable
+                onPress={toggleFollow}
+                style={{ ...pxBox(followOn ? COLOR.red : COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
+              >
+                <Text style={{ color: followOn ? '#fff' : COLOR.ink, fontWeight: '800', fontSize: 12 }}>
+                  {followOn ? '내 위치 따라가는 중' : '내 위치 따라가기'}
+                </Text>
+              </Pressable>
+            </View>
             <Pressable
               onPress={() => setFull((v) => !v)}
               style={{ position: 'absolute', right: 10, bottom: 10, zIndex: 5, backgroundColor: COLOR.ink, paddingVertical: 6, paddingHorizontal: 9 }}

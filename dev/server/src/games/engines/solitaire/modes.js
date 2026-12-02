@@ -59,11 +59,12 @@ export function newGame(mode      , option        , rand      )       {
 }
 
 // pile: 누른 더미, index: 그 더미 안 카드 번호 (빈 자리를 누르면 -1)
-export function tapGame(g      , pile        , index        )       {
-  if (g.mode === 'klondike') return klondikeTap(g, pile, index);
-  if (g.mode === 'spider') return spiderTap(g, pile, index);
-  if (g.mode === 'freecell') return freecellTap(g, pile, index);
-  if (g.mode === 'pyramid') return pyramidTap(g, pile, index);
+// auto: 한 번 눌러 바로 옮기기 (손가락으로 누를 때 켠다. 끌어서 놓기는 끈다)
+export function tapGame(g      , pile        , index        , auto = true)       {
+  if (g.mode === 'klondike') return klondikeTap(g, pile, index, auto);
+  if (g.mode === 'spider') return spiderTap(g, pile, index, auto);
+  if (g.mode === 'freecell') return freecellTap(g, pile, index, auto);
+  if (g.mode === 'pyramid') return pyramidTap(g, pile, index, auto);
   return tripeaksTap(g, pile);
 }
 
@@ -72,11 +73,11 @@ export function dropGame(g      , from     , to        )       {
   const base = clearMarks(g);
   if (to === from.pile) return base; // 제자리에 놓으면 아무것도 안 한다
   if (g.mode === 'tripeaks') return to === T_WASTE ? tripeaksTap(base, from.pile) : base;
-  const picked = tapGame(base, from.pile, from.index); // 먼저 고른다 (피라미드 K는 여기서 바로 지워진다)
+  const picked = tapGame(base, from.pile, from.index, false); // 먼저 고른다 (피라미드 K는 여기서 바로 지워진다)
   if (picked.moves > g.moves) return picked;
   if (!picked.selected) return base;
   const target = g.piles[to];
-  const dropped = tapGame(picked, to, target ? target.cards.length - 1 : -1);
+  const dropped = tapGame(picked, to, target ? target.cards.length - 1 : -1, false);
   return dropped.moves > g.moves ? dropped : base;
 }
 

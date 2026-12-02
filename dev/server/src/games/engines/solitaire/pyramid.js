@@ -87,7 +87,9 @@ function stockTap(g      )       {
   return { ...commit(g, piles), redeals: g.redeals + 1 };
 }
 
-export function pyramidTap(g      , pile        , index        )       {
+// auto가 true(손가락으로 누름)면, 고른 카드와 합이 13인 짝이 딱 하나일 때 한 번만 눌러도 바로 지운다.
+// 짝이 여럿이면 어느 것과 지울지 모르니 고르기만 한다.
+export function pyramidTap(g      , pile        , index        , auto = true)       {
   if (pile === P_STOCK) return stockTap(g);
   if (!isAvailable(g, pile, index)) return clearMarks(g);
   const s = { pile, index };
@@ -96,6 +98,10 @@ export function pyramidTap(g      , pile        , index        )       {
   const sel = g.selected;
   if (sel && sel.pile === pile && sel.index === index) return clearMarks(g);
   if (sel && isAvailable(g, sel.pile, sel.index) && cardAt(g, sel).rank + c.rank === 13) return remove(g, [sel, s]);
+  if (auto) {
+    const partners = available(g).filter((a) => !(a.pile === pile && a.index === index) && cardAt(g, a).rank + c.rank === 13);
+    if (partners.length === 1) return remove(g, [partners[0], s]);
+  }
   return { ...g, selected: s, hint: null, hintMiss: false };
 }
 

@@ -13,7 +13,8 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { BottomTab } from '../components/bottom_tab';
 import { EmptyState } from '../components/empty_state';
 import { CONTENT } from '../components/phone_column';

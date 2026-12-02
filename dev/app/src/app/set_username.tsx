@@ -2,7 +2,8 @@
 //   아이디를 만들기 전에 가입한 계정, 또는 가입 때 적은 아이디를 그 사이에 다른 사람이 쓴 경우에 온다.
 //   저장되면 _layout.tsx의 Gate가 알아서 다음 화면으로 보낸다.
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Text } from '../components/app_text';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useAccount } from '../lib/account_context';
 import { ERROR_LABEL } from '../lib/labels';

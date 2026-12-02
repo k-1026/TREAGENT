@@ -25,13 +25,15 @@
  */
 import { Redirect, Stack, useSegments } from 'expo-router';
 import type { Href } from 'expo-router';
-import { Pressable, SafeAreaView, Text } from 'react-native';
+import { Pressable, SafeAreaView } from 'react-native';
+import { Text } from '../components/app_text';
 import { AccountProvider, useAccount } from '../lib/account_context';
 import { AuthProvider, useAuth } from '../lib/auth_context';
 import { PlaceProvider } from '../lib/place_context';
 import { ProfileProvider, useProfile } from '../lib/profile_context';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
+import { FontScaleProvider } from '../lib/font_scale';
 import { PhoneColumn } from '../components/phone_column';
 import { KeyOverlayProvider } from '../components/key_overlay';
 import { TodayProvider } from '../lib/today_context';
@@ -111,6 +113,8 @@ function Gate() {
 
 export default function RootLayout() {
   return (
+    // 글자 크기 설정 (내 정보 화면에서 고름, lib/font_scale.tsx). 모든 글자가 이 값을 쓴다
+    <FontScaleProvider>
     <AuthProvider>
       <AccountProvider>
         <ProfileProvider>
@@ -130,5 +134,6 @@ export default function RootLayout() {
         </ProfileProvider>
       </AccountProvider>
     </AuthProvider>
+    </FontScaleProvider>
   );
 }

@@ -1,5 +1,6 @@
 // 후보 길 카드 한 장 (목업의 .card). 개인용 후보 화면과 팀 화면이 같이 쓴다. onPress가 없으면 누를 수 없는 카드다.
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from './app_text';
 import { TYPE_LABEL } from '../lib/labels';
 import type { TodayRoute } from '../lib/server_api';
 import { COLOR, pxBox } from '../lib/theme';

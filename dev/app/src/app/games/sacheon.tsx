@@ -17,7 +17,8 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { CONTENT, CONTENT_MAX_WIDTH } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -32,6 +33,7 @@ import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const SACHEON_TITLE = '대프리카 사천성'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
@@ -71,10 +73,11 @@ export default function SacheonScreen() {
 
   // 타일 크기: 판(여백 반 칸씩 포함)이 앱 폭과 남은 높이 안에 들어가는 가장 큰 값
   const { width, height } = useWindowDimensions();
+  const nav = useNavSpace();
   let tile = 0;
   if (game) {
     const availW = Math.min(width, CONTENT_MAX_WIDTH) - PAD * 2;
-    const availH = height - HEAD_H - BAR_H - CONTROLS_H - PAD * 2;
+    const availH = height - nav - HEAD_H - BAR_H - CONTROLS_H - PAD * 2;
     tile = Math.floor(Math.min(availW / (game.cols + 1), availH / (game.rows + 1)));
   }
 
@@ -152,7 +155,7 @@ export default function SacheonScreen() {
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title={SACHEON_TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
@@ -176,7 +179,7 @@ const styles = StyleSheet.create({
   btn: { paddingVertical: 12, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
   sizeRow: { flexDirection: 'row', gap: 12 },
-  sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  sizeBox: { flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 4 },
   sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
   sizePairs: { fontSize: 16, fontWeight: '700', color: COLOR.paper },
   bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },

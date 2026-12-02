@@ -17,7 +17,8 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ImageBackground, LayoutChangeEvent, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ImageBackground, LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH, CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -32,6 +33,7 @@ import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const TITLE = '하랑이 숨바꼭질'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
@@ -59,8 +61,9 @@ export default function MoleScreen() {
 
   // 판 폭: 앱 폭과 남은 높이 안에 판 전체가 들어가는 가장 큰 값
   const { width, height } = useWindowDimensions();
+  const nav = useNavSpace();
   const boardW = Math.floor(
-    Math.min(Math.min(width, APP_MAX_WIDTH) - 24, ((height - HEAD_H - STATS_H - 40) * BOARD.w) / BOARD.h),
+    Math.min(Math.min(width, APP_MAX_WIDTH) - 24, ((height - nav - HEAD_H - STATS_H - 40) * BOARD.w) / BOARD.h),
   );
 
   // 기본 화면(장소 사진 없음): 하늘·풀밭 그림을 꽉 차게 깔고 그림 속 구멍에서 하랑이가 나온다 (board.tsx MoleScene)
@@ -96,7 +99,7 @@ export default function MoleScreen() {
           <View style={styles.face}>
             <HaraFace size={30} mood={game.talk.laugh ? 'laugh' : 'normal'} />
           </View>
-          <Text style={styles.line} numberOfLines={1}>
+          <Text style={styles.line} numberOfLines={1} maxFontSizeMultiplier={1.15}>
             {game.talk.line}
           </Text>
         </View>
@@ -107,13 +110,13 @@ export default function MoleScreen() {
           disabled={!(status === 'playing' || status === 'paused')}
           style={({ pressed }) => [pxBox(), styles.pause, pressed && { opacity: 0.85 }]}
         >
-          <Text style={styles.pauseText}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
+          <Text style={styles.pauseText} maxFontSizeMultiplier={1}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
         </Pressable>
     </View>
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title={TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         // 장소 사진이 있으면 전처럼: 사진 위에 점수 줄 + 빨강 판

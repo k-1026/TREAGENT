@@ -16,7 +16,8 @@
  */
 import { Href, router, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { byTime, gameName, isBoardGame } from '../../games/shared/board_labels';
@@ -26,6 +27,7 @@ import { GameRanking } from '../../games/shared/game_ranking';
 import { stations } from '../../data/courseA';
 import { COLOR, pxBox } from '../../lib/theme';
 import { GAMES } from './index';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const PLACE_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
@@ -53,6 +55,7 @@ function Lines({ items, numbered }: { items: string[]; numbered?: boolean }) {
 }
 
 export default function GameGuideScreen() {
+  const nav = useNavSpace(); // 아래 네비게이션 바 자리 (games/shared/nav_space.ts)
   const params = useLocalSearchParams<{ game?: string; place?: string; name?: string; mode?: string; at?: string }>();
   const game = isBoardGame(params.game) ? params.game : null;
   const place = typeof params.place === 'string' && PLACE_PATTERN.test(params.place) ? params.place : null;
@@ -60,7 +63,7 @@ export default function GameGuideScreen() {
 
   if (!game) {
     return (
-      <View style={styles.safe}>
+      <View style={[styles.safe, { paddingBottom: nav }]}>
         <ScreenHead title="게임 설명" backLabel="‹ 뒤로" onBack={goBack} />
         <View style={[CONTENT, styles.empty]}>
           <Text style={styles.text}>어떤 게임인지 찾지 못했어요.</Text>
@@ -85,7 +88,7 @@ export default function GameGuideScreen() {
   const start = () => router.replace(`/games/${game}${query()}` as Href);
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title={gameName(game)} sub="시작하기 전에 읽어 보세요" backLabel="‹ 뒤로" onBack={goBack} />
       <ScrollView contentContainerStyle={[CONTENT, styles.scroll]}>
         <View style={styles.top}>
