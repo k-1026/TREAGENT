@@ -67,11 +67,10 @@ export default function GamesScreen() {
                 <HaraFace size={40} mood={g.ready ? 'laugh' : 'normal'} />
               </View>
             )}
-            <View style={{ flex: 1 }}>
+            <View style={styles.texts}>
               <Text style={styles.name}>{g.name}</Text>
               <Text style={styles.desc}>{g.desc}</Text>
             </View>
-            {g.ready && <Text style={styles.arrow}>›</Text>}
           </Pressable>
         ))}
       </ScrollView>
@@ -81,12 +80,14 @@ export default function GamesScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
-  list: { padding: 16, gap: 12 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  // 정사각형 카드 2열. 목록이 화면보다 짧으면 세로 가운데에 놓고, 홀수 개면 마지막 카드는 가운데에 온다
+  list: { padding: 16, gap: 12, flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center' },
+  // 카드: 아이콘 위, 이름·설명 아래 가운데 정렬 (2026-12-02 사용자 요청, 팀 확인 전 [확인 필요])
+  item: { width: '47%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 6 },
   off: { opacity: 0.5 },
-  face: { width: 48, height: 48, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
-  icon: { width: 48, height: 48, borderRadius: 6, borderWidth: 1.5, borderColor: COLOR.ink },
-  name: { fontSize: 16, fontWeight: '700', color: COLOR.ink },
-  desc: { fontSize: 12, color: COLOR.muted, marginTop: 2 },
-  arrow: { fontSize: 24, color: COLOR.ink },
+  face: { width: 64, height: 64, borderRadius: 8, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 64, height: 64, borderRadius: 8, borderWidth: 1.5, borderColor: COLOR.ink },
+  texts: { alignItems: 'center' },
+  name: { fontSize: 16, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
+  desc: { fontSize: 11, color: COLOR.muted, marginTop: 2, textAlign: 'center' },
 });
