@@ -85,8 +85,8 @@ const rules             = {
   },
 };
 
-export function klondikeTap(g      , pile        , index        )       {
-  return stackTap(g, pile, index, rules);
+export function klondikeTap(g      , pile        , index        , auto = true)       {
+  return stackTap(g, pile, index, rules, auto);
 }
 
 export function klondikeHint(g      )       {

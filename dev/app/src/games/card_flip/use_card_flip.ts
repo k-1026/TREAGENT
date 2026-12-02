@@ -22,7 +22,7 @@ import { CARD_FLIP_EMPTY, cardFlipReducer } from './play';
 
 const MISMATCH_MS = 400; // 틀린 두 장을 보여 주는 시간. 0.4초보다 짧으면 그림을 보기 어렵다. 서버(play_codes.ts CARD_FLIP.mismatchMs)와 같은 값
 const LAUGH_MS = 900; // 짝을 찾으면 하랑이가 웃는 시간
-const PEEK_MS = 3000; // 판을 시작할 때 모든 카드를 먼저 보여 주는 시간. 이 동안은 뒤집을 수 없고 시간도 재지 않는다
+const PEEK_MS = 1500; // 판을 시작할 때 모든 카드를 먼저 보여 주는 시간. 이 동안은 뒤집을 수 없고 시간도 재지 않는다
 
 export type Status = 'choose' | 'playing' | 'done';
 

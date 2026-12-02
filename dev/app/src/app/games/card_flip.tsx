@@ -32,6 +32,7 @@ import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const HEAD_H = 100; // ScreenHead 높이
 const BAR_H = 64; // 시도·쌍·하랑이 줄
@@ -58,12 +59,13 @@ export default function CardFlipScreen() {
 
   // 카드 크기: 앱 폭을 꽉 채우되, 세로 4줄이 남은 높이를 넘으면 세로 기준으로 줄인다
   const { width, height } = useWindowDimensions();
+  const nav = useNavSpace();
   let cardW = 0;
   let cardH = 0;
   if (game) {
     const { rows, cols } = BOARD_SIZES[game.size];
     const availW = Math.min(width, CONTENT_MAX_WIDTH) - PAD * 2;
-    const availH = height - HEAD_H - BAR_H - PAD * 2;
+    const availH = height - nav - HEAD_H - BAR_H - PAD * 2;
     cardW = (availW - CARD_GAP * (cols - 1)) / cols;
     cardH = cardW * CARD_RATIO;
     const maxH = (availH - CARD_GAP * (rows - 1)) / rows;
@@ -148,7 +150,7 @@ export default function CardFlipScreen() {
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title="대프리카 창고 정리" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>

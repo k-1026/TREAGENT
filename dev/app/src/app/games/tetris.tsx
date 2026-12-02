@@ -13,12 +13,14 @@
  * 점수는 앱이 저장하지 않는다. 순위표 점수는 서버가 한 수 목록으로 다시 계산하고, 보상(스탬프·포인트)과는 잇지 않는다 (dev/CLAUDE.md 절대 규칙 3).
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo } from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Animated, ImageBackground, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { APP_MAX_WIDTH } from '../../components/phone_column';
+import { PixelIcon } from '../../components/pixel_icons';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
 import { GameCover } from '../../games/shared/game_cover';
+import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
@@ -29,6 +31,7 @@ import { useTetris } from '../../games/tetris/use_tetris';
 import { useBoardPlay } from '../../games/shared/use_board_play';
 import { localSeed } from '../../games/shared/seeded_rand';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const HEAD_H = 100; // ScreenHead 높이
 const STATS_H = 64;
@@ -67,9 +70,10 @@ export default function TetrisScreen() {
 
   // 칸 크기: 앱 폭과 남은 높이 안에 판 전체가 들어가는 가장 큰 정수
   const { width, height } = useWindowDimensions();
+  const nav = useNavSpace();
   const cell = Math.max(
     14,
-    Math.floor(Math.min((Math.min(width, APP_MAX_WIDTH) - 36) / COLS, (height - HEAD_H - STATS_H - BUTTONS_H - 40) / ROWS)),
+    Math.floor(Math.min((Math.min(width, APP_MAX_WIDTH) - 20) / COLS, (height - nav - HEAD_H - STATS_H - BUTTONS_H - 40) / ROWS)),
   );
 
   const cells = useMemo(() => viewGrid(game), [game]);
@@ -91,18 +95,14 @@ export default function TetrisScreen() {
           disabled={!(status === 'playing' || status === 'paused')}
           style={({ pressed }) => [pxBox(), styles.pause, pressed && { opacity: 0.85 }]}
         >
-          <Text style={styles.pauseText}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
+          <PixelIcon name={status === 'paused' ? 'play' : 'pause'} color={COLOR.ink} cell={2} />
         </Pressable>
       </View>
 
       <SwipeArea c={controls} cellSize={cell} enabled={playing}>
         <View>
           <TetrisBoard cells={cells} cellSize={cell} laughing={laughing} clearing={game.clearing} light={lightBoard} />
-          {game.laugh && (
-            <View style={styles.pop} pointerEvents="none">
-              <Text style={styles.popText}>{LABEL[game.laugh.lines]}</Text>
-            </View>
-          )}
+          {game.laugh && <LinePop key={game.laugh.seq} lines={game.laugh.lines} face={cell * 4} />}
           {status !== 'playing' && (
             <GameCover
               title={status === 'ready' ? '하랑이 테트리스' : status === 'paused' ? '잠깐 쉬어요' : '끝!'}
@@ -128,11 +128,33 @@ export default function TetrisScreen() {
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title="하랑이 테트리스" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       <ImageBackground source={bg} style={[styles.bg, { backgroundColor: placeBg ? COLOR.ink : COLOR.cream2 }]} resizeMode="cover">
         {body}
       </ImageBackground>
+    </View>
+  );
+}
+
+// 줄을 지우면 하랑이 웃는 얼굴이 톡 튀어나오며 말풍선으로 "한 줄!"을 외친다 (2026-12-03 사용자 요청).
+// 지울 때마다 key(seq)가 바뀌어 새로 마운트되므로, 연달아 지워도 매번 처음부터 튀어나온다.
+function LinePop({ lines, face }: { lines: number; face: number }) {
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 140, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [pop]);
+  const scale = pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] });
+  const shout = pop.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] });
+  return (
+    <View style={styles.pop} pointerEvents="none">
+      <Animated.View style={{ alignItems: 'center', opacity: pop, transform: [{ scale }] }}>
+        <Animated.View style={[styles.bubble, { transform: [{ translateY: shout }] }]}>
+          <Text style={styles.bubbleText}>{LABEL[lines]}</Text>
+        </Animated.View>
+        <View style={styles.bubbleTail} />
+        <HaraFace size={face} mood="laugh" />
+      </Animated.View>
     </View>
   );
 }
@@ -145,14 +167,26 @@ const styles = StyleSheet.create({
   next: { width: 70, alignItems: 'center', justifyContent: 'center', gap: 2 },
   nextLabel: { fontSize: 11, color: COLOR.muted },
   pause: { width: 44, alignItems: 'center', justifyContent: 'center' },
-  pauseText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
-  pop: { position: 'absolute', left: 0, right: 0, top: '38%', alignItems: 'center' },
-  popText: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: COLOR.yellow,
-    textShadowColor: COLOR.ink,
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 0,
+  pop: { position: 'absolute', left: 0, right: 0, top: '26%', alignItems: 'center' },
+  // 말풍선: 앱 공통 도트 상자처럼 진한 테두리 + 크림색 바탕
+  bubble: {
+    backgroundColor: COLOR.cream,
+    borderWidth: 3,
+    borderColor: COLOR.ink,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  bubbleText: { fontSize: 26, fontWeight: '800', color: COLOR.red },
+  // 말풍선 꼬리 (아래를 향한 작은 삼각형)
+  bubbleTail: {
+    width: 0,
+    height: 0,
+    marginBottom: 2,
+    borderLeftWidth: 8,
+    borderRightWidth: 8,
+    borderTopWidth: 10,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: COLOR.ink,
   },
 });

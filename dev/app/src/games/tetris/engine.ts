@@ -2,7 +2,7 @@
  * [engine.ts] 하랑이 테트리스 게임 규칙 (React 없음)
  *
  * 역할
- *  - 판(10 x 20), 조각 7종, 이동·회전·떨어뜨리기, 줄 지우기, 점수 계산만 한다.
+ *  - 판(10 x 16), 조각 7종, 이동·회전·떨어뜨리기, 줄 지우기, 점수 계산만 한다.
  *  - 화면 그리기와 시간 흐름(타이머)은 모른다. 그건 use_tetris.ts와 화면(src/app/games/tetris.tsx)이 맡는다.
  *  - 함수는 모두 "지금 상태를 받아 새 상태를 돌려준다". 받은 상태를 직접 바꾸지 않는다 (React 상태와 잘 맞게).
  *
@@ -11,7 +11,7 @@
  */
 
 export const COLS = 10;
-export const ROWS = 20;
+export const ROWS = 16; // 2026-12-03 20줄에서 줄임 (휴대폰에서 칸을 더 크게 보이려고, 사용자 결정)
 
 export type PieceType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
 type Pos = readonly [number, number]; // [x, y] 칸 단위
@@ -63,7 +63,8 @@ function take(bag: PieceType[], rand: Rand): { type: PieceType; bag: PieceType[]
 }
 
 function makePiece(type: PieceType): Piece {
-  return { type, x: 3, y: type === 'I' ? -1 : 0, cells: PIECES[type].cells };
+  // 판 가운데에서 나온다 (10칸이면 x 3)
+  return { type, x: Math.floor((COLS - BOX[type]) / 2), y: type === 'I' ? -1 : 0, cells: PIECES[type].cells };
 }
 
 export function fits(grid: Cell[][], cells: readonly Pos[], ox: number, oy: number): boolean {
@@ -107,12 +108,13 @@ export function newGame(rand: Rand = Math.random): Game {
   return spawn(base, rand);
 }
 
-// 개발용 미리보기 판: 맨 아래 줄이 4칸(3~6번)만 비어 있고, 지금 조각이 I(가로 4칸)라
+// 개발용 미리보기 판: 맨 아래 줄이 I 조각이 떨어질 4칸만 비어 있고, 지금 조각이 I(가로 4칸)라
 // 시작하자마자 Space 한 번이면 한 줄이 지워진다. 줄 지우기·웃음을 화면에서 바로 확인하는 데 쓴다.
 export function demoClearGame(rand: Rand = Math.random): Game {
   const g = newGame(rand);
   const grid = g.grid.map((row) => row.slice());
-  grid[ROWS - 1] = grid[ROWS - 1].map((_, x) => (x >= 3 && x <= 6 ? null : { color: PIECES.L.color }));
+  const s = makePiece('I').x;
+  grid[ROWS - 1] = grid[ROWS - 1].map((_, x) => (x >= s && x <= s + 3 ? null : { color: PIECES.L.color }));
   return { ...g, grid, piece: makePiece('I') };
 }
 

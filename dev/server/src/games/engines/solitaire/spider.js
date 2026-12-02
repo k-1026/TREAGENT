@@ -102,8 +102,8 @@ const rules             = {
   },
 };
 
-export function spiderTap(g      , pile        , index        )       {
-  return stackTap(g, pile, index, rules);
+export function spiderTap(g      , pile        , index        , auto = true)       {
+  return stackTap(g, pile, index, rules, auto);
 }
 
 export function spiderHint(g      )       {

@@ -117,8 +117,8 @@ const rules: StackRules = {
   },
 };
 
-export function spiderTap(g: Game, pile: number, index: number): Game {
-  return stackTap(g, pile, index, rules);
+export function spiderTap(g: Game, pile: number, index: number, auto = true): Game {
+  return stackTap(g, pile, index, rules, auto);
 }
 
 export function spiderHint(g: Game): Game {

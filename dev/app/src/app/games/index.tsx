@@ -22,6 +22,7 @@ import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { HaraFace } from '../../games/shared/hara_face';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 type GameItem = { id: string; name: string; desc: string; ready: boolean; icon?: ImageSourcePropType };
 
@@ -43,6 +44,7 @@ export const GAMES: GameItem[] = [
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/pouch'));
 
 export default function GamesScreen() {
+  const nav = useNavSpace(); // 아래 네비게이션 바 자리 (games/shared/nav_space.ts)
   const { place } = useLocalSearchParams<{ place?: string }>();
 
   const open = (g: GameItem) => {
@@ -52,7 +54,7 @@ export default function GamesScreen() {
   };
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title="게임 주머니" sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} />
       <ScrollView contentContainerStyle={[CONTENT, styles.list]}>
         {GAMES.map((g) => (

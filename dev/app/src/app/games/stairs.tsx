@@ -27,12 +27,14 @@ import { StairButtons, stairKeys } from '../../games/stairs/controls';
 import { useStairs } from '../../games/stairs/use_stairs';
 import { useBoardPlay } from '../../games/shared/use_board_play';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const BOARD_RATIO = 3 / 5; // 판 가로/세로
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
 
 export default function StairsScreen() {
+  const nav = useNavSpace(); // 아래 네비게이션 바 자리 (games/shared/nav_space.ts)
   const { place } = useLocalSearchParams<{ place?: string }>();
   const placeName = place ? stations[place]?.name : undefined;
   const placeBg = placeBackground(place);
@@ -66,7 +68,7 @@ export default function StairsScreen() {
   const canPause = status === 'playing' || status === 'paused';
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title="대프리카 오르기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       <View style={styles.body}>
         <View style={styles.stats}>
