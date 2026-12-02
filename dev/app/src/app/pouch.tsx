@@ -6,7 +6,8 @@
  *  - 손수건: 하랑이가 빌려 감 (반납 전)
  *  - 배지, 인증서: [잠정, P2]
  *
- * 놀거리 (물건 목록 아래, 항상 보임): 하랑이 게임 → 게임 모음(/games). 문구 "놀거리"·"하랑이 게임"은 팀 확인 전 [확인 필요]
+ * 놀거리 (물건 목록 아래, 항상 보임): 게임 주머니 → 게임 모음(/games). 문구 "놀거리"·"게임 주머니"는 팀 확인 전 [확인 필요]
+ *  - 칸 아래 안내("4개 할 수 있어요 · 1개 준비 중")는 게임 모음의 GAMES 목록에서 센다. 게임을 열어도 여기는 고치지 않는다.
  *
  * 데이터: 받은 물건은 서버에 저장되지 않는다. 물건은 틀리면 안 되는 값이라 서버·DB에서만 정해야 한다 (dev 절대 규칙 3).
  *  - 그래서 평소에는 빈 상태가 보인다 [확인 필요: 물건 지급 서버 기능].
@@ -21,6 +22,12 @@ import { ScreenHead } from '../components/screen_head';
 import { HaraFace } from '../games/shared/hara_face';
 import { isHomeStateKey } from '../lib/home_state';
 import { COLOR, pxBox } from '../lib/theme';
+import { GAMES } from './games';
+
+// 놀거리 칸 안내: 게임 모음 목록에서 바로 센다
+const READY_COUNT = GAMES.filter((g) => g.ready).length;
+const SOON_COUNT = GAMES.length - READY_COUNT;
+const GAME_SUMMARY = `${READY_COUNT}개 할 수 있어요` + (SOON_COUNT > 0 ? ` · ${SOON_COUNT}개 준비 중` : '');
 
 const ITEMS: { icon: PouchItem; name: string; text: string; note?: string; soon?: string }[] = [
   { icon: 'key', name: '열쇠', text: '[날짜]에 처음 열렸어요 (눌러 보기)', note: '상징 1개, 모으는 재화가 아니에요', soon: '열쇠 하랑이 한마디' },
@@ -74,7 +81,7 @@ export default function PouchScreen() {
         <Text style={styles.section}>놀거리</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="하랑이 게임 열기"
+          accessibilityLabel="게임 주머니 열기"
           onPress={() => router.push('/games')}
           style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}
         >
@@ -82,8 +89,8 @@ export default function PouchScreen() {
             <HaraFace size={34} mood="laugh" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.name}>하랑이 게임</Text>
-            <Text style={styles.text}>테트리스 외 4개 (준비 중)</Text>
+            <Text style={styles.name}>게임 주머니</Text>
+            <Text style={styles.text}>{GAME_SUMMARY}</Text>
           </View>
           <Text style={styles.arrow}>›</Text>
         </Pressable>
