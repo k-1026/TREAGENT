@@ -148,6 +148,15 @@ export default function MeScreen() {
           <Text style={styles.change}>변경</Text>
         </Pressable>
 
+        {/* 첫 만남 다시 보기: 튜토리얼을 저장 없이 한 번 더 본다 (앱 기능, 목업에 없음) */}
+        <Pressable onPress={() => router.push('/tutorial?replay=1')} style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>첫 만남 다시 보기</Text>
+            <Text style={styles.rowSmall}>하랑이와 처음 만난 장면을 다시 봐요</Text>
+          </View>
+          <Text style={styles.change}>보기</Text>
+        </Pressable>
+
         {/* 로그아웃: 확인 상자를 한 번 거친다 (목업) */}
         {!confirmOut ? (
           <Pressable onPress={() => setConfirmOut(true)} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>

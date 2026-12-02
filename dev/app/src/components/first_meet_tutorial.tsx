@@ -87,10 +87,14 @@ const WAIT_HINT: Record<Wait, string> = {
 export function FirstMeetTutorial({
   save,
   onFinish,
+  replay,
 }: {
   save: (nickname: string | null, ageGroup: AgeGroup) => Promise<SaveResult>;
   onFinish: () => void;
+  // 내 정보에서 다시 볼 때: 이름 입력 없이 저장된 호칭을 쓴다 (nickname이 null이면 "길동무")
+  replay?: { nickname: string | null };
 }) {
+  const isReplay = !!replay;
   const insets = useSafeAreaInsets();
   // 폰 화면 크기: 앱 폭(최대 430)과 창 높이. 웹에서도 PhoneColumn과 같은 칸이 된다 (onLayout은 웹에서 창 폭을 돌려줘서 쓰지 않는다)
   const win = useWindowDimensions();
@@ -122,8 +126,8 @@ export function FirstMeetTutorial({
   // 이름 입력 결과
   const [nameInput, setNameInput] = useState('');
   const [ageSel, setAgeSel] = useState<AgeGroup | null>(null);
-  const [skipped, setSkipped] = useState(false);
-  const [resolvedName, setResolvedName] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(isReplay && replay?.nickname == null);
+  const [resolvedName, setResolvedName] = useState<string | null>(isReplay ? (replay?.nickname ?? null) : null);
   const [inputError, setInputError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // 확인을 누를 때 state가 덜 갱신됐을 수 있어 입력값을 ref에도 둔다
@@ -396,12 +400,13 @@ export function FirstMeetTutorial({
         setLedger('closed');
       }
       if (a === 'card') setOverlay((o) => ({ ...o, card: true }));
-      if (a === 'input') setOverlay((o) => ({ ...o, input: true }));
+      if (a === 'input' && !isReplay) setOverlay((o) => ({ ...o, input: true }));
       if (a === 'preview') setOverlay((o) => ({ ...o, preview: true }));
       if (a === 'cards3') setOverlay((o) => ({ ...o, cards3: true }));
       if (a === 'home-note') setOverlay((o) => ({ ...o, homeNote: true }));
     });
-    setWait(cur.w ?? null);
+    // 다시 보기에서는 이름 입력을 기다리지 않는다
+    setWait(isReplay && cur.w === 'input' ? null : (cur.w ?? null));
     setSi(nsi);
     setLi(nli);
   };
