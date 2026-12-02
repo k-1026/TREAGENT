@@ -13,52 +13,22 @@
  * 쓰는 곳: src/app/games/sacheon.tsx
  */
 import { useCallback, useEffect, useReducer } from 'react';
-import { Game, isDone, Level, newGame, Rand, showHint, tap } from './engine';
+import { usePlayClock } from '../shared/play_clock';
+import { toArrays } from '../shared/play_record';
+import { isDone, Level } from './engine';
 import { ITEM_IDS } from './items';
+import { SACHEON_EMPTY, sacheonReducer } from './play';
 
 const LINK_MS = 320; // 이은 선을 보여 주는 시간
 const LAUGH_MS = 900; // 짝을 지우면 하랑이가 웃는 시간
 
 export type Status = 'choose' | 'playing' | 'paused' | 'done';
 
-type State = { game: Game | null; paused: boolean; seconds: number; laugh: boolean; showLink: boolean };
-type Action =
-  | { type: 'start'; level: Level; rand: Rand }
-  | { type: 'tap'; index: number; rand: Rand }
-  | { type: 'hint' }
-  | { type: 'tick' }
-  | { type: 'hideLink' }
-  | { type: 'endLaugh' }
-  | { type: 'togglePause' }
-  | { type: 'pause' }
-  | { type: 'choose' };
-
-const EMPTY: State = { game: null, paused: false, seconds: 0, laugh: false, showLink: false };
-
-function reducer(s: State, a: Action): State {
-  if (a.type === 'start') return { ...EMPTY, game: newGame(a.level, ITEM_IDS, a.rand) };
-  if (a.type === 'choose') return EMPTY;
-  if (a.type === 'hideLink') return s.showLink ? { ...s, showLink: false } : s;
-  if (a.type === 'endLaugh') return s.laugh ? { ...s, laugh: false } : s;
-  if (!s.game || isDone(s.game)) return s;
-  if (a.type === 'togglePause') return { ...s, paused: !s.paused };
-  if (a.type === 'pause') return s.paused ? s : { ...s, paused: true };
-  if (s.paused) return s; // 멈춤 중에는 누르기·시간을 무시한다
-  if (a.type === 'tick') return { ...s, seconds: s.seconds + 1 };
-  if (a.type === 'hint') {
-    const game = showHint(s.game);
-    return game === s.game ? s : { ...s, game };
-  }
-  const game = tap(s.game, a.index, a.rand);
-  if (game === s.game) return s;
-  const cleared = game.link !== s.game.link;
-  return { ...s, game, laugh: cleared || s.laugh, showLink: cleared || s.showLink };
-}
-
-// rand: 시험할 때 고정 난수를 넣을 수 있게 밖에서 받는다
-export function useSacheon(rand: Rand = Math.random) {
-  const [{ game, paused, seconds, laugh, showLink }, dispatch] = useReducer(reducer, EMPTY);
+// 상태 바꾸기와 순위표용 한 수 기록은 play.ts에 있다
+export function useSacheon() {
+  const [{ game, paused, seconds, laugh, showLink, rec }, dispatch] = useReducer(sacheonReducer, SACHEON_EMPTY);
   const status: Status = !game ? 'choose' : isDone(game) ? 'done' : paused ? 'paused' : 'playing';
+  const { now, reset } = usePlayClock(status === 'playing');
 
   // 1) 걸린 시간
   useEffect(() => {
@@ -82,9 +52,17 @@ export function useSacheon(rand: Rand = Math.random) {
     return () => clearTimeout(t);
   }, [laugh, linkId]);
 
-  const start = useCallback((level: Level) => dispatch({ type: 'start', level, rand }), [rand]);
-  const tapTile = useCallback((index: number) => dispatch({ type: 'tap', index, rand }), [rand]);
-  const hint = useCallback(() => dispatch({ type: 'hint' }), []);
+  // seed: 서버가 준 씨앗 (서버에 닿지 못하면 localSeed)
+  const start = useCallback(
+    (level: Level, seed: number) => {
+      reset();
+      dispatch({ type: 'start', level, seed, itemIds: ITEM_IDS });
+    },
+    [reset],
+  );
+  const tapTile = useCallback((index: number) => dispatch({ type: 'tap', index, t: now() }), [now]);
+  const hint = useCallback(() => dispatch({ type: 'hint', t: now() }), [now]);
+  const record = useCallback(() => toArrays(rec), [rec]);
   const togglePause = useCallback(() => dispatch({ type: 'togglePause' }), []);
   const pause = useCallback(() => dispatch({ type: 'pause' }), []);
   const chooseAgain = useCallback(() => dispatch({ type: 'choose' }), []);
@@ -101,6 +79,7 @@ export function useSacheon(rand: Rand = Math.random) {
     togglePause,
     pause,
     chooseAgain,
+    record,
   };
 }
 

@@ -12,7 +12,7 @@
  *
  * 코드 위치: 규칙·그리기·조작·시간 흐름은 src/games/sacheon/, 게임 공통 부품은 src/games/shared/
  * 장소마다 다른 것은 배경뿐이다 (shared/place_backgrounds.ts). 사진이 없으면 단색 바탕.
- * 시간·힌트 수는 보여 주기만 하고 저장하지 않는다 (dev/CLAUDE.md 절대 규칙 3). 보상과 연결할지는 [결정 필요].
+ * 시간·힌트 수는 앱이 저장하지 않는다. 순위표 기록은 서버가 한 수 목록으로 다시 계산하고, 보상과는 잇지 않는다 (dev/CLAUDE.md 절대 규칙 3).
  * [창작] 이름 후보 ① 하랑이 사천성 ② 길 잇는 하랑이 — 팀 결정 전이라 ①로 둔다. 문구는 모두 [임시 문구].
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -25,6 +25,7 @@ import { SacheonBoard } from '../../games/sacheon/board';
 import { SacheonButtons, sacheonKeys } from '../../games/sacheon/controls';
 import { Level, LEVELS, tilesLeft } from '../../games/sacheon/engine';
 import { useSacheon } from '../../games/sacheon/use_sacheon';
+import { useBoardPlay } from '../../games/shared/use_board_play';
 import { GameCover } from '../../games/shared/game_cover';
 import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
@@ -51,7 +52,17 @@ export default function SacheonScreen() {
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
-  const { game, status, seconds, link, laughing, start, tap, hint, togglePause, pause, chooseAgain } = useSacheon();
+  const { game, status, seconds, link, laughing, start, tap, hint, togglePause, pause, chooseAgain, record } = useSacheon();
+  // 순위표: 시작할 때 서버 씨앗을 받고, 다 지우면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 시간이 짧은 순)
+  const board = useBoardPlay('sacheon', place, status === 'done', record);
+  const { begin: beginBoard, busy } = board;
+  const begin = useCallback(
+    async (level: Level) => {
+      if (busy) return;
+      start(level, await beginBoard(level));
+    },
+    [busy, beginBoard, start],
+  );
   const controls = useMemo(() => ({ hint, togglePause, chooseAgain }), [hint, togglePause, chooseAgain]);
   const keys = useMemo(() => sacheonKeys(controls), [controls]);
   useGameKeys(keys, status === 'playing' || status === 'paused', false);
@@ -81,12 +92,17 @@ export default function SacheonScreen() {
             <Pressable
               key={key}
               accessibilityRole="button"
-              onPress={() => start(key)}
+              onPress={() => void begin(key)}
+              disabled={busy}
               style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
             >
               <Text style={styles.btnText}>{LEVELS[key].label}</Text>
             </Pressable>
           ))}
+          {busy ? <Text style={styles.panelSub}>{board.line}</Text> : null}
+          <Pressable accessibilityRole="button" onPress={board.openBoard} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>
+            <Text style={[styles.btnText, { color: COLOR.ink }]}>순위 보기</Text>
+          </Pressable>
         </View>
       ) : (
         <>
@@ -109,7 +125,10 @@ export default function SacheonScreen() {
                 title="다 지웠어요!"
                 sub={`${timeText(seconds)} 걸렸어요. 힌트는 ${game.hints}번 썼어요.`}
                 button="다시 하기"
-                onPress={() => start(game.level)}
+                onPress={() => void begin(game.level)}
+                note={board.line}
+                button2="순위 보기"
+                onPress2={board.openBoard}
               />
             )}
           </View>

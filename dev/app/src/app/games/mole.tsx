@@ -9,7 +9,8 @@
  *
  * 코드 위치: 규칙·그리기·조작은 src/games/mole/, 게임 공통 부품은 src/games/shared/
  * 판 크기는 앱 폭(최대 430px)과 남은 높이로 계산한다.
- * 점수는 보여 주기만 하고 저장하지 않는다 (dev/CLAUDE.md 절대 규칙 3). 보상 연결은 [결정 필요].
+ * 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다. 점수는 서버가 다시 계산한다 (shared/use_board_play.ts).
+ *   점수로 도장·포인트를 주지 않는다 (dev/CLAUDE.md 절대 규칙 3).
  * [창작] 이름 후보 ① 쏙쏙 하랑이 ② 하랑이 두더지잡기, 팀 결정 전.
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -22,6 +23,7 @@ import { MoleBoard } from '../../games/mole/board';
 import { moleKeys } from '../../games/mole/controls';
 import { BOARD, BONUS_SCORE, NORMAL_SCORE, secondsLeft } from '../../games/mole/engine';
 import { useMole } from '../../games/mole/use_mole';
+import { useBoardPlay } from '../../games/shared/use_board_play';
 import { GameCover } from '../../games/shared/game_cover';
 import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
@@ -40,7 +42,14 @@ export default function MoleScreen() {
   const placeName = place ? stations[place]?.name : undefined;
   const bg = placeBackground(place);
 
-  const { game, status, whackAt, start, togglePause, pause } = useMole();
+  const { game, status, whackAt, start, togglePause, pause, record } = useMole();
+  // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산)
+  const board = useBoardPlay('mole', place, status === 'over', record);
+  const { begin: beginBoard, busy } = board;
+  const begin = useCallback(async () => {
+    if (busy) return;
+    start(await beginBoard('default'));
+  }, [busy, beginBoard, start]);
   const keys = useMemo(() => moleKeys(whackAt, togglePause), [whackAt, togglePause]);
   useGameKeys(keys, status === 'playing' || status === 'paused');
   // 다른 화면으로 가면 멈춘다
@@ -89,7 +98,10 @@ export default function MoleScreen() {
                   : undefined
             }
             button={status === 'paused' ? '계속하기' : status === 'over' ? '다시 하기' : '시작하기'}
-            onPress={status === 'paused' ? togglePause : start}
+            onPress={status === 'paused' ? togglePause : begin}
+            note={status === 'over' ? board.line : busy ? board.line : null}
+            button2={status === 'paused' ? undefined : '순위 보기'}
+            onPress2={board.openBoard}
           />
         )}
       </View>

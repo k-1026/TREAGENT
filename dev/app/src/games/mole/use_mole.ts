@@ -6,29 +6,15 @@
  * 쓰는 곳: src/app/games/mole.tsx
  */
 import { useCallback, useEffect, useReducer } from 'react';
-import { Game, newGame, tick, TICK_MS, whack } from './engine';
+import { toArrays } from '../shared/play_record';
+import { localSeed } from '../shared/seeded_rand';
+import { TICK_MS } from './engine';
+import { initMole, moleReducer } from './play';
 
-export type Status = 'ready' | 'playing' | 'paused' | 'over';
-type State = { game: Game; status: Status };
-type Action = { type: 'start' } | { type: 'tick' } | { type: 'whack'; i: number } | { type: 'togglePause' } | { type: 'pause' };
-
-function reducer(s: State, a: Action): State {
-  if (a.type === 'start') return { game: newGame(), status: 'playing' };
-  if (a.type === 'togglePause') {
-    if (s.status === 'playing') return { ...s, status: 'paused' };
-    if (s.status === 'paused') return { ...s, status: 'playing' };
-    return s;
-  }
-  if (a.type === 'pause') return s.status === 'playing' ? { ...s, status: 'paused' } : s;
-  if (s.status !== 'playing') return s; // 멈춤·끝에서는 누르기를 무시한다
-
-  const game = a.type === 'tick' ? tick(s.game, TICK_MS) : whack(s.game, a.i);
-  if (game === s.game) return s;
-  return { game, status: game.over ? 'over' : 'playing' };
-}
+export type { Status } from './play';
 
 export function useMole() {
-  const [{ game, status }, dispatch] = useReducer(reducer, undefined, () => ({ game: newGame(), status: 'ready' as Status }));
+  const [{ game, status, rec }, dispatch] = useReducer(moleReducer, undefined, () => initMole(localSeed()));
 
   useEffect(() => {
     if (status !== 'playing') return;
@@ -37,9 +23,11 @@ export function useMole() {
   }, [status]);
 
   const whackAt = useCallback((i: number) => dispatch({ type: 'whack', i }), []);
-  const start = useCallback(() => dispatch({ type: 'start' }), []);
+  // seed: 서버가 준 씨앗 (서버에 닿지 못하면 localSeed). 상태 바꾸기와 한 수 기록은 play.ts
+  const start = useCallback((seed: number) => dispatch({ type: 'start', seed }), []);
+  const record = useCallback(() => toArrays(rec), [rec]);
   const togglePause = useCallback(() => dispatch({ type: 'togglePause' }), []);
   const pause = useCallback(() => dispatch({ type: 'pause' }), []);
 
-  return { game, status, whackAt, start, togglePause, pause };
+  return { game, status, whackAt, start, togglePause, pause, record };
 }

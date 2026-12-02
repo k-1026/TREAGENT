@@ -13,7 +13,7 @@
  *
  * 코드 위치: 규칙·그리기·조작·시간 흐름은 src/games/solitaire/, 게임 공통 부품은 src/games/shared/
  * 판 크기는 판 자리의 실제 크기(onLayout)로 계산한다. 배경은 ?place= 사진, 없으면 단색.
- * 시간·이동 수·힌트 수는 보여 주기만 하고 저장하지 않는다 (dev/CLAUDE.md 절대 규칙 3). 보상과 연결할지는 [결정 필요].
+ * 시간·이동 수·힌트 수는 앱이 저장하지 않는다. 순위표 기록은 서버가 한 수 목록으로 다시 계산하고, 보상과는 잇지 않는다 (dev/CLAUDE.md 절대 규칙 3).
  * [창작] 이름 후보 ① 하랑이 카드 쌓기 ② 하랑이 솔리테어 — 2026-12-02 사용자가 ①을 골랐다 (팀 확인 전). 문구는 모두 [임시 문구].
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -33,6 +33,9 @@ import { WinEffect } from '../../games/solitaire/win_effect';
 import { MODES, modeName } from '../../games/solitaire/modes';
 import { spiderDealBlocked } from '../../games/solitaire/spider';
 import { useSolitaire } from '../../games/solitaire/use_solitaire';
+import { useBoardPlay } from '../../games/shared/use_board_play';
+import { solitaireModeKey } from '../../games/shared/play_codes';
+import type { Mode } from '../../games/solitaire/engine';
 import { COLOR, pxBox } from '../../lib/theme';
 
 const SOLITAIRE_TITLE = '하랑이 카드 쌓기'; // [창작] 팀 결정 전
@@ -52,7 +55,18 @@ export default function SolitaireScreen() {
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
-  const { game, status, seconds, laughing, start, tap, drop, hint, autoFinish, canAuto, undo, togglePause, pause, chooseAgain } = useSolitaire();
+  const { game, status, seconds, laughing, start, tap, drop, hint, autoFinish, canAuto, undo, togglePause, pause, chooseAgain, record } = useSolitaire();
+  // 순위표: 시작할 때 서버 씨앗을 받고, 다 모으면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 모드마다 시간이 짧은 순).
+  // 막혀도 되돌리기로 이어 할 수 있어서, 다 모았을 때만 보낸다
+  const board = useBoardPlay('solitaire', place, status === 'won', record);
+  const { begin: beginBoard, busy } = board;
+  const begin = useCallback(
+    async (mode: Mode, option: number) => {
+      if (busy) return;
+      start(mode, option, await beginBoard(solitaireModeKey(mode, option)));
+    },
+    [busy, beginBoard, start],
+  );
   const controls = useMemo(() => ({ hint, autoFinish, undo, togglePause, chooseAgain }), [hint, autoFinish, undo, togglePause, chooseAgain]);
   const keys = useMemo(() => solitaireKeys(controls), [controls]);
   useGameKeys(keys, status !== 'choose', false);
@@ -84,6 +98,10 @@ export default function SolitaireScreen() {
               <HaraFace size={56} mood="normal" />
             </View>
             <Text style={styles.panelTitle}>어떤 판으로 할까요?</Text>
+            {busy ? <Text style={styles.modeRule}>{board.line}</Text> : null}
+            <Pressable accessibilityRole="button" onPress={board.openBoard} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>
+              <Text style={[styles.btnText, { color: COLOR.ink }]}>순위 보기</Text>
+            </Pressable>
           </View>
           {MODES.map((m) => (
             <View key={m.mode} style={[pxBox(), styles.mode]}>
@@ -95,7 +113,8 @@ export default function SolitaireScreen() {
                     key={o.value}
                     accessibilityRole="button"
                     accessibilityLabel={`${m.name} ${o.label}`}
-                    onPress={() => start(m.mode, o.value)}
+                    onPress={() => void begin(m.mode, o.value)}
+                    disabled={busy}
                     style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
                   >
                     <Text style={styles.btnText}>{o.label}</Text>
@@ -130,12 +149,15 @@ export default function SolitaireScreen() {
                 title="다 모았어요!"
                 sub={`${timeText(seconds)} 걸렸어요. ${game.moves}번 옮겼어요.`}
                 button="다시 하기"
-                onPress={() => start(game.mode, game.option)}
+                onPress={() => void begin(game.mode, game.option)}
+                note={board.line}
+                button2="순위 보기"
+                onPress2={board.openBoard}
               />
             )}
             {status === 'won' && <WinEffect />}
             {status === 'stuck' && (
-              <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => start(game.mode, game.option)} />
+              <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => void begin(game.mode, game.option)} />
             )}
           </View>
 
