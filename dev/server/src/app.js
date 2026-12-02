@@ -19,7 +19,7 @@ import { createRouteCache } from './ai/route_cache.js';
 import { createLlmFromEnv } from './ai/gemini_llm.js';
 import { createPlaceLoader, createPgQuery } from './places/load_places.js';
 import { createStoryLoader } from './places/load_stories.js';
-import { createPlaceWebSearch, createAreaWebSearch } from './search/tavily.js';
+import { createPlaceWebSearch, createAreaWebSearch, createTopicWebSearch } from './search/tavily.js';
 import { createCoursesRouter } from './routes/courses.js';
 import { createCourseLoader } from './courses/load_courses.js';
 import { createWalkRouter } from './routes/walk.js';
@@ -139,7 +139,7 @@ export function createApp({
     process.env.AGENT_TALK === 'on'
       ? createOrchestrator({
           model: createOrchestratorModel(aiPool),
-          runners: createRunners({ agents, stores: gameStores, weatherService, composeRoute, profileStore, harangiLine }),
+          runners: createRunners({ agents, stores: gameStores, weatherService, composeRoute, profileStore, harangiLine, topicSearch: process.env.TAVILY_API_KEY ? createTopicWebSearch() : null }),
         })
       : null;
   tokenVerifier = tokenVerifier === undefined ? createTokenVerifierFromEnv() : tokenVerifier;

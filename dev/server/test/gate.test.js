@@ -18,9 +18,9 @@ test('출구: 날짜 같은 객체는 건드리지 않는다', async () => {
   } finally { await s.close(); }
 });
 
-test('출구: 좌표처럼 보이는 숫자는 지우고, 너무 긴 글은 자른다', () => {
+test('출구: 좌표처럼 보이는 숫자는 지우고, 긴 글은 자르지 않는다', () => {
   assert.equal(checkOut('지금 35.871234, 128.601234 근처예요.'), '지금 (위치 숨김), (위치 숨김) 근처예요.');
-  assert.equal(checkOut('가'.repeat(900)).length, 600);
+  assert.equal(checkOut('가'.repeat(3000)).length, 3000); // 길이는 자르지 않는다 (2026-12-02)
   assert.equal(checkOut('운영은 09:00~18:00이에요.'), '운영은 09:00~18:00이에요.'); // 시각은 그대로
 });
 

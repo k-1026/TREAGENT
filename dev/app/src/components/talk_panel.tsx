@@ -51,24 +51,27 @@ function StepLine({ s }: { s: ThinkStep }) {
   );
 }
 
-// 하는 중: "지금 하는 일 · 12초"와 지금까지의 단계 (서버가 보낸 단계만)
+// 하는 중: 끝난 뒤와 같은 "생각 과정" 토글을 질문하자마자 펼친 채로 보인다 (사용자 요청 2026-12-02).
+//   머리줄: "생각 과정 N단계 · 12초 ▾", 아래에 지금 하는 일과 지금까지의 단계 (서버가 보낸 단계만). 누르면 접힌다.
 //   지금 하는 일은 서버가 하고 있는 단계, 없으면 화면이 begin(task)에 넘긴 일이다.
 function ThinkingBubble({ thinking }: { thinking: Thinking }) {
   const [now, setNow] = useState(() => Date.now());
+  const [open, setOpen] = useState(true);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
   const sec = Math.max(0, Math.floor((now - thinking.startedAt) / 1000));
   return (
-    <View style={[styles.bubble, styles.bubbleHara, { gap: 5, maxWidth: 300 }]}>
+    <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityLabel="생각 과정 접기·펼치기" style={[styles.thought, { gap: 5 }]}>
       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-        <ActivityIndicator size="small" color={COLOR.red} />
-        <Text style={[styles.bubbleText, { fontWeight: '800', flexShrink: 1 }]}>{`${currentTask(thinking)} · ${sec}초`}</Text>
+        <ActivityIndicator size="small" color={COLOR.red} style={{ width: 14, height: 14 }} />
+        <Text style={styles.thoughtHead}>{`생각 과정 ${thinking.steps.length}단계 · ${sec}초 ${open ? '▾' : '▸'}`}</Text>
       </View>
-      {thinking.steps.length === 0 && sec >= 3 ? <Text style={styles.stepText}>단계 정보 없이 결과를 기다리는 중이에요</Text> : null}
-      {thinking.steps.map((s, i) => <StepLine key={`${s.key}-${i}`} s={s} />)}
-    </View>
+      {open ? <Text style={[styles.stepText, { color: COLOR.ink }]}>{currentTask(thinking)}</Text> : null}
+      {open && thinking.steps.length === 0 && sec >= 3 ? <Text style={styles.stepText}>단계 정보 없이 결과를 기다리는 중이에요</Text> : null}
+      {open ? thinking.steps.map((s, i) => <StepLine key={`${s.key}-${i}`} s={s} />) : null}
+    </Pressable>
   );
 }
 

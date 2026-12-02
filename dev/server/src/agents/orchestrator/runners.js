@@ -28,7 +28,8 @@ function courseRoute(r) {
 
 // profileStore: 이용자 프로필(나이대)을 읽는다 { find(userId) }. 없거나 실패하면 나이대 없이 코스를 만든다.
 // harangiLine: 하랑이 "오늘의 길" 브리핑 (있으면 briefing: true일 때 길마다 붙인다). /recommend와 같은 함수.
-export function createRunners({ agents, stores, weatherService, composeRoute = null, profileStore = null, harangiLine = null, now = () => new Date() }) {
+// topicSearch: 대화 중 주제 웹 검색 (search/tavily.js createTopicWebSearch). 없으면 웹 검색 도구는 AGENT_OFF로 답한다.
+export function createRunners({ agents, stores, weatherService, composeRoute = null, profileStore = null, harangiLine = null, topicSearch = null, now = () => new Date() }) {
   const kstDate = () => new Date(now().getTime() + KST_OFFSET_MS).toISOString().slice(0, 10);
   const findPlace = (request, id) => (request.places ?? []).find((p) => p.id === id) ?? null;
   const stampsOf = (request) => stores.stamp.listStamps(request.userKey);
@@ -102,6 +103,21 @@ export function createRunners({ agents, stores, weatherService, composeRoute = n
       const one = findPlace(request, placeId);
       const r = await agents.chat({ question, places: one ? [one] : (request.places ?? []), allPlaces: request.allPlaces ?? request.places ?? [], rulesText: GAME_RULES });
       return ok({ reply: r.reply, kind: r.kind, sources: r.sources ?? [] });
+    },
+
+    // 웹 검색: 지휘자가 정한 검색어로 찾아 결과 글을 돌려준다. AI는 이 글을 근거로 답한다 (근거에 없는 숫자는 답 검증에서 막힌다).
+    //   detail: 생각 과정에 보일 한 줄 (검색어·건수·첫 출처 사이트). 이용자 위치·계정은 쓰지 않는다.
+    async search({ query }) {
+      if (!topicSearch) return fail('AGENT_OFF');
+      const { query: q, results } = await topicSearch(query);
+      const host = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+      const first = results[0] ? host(results[0].url) : '';
+      const detail = results.length > 0 ? `'${q}' · ${results.length}건 · ${first}${results.length > 1 ? ' 외' : ''}` : `'${q}' · 찾은 글 없음`;
+      return {
+        ok: true,
+        data: { query: q, found: results.length, results: results.map((r, i) => ({ id: `W${i + 1}`, official: r.official, text: r.text, url: r.url })) },
+        detail,
+      };
     },
 
     // 일기: 방문 사실은 서버 도장 장부로 정한다.
