@@ -38,7 +38,7 @@ import { solitaireModeKey } from '../../games/shared/play_codes';
 import type { Mode } from '../../games/solitaire/engine';
 import { COLOR, pxBox } from '../../lib/theme';
 
-const SOLITAIRE_TITLE = '하랑이 카드 쌓기'; // [창작] 팀 결정 전
+const SOLITAIRE_TITLE = '혼자 카드놀이'; // [창작] 팀 결정 전
 const PAD = 12;
 const WAVE = require('../../../assets/harangi_sticker_01_wave.png');
 

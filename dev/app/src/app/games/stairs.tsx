@@ -67,7 +67,7 @@ export default function StairsScreen() {
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title="계단 오르기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead title="대프리카 오르기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       <View style={styles.body}>
         <View style={styles.stats}>
           <ScoreBox label="점수" value={game.score} />
@@ -101,7 +101,7 @@ export default function StairsScreen() {
               <StairsBoard game={game} width={boardW} height={boardH} bg={bg} dim={!!placeBg} bgRatio={placeBg ? undefined : STAIRS_BG_RATIO} />
               {status !== 'playing' && (
                 <GameCover
-                  title={status === 'ready' ? '계단 오르기' : status === 'paused' ? '잠깐 쉬어요' : '미끄러졌어요'}
+                  title={status === 'ready' ? '대프리카 오르기' : status === 'paused' ? '잠깐 쉬어요' : '미끄러졌어요'}
                   sub={
                     status === 'over'
                       ? `점수 ${game.score} · 최고 ${best}`

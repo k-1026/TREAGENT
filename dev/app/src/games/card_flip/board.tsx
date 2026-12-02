@@ -18,7 +18,19 @@ const HALF_FLIP_MS = 60; // 접기·펴기 각각. 한 번 뒤집는 데 0.12초
 export const CARD_GAP = 8;
 export const CARD_RATIO = 4 / 3; // 카드 세로 / 가로
 
-export function CardBoard({ game, cardW, cardH, onFlip }: { game: Game; cardW: number; cardH: number; onFlip: (index: number) => void }) {
+export function CardBoard({
+  game,
+  cardW,
+  cardH,
+  revealAll,
+  onFlip,
+}: {
+  game: Game;
+  cardW: number;
+  cardH: number;
+  revealAll: boolean; // 판 시작 직후 모든 카드를 보여 줄 때
+  onFlip: (index: number) => void;
+}) {
   const { cols } = BOARD_SIZES[game.size];
   return (
     <View style={[styles.grid, { width: cardW * cols + CARD_GAP * (cols - 1) }]}>
@@ -31,7 +43,7 @@ export function CardBoard({ game, cardW, cardH, onFlip }: { game: Game; cardW: n
             index={i}
             width={cardW}
             height={cardH}
-            faceUp={isFaceUp(game, i)}
+            faceUp={revealAll || isFaceUp(game, i)}
             matched={game.matched.includes(card.itemId)}
             image={item.image}
             label={item.name}

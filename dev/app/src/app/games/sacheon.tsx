@@ -33,7 +33,7 @@ import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
 
-const SACHEON_TITLE = '하랑이 사천성'; // [창작] 팀 결정 전
+const SACHEON_TITLE = '대프리카 사천성'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
 const BAR_H = 64; // 남은 타일·시간·힌트·하랑이 줄
 const CONTROLS_H = 60; // 아래 버튼 줄

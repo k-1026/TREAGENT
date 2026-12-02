@@ -25,16 +25,16 @@ type GameItem = { id: string; name: string; desc: string; ready: boolean; icon?:
 
 // 순서 = 목록에 보이는 순서. 2026-12-02 사용자 요청으로 계단 오르기를 맨 앞에 둔다 (팀 확인 전)
 export const GAMES: GameItem[] = [
-  { id: 'stairs', name: '계단 오르기', desc: '다음 계단 쪽을 눌러 하랑이와 올라요', ready: true, icon: require('../../../assets/games/game_icon_stairs_v1.png') },
+  { id: 'stairs', name: '대프리카 오르기', desc: '다음 계단 쪽을 눌러 하랑이와 올라요', ready: true, icon: require('../../../assets/games/game_icon_stairs_v1.png') },
   { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true, icon: require('../../../assets/games/game_icon_tetris_v1.png') },
-  { id: 'mole', name: '쏙쏙 하랑이', desc: '구멍에서 나온 하랑이를 눌러요', ready: true, icon: require('../../../assets/games/game_icon_mole_v1.png') },
+  { id: 'mole', name: '하랑이 숨바꼭질', desc: '구멍에서 나온 하랑이를 눌러요', ready: true, icon: require('../../../assets/games/game_icon_mole_v1.png') },
   // [창작] 이름 후보 ① 하랑이 사천성 ② 길 잇는 하랑이, 설명 후보 ① 같은 그림을 두 번까지 꺾어 이어요 ② 길이 닿는 같은 그림을 찾아 지워요 — 팀 결정 전이라 ①로 둔다
-  { id: 'sacheon', name: '하랑이 사천성', desc: '같은 그림을 두 번까지 꺾어 이어요', ready: true, icon: require('../../../assets/games/game_icon_sacheon_v1.png') },
+  { id: 'sacheon', name: '대프리카 사천성', desc: '같은 그림을 두 번까지 꺾어 이어요', ready: true, icon: require('../../../assets/games/game_icon_sacheon_v1.png') },
   // [창작] 이름 후보 ① 카드 뒤집기 ② 하랑이 짝맞추기, 설명 후보 ① 같은 그림 두 장을 찾아요 ② 하랑이 카드를 뒤집어 짝을 맞춰요 — 팀 결정 전이라 ①로 둔다
-  { id: 'card_flip', name: '카드 뒤집기', desc: '같은 그림 두 장을 찾아요', ready: true, icon: require('../../../assets/games/game_icon_card_flip_v1.png') },
+  { id: 'card_flip', name: '대프리카 창고 정리', desc: '같은 그림 두 장을 찾아요', ready: true, icon: require('../../../assets/games/game_icon_card_flip_v1.png') },
   // [창작] 이름 후보 ① 하랑이 카드 쌓기 ② 하랑이 솔리테어, 설명 후보 ① 카드를 차례대로 모아요 ② 하랑이와 카드를 한 줄씩 정리해요
   //   — 2026-12-02 사용자가 ①을 골랐다 (팀 확인 전).
-  { id: 'solitaire', name: '하랑이 카드 쌓기', desc: '카드를 차례대로 모아요', ready: true, icon: require('../../../assets/games/game_icon_solitaire_v1.png') },
+  { id: 'solitaire', name: '혼자 카드놀이', desc: '카드를 차례대로 모아요', ready: true, icon: require('../../../assets/games/game_icon_solitaire_v1.png') },
 ];
 
 // 주머니에서 들어오므로, 기록이 없으면(주소로 바로 연 경우) 주머니로 보낸다

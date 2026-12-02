@@ -13,7 +13,7 @@
  *
  * 쓰는 곳: src/app/games/card_flip.tsx
  */
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import { usePlayClock } from '../shared/play_clock';
 import { toArrays } from '../shared/play_record';
 import { BoardSize, isDone, isMismatch } from './engine';
@@ -22,6 +22,7 @@ import { CARD_FLIP_EMPTY, cardFlipReducer } from './play';
 
 const MISMATCH_MS = 400; // 틀린 두 장을 보여 주는 시간. 0.4초보다 짧으면 그림을 보기 어렵다. 서버(play_codes.ts CARD_FLIP.mismatchMs)와 같은 값
 const LAUGH_MS = 900; // 짝을 찾으면 하랑이가 웃는 시간
+const PEEK_MS = 3000; // 판을 시작할 때 모든 카드를 먼저 보여 주는 시간. 이 동안은 뒤집을 수 없고 시간도 재지 않는다
 
 export type Status = 'choose' | 'playing' | 'done';
 
@@ -29,7 +30,15 @@ export type Status = 'choose' | 'playing' | 'done';
 export function useCardFlip() {
   const [{ game, laugh, rec }, dispatch] = useReducer(cardFlipReducer, CARD_FLIP_EMPTY);
   const status: Status = !game ? 'choose' : isDone(game) ? 'done' : 'playing';
-  const clock = usePlayClock(status === 'playing');
+  const [peeking, setPeeking] = useState(false);
+  const clock = usePlayClock(status === 'playing' && !peeking);
+
+  // 시작할 때 모든 카드를 잠깐 보여 준 뒤 덮고 게임을 시작한다
+  useEffect(() => {
+    if (!peeking) return;
+    const t = setTimeout(() => setPeeking(false), PEEK_MS);
+    return () => clearTimeout(t);
+  }, [peeking]);
 
   // 틀린 두 장이 열려 있으면 잠깐 뒤에 덮는다
   const mismatch = game ? isMismatch(game) : false;
@@ -52,13 +61,23 @@ export function useCardFlip() {
   const start = useCallback(
     (size: BoardSize, seed: number) => {
       reset();
+      setPeeking(true);
       dispatch({ type: 'start', size, seed, itemIds: ITEM_IDS });
     },
     [reset],
   );
-  const flipCard = useCallback((index: number) => dispatch({ type: 'flip', index, t: now() }), [now]);
+  const flipCard = useCallback(
+    (index: number) => {
+      if (peeking) return;
+      dispatch({ type: 'flip', index, t: now() });
+    },
+    [now, peeking],
+  );
   const record = useCallback(() => toArrays(rec), [rec]);
-  const chooseAgain = useCallback(() => dispatch({ type: 'choose' }), []);
+  const chooseAgain = useCallback(() => {
+    setPeeking(false);
+    dispatch({ type: 'choose' });
+  }, []);
 
-  return { game, status, laughing: laugh || status === 'done', start, flip: flipCard, chooseAgain, record };
+  return { game, status, peeking, laughing: laugh || status === 'done', start, flip: flipCard, chooseAgain, record };
 }
