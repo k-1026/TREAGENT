@@ -79,30 +79,40 @@ export default function SacheonScreen() {
   }
 
   const body = (
-    <View style={[styles.body, CONTENT]}>
+    <View style={[styles.body, CONTENT, !game && styles.bodyCenter]}>
       {!game ? (
-        // 1) 단계 고르기 (버튼이 두 개라 GameCover 대신 같은 모양의 상자를 쓴다)
+        // 1) 단계 고르기 (버튼이 두 개라 GameCover 대신 같은 모양의 상자를 쓴다. 카드 뒤집기 판 고르기와 같은 모양)
         <View style={[pxBox(), styles.panel]}>
           <View style={{ alignSelf: 'center' }}>
-            <HaraFace size={56} mood="normal" />
+            <HaraFace size={64} mood="normal" />
           </View>
           <Text style={styles.panelTitle}>단계를 골라요</Text>
           <Text style={styles.panelSub}>같은 그림 두 개를 이어서 지워요. 길은 두 번까지 꺾을 수 있어요.</Text>
-          {(Object.keys(LEVELS) as Level[]).map((key) => (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              onPress={() => void begin(key)}
-              disabled={busy}
-              style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={styles.btnText}>{LEVELS[key].label}</Text>
-            </Pressable>
-          ))}
-          {busy ? <Text style={styles.panelSub}>{board.line}</Text> : null}
           <Pressable accessibilityRole="button" onPress={board.openBoard} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>
             <Text style={[styles.btnText, { color: COLOR.ink }]}>순위 보기</Text>
           </Pressable>
+          {/* 단계: 정사각형 상자 두 개 */}
+          <View style={styles.sizeRow}>
+            {(Object.keys(LEVELS) as Level[]).map((key) => {
+              const [name, rest] = LEVELS[key].label.split(' · '); // '쉬움 · 6×6 (9종)' → '쉬움', '6×6 (9종)'
+              const [grid, kinds] = rest.split(' '); // '6×6', '(9종)'
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={LEVELS[key].label}
+                  onPress={() => void begin(key)}
+                  disabled={busy}
+                  style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.sizeBox, pressed && { opacity: 0.85 }]}
+                >
+                  <Text style={styles.sizeGrid}>{name}</Text>
+                  <Text style={styles.sizePairs}>{grid}</Text>
+                  <Text style={styles.sizePairs}>{kinds.replace(/[()]/g, '')}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {busy ? <Text style={styles.panelSub}>{board.line}</Text> : null}
         </View>
       ) : (
         <>
@@ -159,11 +169,16 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
   bg: { flex: 1 },
   body: { flex: 1, padding: PAD, alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 320, padding: 18, gap: 12, alignItems: 'stretch' },
-  panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  panelSub: { fontSize: 13, lineHeight: 19, color: COLOR.muted, textAlign: 'center' },
+  bodyCenter: { justifyContent: 'center' }, // 단계 고르기 상자를 화면 세로 가운데에
+  panel: { width: '100%', maxWidth: 360, padding: 22, gap: 14, alignItems: 'stretch' },
+  panelTitle: { fontSize: 20, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
+  panelSub: { fontSize: 14, lineHeight: 20, color: COLOR.muted, textAlign: 'center' },
   btn: { paddingVertical: 12, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
+  sizeRow: { flexDirection: 'row', gap: 12 },
+  sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
+  sizePairs: { fontSize: 16, fontWeight: '700', color: COLOR.paper },
   bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
   face: { width: 52, marginLeft: 'auto', borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
   boardWrap: { borderRadius: 6 },
