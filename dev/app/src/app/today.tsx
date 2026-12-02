@@ -2,6 +2,7 @@
 //   하랑이가 묻고 → 칩을 누르거나 직접 적어 답한다: (시작 위치) → 테마 → 동행 → 길 3개 → 고른 길 브리핑 → [이 길로 갈래] → 여행 지도
 //   시작 위치도 대화로 고른다: 위치가 없으면 먼저 묻고(현재 위치 / 중구), 있으면 테마 칩 옆의 [시작 위치 바꾸기]로 바꾼다. 좌표는 메모리(place_context)에만 둔다.
 //   친구와 함께(5-2-1): 방장은 코드를 만들고 후보 길을 골라 출발한다. 팀원은 코드로 들어와 방장이 고른 길을 보고, 출발하면 여행 지도로 간다.
+//   ?only=place 로 열면(내 정보·날씨·홈·코스 화면의 [지역 바꾸기]) 시작 위치만 묻고, 고른 뒤 [돌아갈래] 또는 [이 위치로 길 고르기]를 낸다 (설계 v3).
 //   ?team=1 로 열면(위치 화면의 [친구와 함께]) 테마를 고른 뒤 바로 친구와 함께로 간다.
 //   칩도 서버 지휘자(/agents/talk)를 거친다: 길 3개는 테마 코스 도구를 칩 명령(command, AI가 고르지 않음)으로 부른다. 적은 말은 AI가 도구를 고른다.
 //   지휘자가 꺼져 있으면 길은 /recommend로 받는다. 팀은 에이전트가 아닌 팀 기능(/parties)을 그대로 쓴다.
@@ -31,6 +32,7 @@ import {
 import { line } from '../lib/talk_lines';
 import { COLOR, pxBox } from '../lib/theme';
 import { useToday } from '../lib/today_context';
+import { useKeyboardInset } from '../lib/use_keyboard_inset';
 import { PartyEvent, useChatParty } from '../lib/use_chat_party';
 import { currentTask, useThinking } from '../lib/use_thinking';
 import type { OnStep } from '../lib/agents_api';
@@ -45,7 +47,7 @@ const companionLabel = (c: string) => COMPANION_OPTIONS.find((o) => o.value === 
 const placeLabel = (p: NonNullable<PickedPlace>) => (p.kind === 'gps' ? '지금 위치' : (findDistrict(p.code)?.name ?? '고른 동네'));
 
 const CHIP_TITLE: Partial<Record<Step, string>> = {
-  start: '어디서 시작할까요', theme: '테마 고르기', companion: '누구와 가요?', routes: '어느 길로 갈까요', brief: '이 길로 갈까요', empty: '어떻게 할까요',
+  start: '어디서 시작할까요', placed: '다음은 어떻게 할까요', theme: '테마 고르기', companion: '누구와 가요?', routes: '어느 길로 갈까요', brief: '이 길로 갈까요', empty: '어떻게 할까요',
   friends: '함께 가는 방법', code: '초대 코드를 아래 칸에 적어 주세요', lobby: '팀 대기실', candidates: '팀 길 고르기',
   pbrief: '이 길을 팀 길로 할까요', chosen: '출발할까요', waiting: '방장을 기다려요', ready: '출발했어요', expired: '처음으로',
 };
@@ -55,11 +57,20 @@ export default function TodayScreen() {
   const today = useToday();
   const { profile } = useProfile();
   const ageGroup = profile?.ageGroup; // 처음 만날 때 정한 나이대를 서버에서 불러온다
-  const params = useLocalSearchParams<{ team?: string }>();
+  const params = useLocalSearchParams<{ team?: string; only?: string }>();
   const teamMode = params.team === '1';
+  // 시작 위치만 바꾸러 왔는가. [이 위치로 길 고르기]를 누르면 보통 대화로 이어진다.
+  const [placeOnly, setPlaceOnly] = useState(params.only === 'place');
 
   // 처음 대화: 팀에 들어가 있으면 이어서(방장은 대기실, 팀원은 기다리기), 아니면 테마부터
+  // 키보드: 앱은 키보드 높이만큼 올리고, 웹은 가려진 높이만큼 아래 여백을 준다 (lib/use_keyboard_inset.ts)
+  const kb = useKeyboardInset();
+
   const [first] = useState<{ step: Step; messages: TalkMessage[] }>(() => {
+    if (placeOnly) {
+      const text = place ? line('placeAsk', { place: placeLabel(place) }) : line('startAsk');
+      return { step: 'start', messages: [{ id: 1, who: 'hara', text }] };
+    }
     const p = today.party;
     if (p?.role === 'host') return { step: 'lobby', messages: [{ id: 1, who: 'hara', text: line('lobby'), card: { type: 'party' } }] };
     if (p) return { step: 'waiting', messages: [{ id: 1, who: 'hara', text: line('joinedMe'), card: { type: 'party' } }] };
@@ -139,10 +150,16 @@ export default function TodayScreen() {
   };
   const startAt = (p: NonNullable<PickedPlace>) => {
     setPlace(p);
+    if (placeOnly) {
+      say(line('placeDone', { place: placeLabel(p) }));
+      setStep('placed');
+      return;
+    }
     say(line('startSet', { place: placeLabel(p) }));
     say(line('hello'));
     setStep('theme');
   };
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const startJung = () => {
     const d = findDistrict('jung');
     if (d?.center) startAt({ kind: 'district', code: d.code, ...d.center });
@@ -371,7 +388,12 @@ export default function TodayScreen() {
   // ---- 고를 말 ----
   const choices: TalkChoice[] = isPartyStep(step)
     ? partyChoices(step, { routeCount: team.candidates?.routes.length ?? 0, routeChosen: info?.routeChosen })
-    : [...(step === 'start' ? locationChoices(locIssue) : []), ...todayChoices(step, { themes: THEME_OPTIONS, companions: COMPANION_OPTIONS, routeCount: routes.length, teamMode })];
+    : [
+      ...(step === 'start' ? locationChoices(locIssue) : []),
+      ...todayChoices(step, { themes: THEME_OPTIONS, companions: COMPANION_OPTIONS, routeCount: routes.length, teamMode }),
+      // 위치만 바꾸러 왔고 이미 위치가 있으면 그대로 두고 돌아갈 수 있다
+      ...(step === 'start' && placeOnly && place ? [{ id: 'place:done', label: '그대로 둘래 ›', match: /그대로|됐어|돌아/ }] : []),
+    ];
 
   const handle = (id: string) => {
     if (id.startsWith('theme:')) {
@@ -396,6 +418,12 @@ export default function TodayScreen() {
       case 'start:jung': startJung(); return;
       case 'start:other': say(line('startOther')); return;
       case 'move': askStart(); return;
+      case 'place:done': leave(); return;
+      case 'place:walk':
+        setPlaceOnly(false);
+        say(line('hello'));
+        setStep('theme');
+        return;
       case 'code': askCode(); return;
       case 'companion:solo': void search('solo'); return;
       case 'companion:kids': void search('kids'); return;
@@ -513,6 +541,7 @@ export default function TodayScreen() {
   const NOW: Record<Step, [string, string]> = {
     start: ['출발', '시작 위치를 기다리는 중'],
     locating: ['출발', '내 위치를 읽는 중'],
+    placed: ['출발', place ? `${placeLabel(place)} 기준` : '시작 위치를 정했어요'],
     theme: ['테마', '테마를 기다리는 중'],
     companion: ['동행', '동행을 기다리는 중'],
     searching: ['길 고르기', '길 3개를 고르는 중'],
@@ -536,8 +565,8 @@ export default function TodayScreen() {
   const nowText = doing ?? baseText;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScreenHead title="오늘의 길" sub="하랑이와 대화하며 골라요" backLabel="‹ 뒤로" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream, paddingBottom: kb.open ? kb.inset : 0 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <ScreenHead title={placeOnly ? '시작 위치' : '오늘의 길'} sub={placeOnly ? '하랑이에게 어디서 걸을지 알려 줘요' : '하랑이와 대화하며 골라요'} backLabel="‹ 뒤로" onBack={leave} />
       <NowLine stage={stage} text={nowText} working={busy || step === 'searching' || (loadingMore && step === 'routes')} />
       <View style={[CONTENT, { flex: 1 }]}>
         <TalkLog messages={messages} renderCard={renderCard} busy={busy} thinking={think.thinking} />

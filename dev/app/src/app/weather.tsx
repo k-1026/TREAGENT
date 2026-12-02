@@ -63,7 +63,7 @@ export default function WeatherScreen() {
           </View>
         </WxCard>
 
-        <WxButton label="지역 바꾸기" primary onPress={() => router.push('/location_setting')} />
+        <WxButton label="지역 바꾸기" primary onPress={() => router.push({ pathname: '/today', params: { only: 'place' } })} />
       </ScrollView>
     </View>
   );

@@ -93,7 +93,7 @@ function go(target: HomeGo | undefined) {
   if (!target) return; // 누르는 곳이 없는 안내 문구
   if (target === 'today') router.push('/today');
   else if (target === 'courses') router.push('/courses');
-  else if (target === 'region') router.push('/location_setting');
+  else if (target === 'region') router.push({ pathname: '/today', params: { only: 'place' } });
   else if (target === 'reroute') router.push('/reroute');
   else soon('이어하기'); // travel: 진행 중인 여행이 저장되지 않아 아직 이어 갈 수 없다
 }
