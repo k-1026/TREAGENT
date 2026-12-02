@@ -6,7 +6,8 @@
  * 쓰는 곳: 홈 화면(app/index.tsx), 장부(app/ledger.tsx)
  */
 import { router } from 'expo-router';
-import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './app_text';
 import { COLOR } from '../lib/theme';
 
 type TabKey = 'home' | 'ledger' | 'me';
@@ -27,7 +28,7 @@ export function BottomTab({ current }: { current: TabKey }) {
         return (
           <Pressable key={t.key} onPress={on ? undefined : t.go} style={styles.button} accessibilityState={{ selected: on }}>
             <Image source={t.icon} style={styles.icon} tintColor={color} resizeMode="contain" />
-            <Text style={[styles.label, { color }]}>{t.label}</Text>
+            <Text style={[styles.label, { color }]} maxFontSizeMultiplier={1.2}>{t.label}</Text>
           </Pressable>
         );
       })}

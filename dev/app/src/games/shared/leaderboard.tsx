@@ -7,7 +7,8 @@
  * 문구는 [임시 문구] (창작, 팀 확인 전).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { Board, BoardRow, fetchBoard, Period } from '../../lib/games_api';
 import { COLOR, pxBox } from '../../lib/theme';
 import { recordText } from './board_labels';

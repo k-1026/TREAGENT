@@ -17,7 +17,8 @@
  * 하랑이는 제안만 한다. 이용자가 고르기 전에는 경로가 바뀌지 않고, 도장과 방문 기록은 그대로 남는다.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { WxButton } from '../components/weather_ui';

@@ -14,7 +14,8 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ImageBackground, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -81,7 +82,7 @@ export default function TetrisScreen() {
         <ScoreBox label="줄" value={game.lines} />
         <ScoreBox label="레벨" value={game.level} />
         <View style={[pxBox(), styles.next]}>
-          <Text style={styles.nextLabel}>다음</Text>
+          <Text style={styles.nextLabel} maxFontSizeMultiplier={1.15}>다음</Text>
           <NextPiece type={game.next} cellSize={12} laughing={laughing} />
         </View>
         <Pressable

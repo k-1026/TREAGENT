@@ -13,7 +13,8 @@
  *    앱 전체 빨강(COLOR.red)은 팀 결정 전까지 그대로 둔다.
  */
 import { ReactNode, useState } from 'react';
-import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, ScrollView, StyleSheet, TextInput, TextInputProps, View } from 'react-native';
+import { Text } from './app_text';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import { CONTENT } from './phone_column';
 
@@ -169,9 +170,18 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
 
   // 위쪽 헤더 (목업 .art: 높이 190, 주황 바탕, 아래 잉크색 선)
-  art: { height: 190, backgroundColor: COLOR.beam, borderBottomWidth: 3, borderBottomColor: COLOR.ink },
-  artBook: { position: 'absolute', top: 40, left: 0, right: 0, alignItems: 'center' },
-  artTitleBox: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
+  // 그림과 제목을 위에서 아래로 차례로 쌓는다. 글자 크기를 키우면 헤더가 같이 길어져서 제목이 그림 위로 올라가지 않는다.
+  art: {
+    minHeight: 190,
+    paddingTop: 40,
+    paddingBottom: 14,
+    justifyContent: 'space-between',
+    backgroundColor: COLOR.beam,
+    borderBottomWidth: 3,
+    borderBottomColor: COLOR.ink,
+  },
+  artBook: { alignItems: 'center' },
+  artTitleBox: { alignItems: 'center', paddingHorizontal: 16, marginTop: 4 },
   artTitle: {
     color: '#fff',
     fontSize: 20,

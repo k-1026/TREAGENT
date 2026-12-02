@@ -31,7 +31,8 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FontScaleCap, Text } from '../components/app_text';
 import { BottomTab } from '../components/bottom_tab';
 import { DevStatePanel } from '../components/dev_state_panel';
 import { APP_MAX_WIDTH } from '../components/phone_column';
@@ -102,8 +103,12 @@ export default function HomeScreen() {
   const { profile } = useProfile();
   const name = displayName(profile);
   const { width: winWidth, height: winHeight } = useWindowDimensions();
-  const k = Math.min(winWidth, APP_MAX_WIDTH) / 390; // 목업 좌표 → 화면 좌표 배율
-  const winSceneW = Math.min(winWidth, APP_MAX_WIDTH); // 장면(방) 폭 px
+  // 목업 좌표 → 화면 좌표 배율. 폰은 화면 폭에 맞춘다.
+  // 넓은 기기(폴더블·태블릿, 가로 화면)는 장면이 화면 높이의 절반을 넘지 않게 줄이고 가운데에 둔다 (2026-12-03 사용자 요청)
+  const fullW = Math.min(winWidth, APP_MAX_WIDTH);
+  const k = Math.min(fullW / 390, (winHeight * 0.5) / 316);
+  const winSceneW = 390 * k; // 장면(방) 폭 px
+  const sideFill = winSceneW < fullW - 1; // 장면 양옆이 비면 흐린 방 그림으로 채운다
 
   // 스크롤 없이 한 화면에 다 보이게 한다.
   //  - 본문에 꼭 필요한 높이(BODY_MIN)와 하단 탭(84)을 먼저 빼고, 모자라면 장면 위쪽을 잘라 낸다 (그림은 키우거나 줄이지 않는다).
@@ -253,7 +258,13 @@ export default function HomeScreen() {
   return (
     <View style={styles.safe}>
       {/* 장면: 방 그림 · 배지 · 하랑이 · 말풍선 · 알림 띠 */}
+      <FontScaleCap max={1}>
+      {/* 방 그림 위 글자(배지·말풍선·라벨): 그림 좌표에 맞춰 놓여 있어 글자 크기 설정을 따르지 않는다 */}
       <View style={[styles.scene, { height: sceneH }]}>
+        {sideFill ? (
+          <Image source={ROOM_IMAGE[s.room]} blurRadius={14} resizeMode="cover" style={[StyleSheet.absoluteFill, { opacity: 0.55 }]} />
+        ) : null}
+        <View style={{ width: winSceneW, height: sceneH, alignSelf: 'center' }}>
         {ROOM_3D_SUPPORTED ? (
           // 3D 방: 방 그림·하랑이·책·현관문·출발 걷기를 함께 그린다 (웹)
           <Room3D
@@ -427,7 +438,9 @@ export default function HomeScreen() {
             <Text style={[styles.bannerText, s.banner.kind === 'warn' && { color: COLOR.redDark }]}>{s.banner.text}</Text>
           </Pressable>
         ) : null}
+        </View>
       </View>
+      </FontScaleCap>
 
       {/* 본문 (목업 .body: 위쪽 잉크색 6px 선, 안쪽 여백 16, 간격 12) */}
       <View style={styles.body}>

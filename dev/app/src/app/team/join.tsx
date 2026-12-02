@@ -1,7 +1,8 @@
 // 초대 코드로 들어가기 (주소: /team/join)
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { ScreenHead } from '../../components/screen_head';
 import { useAuth } from '../../lib/auth_context';
 import { ERROR_LABEL } from '../../lib/labels';

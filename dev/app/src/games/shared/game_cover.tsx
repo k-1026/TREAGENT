@@ -6,7 +6,8 @@
  * note: 안내 아래 한 줄 더 (선택. 순위표 기록 결과 등)
  * button2·onPress2: 아래에 두는 두 번째 버튼 (선택. 예: 순위 보기)
  */
-import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR, pxBox } from '../../lib/theme';
 
 export function GameCover({

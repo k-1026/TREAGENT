@@ -1,7 +1,8 @@
 // CAPTCHA 확인 상자 (웹). Cloudflare Turnstile 스크립트를 한 번만 불러와 div에 그린다.
 // 휴대폰 앱은 captcha_box.tsx를 쓴다.
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './app_text';
 import { CAPTCHA_LOAD_FAILED, CAPTCHA_SCRIPT, CAPTCHA_SITE_KEY, CaptchaBoxProps } from '../lib/captcha';
 import { COLOR } from '../lib/theme';
 

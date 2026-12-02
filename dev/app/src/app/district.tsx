@@ -17,7 +17,8 @@
  * 규칙: 좌표는 다루지 않는다. 선택값은 저장하지 않는다 (앱을 다시 켜면 사라진다).
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { DISTRICTS } from '../lib/districts';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import { CONTENT } from '../components/phone_column';

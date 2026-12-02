@@ -7,7 +7,8 @@
  * 문구는 trip_card_data.ts의 자리표시 그대로다. 호칭은 닉네임으로 바꿔 보인다 (호칭 규칙 F-02).
  */
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { FontScaleCap, Text } from './app_text';
 import type { ComponentRef, Ref } from 'react';
 import { COLOR } from '../lib/theme';
 import type { Trip } from '../lib/trip_card_data';
@@ -61,7 +62,9 @@ export function TripCard({
       : [StyleSheet.absoluteFill, { transform: [{ perspective: 1000 }, { rotateY: turn }], backfaceVisibility: 'hidden' as const }];
 
   return (
-    <View ref={rootRef} collapsable={false} style={{ width, height: (width * 16) / 9 }}>
+    <FontScaleCap max={1}>
+      {/* 카드 그림 위 글자: 카드 크기가 정해져 있어 글자 크기 설정을 따르지 않는다 */}
+      <View ref={rootRef} collapsable={false} style={{ width, height: (width * 16) / 9 }}>
       <Wrap style={sideStyle(frontTurn, capture !== 'back')}>
         <View style={face}>
           <View style={[styles.pic, { padding: 3 * u }]}>
@@ -140,6 +143,7 @@ export function TripCard({
         </Pressable>
       ) : null}
     </View>
+      </FontScaleCap>
   );
 }
 

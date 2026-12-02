@@ -16,7 +16,8 @@
  */
 import { Href, router, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { byTime, gameName, isBoardGame } from '../../games/shared/board_labels';

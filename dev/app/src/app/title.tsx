@@ -24,7 +24,8 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Image, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 
 // 장부 그림: brand/images/items/ledger_closed_sprite_v1.png (원본 516x529)를 높이 210(목업 .book 높이)에 맞춰 보인다.

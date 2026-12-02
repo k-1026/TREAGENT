@@ -18,7 +18,8 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ImageBackground, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ImageBackground, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
   panel: { padding: 16, gap: 8 },
   panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
   modeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
-  mode: { width: '48%', aspectRatio: 1, padding: 10, gap: 4 },
+  mode: { width: '48%', minHeight: 150, padding: 10, gap: 4 },
   modeName: { fontSize: 15, fontWeight: '700', color: COLOR.ink },
   modeRule: { flex: 1, fontSize: 11, lineHeight: 15, color: COLOR.muted },
   optionCol: { gap: 6 },

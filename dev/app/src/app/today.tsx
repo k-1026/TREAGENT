@@ -10,7 +10,8 @@
 //   예전 화면(today/routes.tsx, today/route/[n].tsx, team/*)은 지우지 않았다.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { CONTENT } from '../components/phone_column';
 import { RouteCard } from '../components/route_card';
 import { ScreenHead } from '../components/screen_head';

@@ -27,7 +27,8 @@
 import { useState } from 'react';
 import { Link } from 'expo-router';
 import { readSocialErrorFromUrl, signInWithSocial, SocialProvider } from '../lib/social_login';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';

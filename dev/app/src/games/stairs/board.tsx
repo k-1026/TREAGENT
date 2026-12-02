@@ -5,7 +5,8 @@
  * 판 크기는 화면(src/app/games/stairs.tsx)이 재서 넘긴다.
  */
 import type { ReactElement } from 'react';
-import { Image, ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR } from '../../lib/theme';
 import { HaraFace } from '../shared/hara_face';
 import { CHEER_SEC, CHEER_TEXT, Game, stairX, stairY, W } from './engine';
@@ -145,7 +146,7 @@ function CheerBanner({ t, scale }: { t: number; scale: number }) {
     <View pointerEvents="none" style={[styles.bannerWrap, { opacity: fade, transform: [{ scale: pop }] }]}>
       <View style={styles.banner}>
         <HaraFace size={Math.round(40 * scale)} mood="laugh" />
-        <Text style={[styles.bannerText, { fontSize: 22 * scale }]}>{CHEER_TEXT}</Text>
+        <Text maxFontSizeMultiplier={1} style={[styles.bannerText, { fontSize: 22 * scale }]}>{CHEER_TEXT}</Text>
       </View>
     </View>
   );

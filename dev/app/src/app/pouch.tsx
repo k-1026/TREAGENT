@@ -14,7 +14,8 @@
  *  - 개발 중에만 ?state=active 처럼 홈 상태 이름을 붙이면 목업의 예시 줄을 볼 수 있다.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { EmptyState } from '../components/empty_state';
 import { CONTENT } from '../components/phone_column';
 import { PouchIcon, PouchItem } from '../components/pouch_icons';

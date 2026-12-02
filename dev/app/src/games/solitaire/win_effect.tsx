@@ -8,7 +8,8 @@
  * 쓰는 곳: src/app/games/solitaire.tsx
  */
 import { useEffect, useMemo } from 'react';
-import { Animated, Easing, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR } from '../../lib/theme';
 import { SUIT_MARK, Suit, SUITS } from './engine';
 
@@ -67,7 +68,7 @@ export function WinEffect() {
         return (
           <Animated.View key={i} style={[styles.piece, { left: p.x, transform: [{ translateY }, { translateX }, { rotate }] , opacity }]}>
             {p.suit ? (
-              <Text style={{ fontSize: p.size, color: p.color, lineHeight: p.size + 4 }}>{SUIT_MARK[p.suit]}</Text>
+              <Text maxFontSizeMultiplier={1} style={{ fontSize: p.size, color: p.color, lineHeight: p.size + 4 }}>{SUIT_MARK[p.suit]}</Text>
             ) : (
               <View style={{ width: p.size * 0.6, height: p.size * 0.9, borderRadius: 2, backgroundColor: p.color, borderWidth: 1, borderColor: COLOR.ink }} />
             )}
