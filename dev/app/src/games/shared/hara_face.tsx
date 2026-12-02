@@ -22,7 +22,18 @@ const SHEET_RATIO = CROP_H / CROP_W; // 시트 가로 ÷ 세로 (얼굴 칸이 �
 
 export type HaraMood = keyof typeof CROP;
 
+// 기본 얼굴만 목 아래가 잘린 단독 그림을 쓴다 (2026-12-02 사용자 결정, 팀 확인 전). 웃음·놀람·상반신은 시트 그대로.
+// 같은 파일이 brand/images/characters/ui/harangi_face.webp 이다 (dev/app/assets에는 harangi_face_v2.webp 이름으로 있다).
+const NORMAL_FACE = require('../../../assets/harangi_face_v2.webp');
+
 export const HaraFace = memo(function HaraFace({ size, mood }: { size: number; mood: HaraMood }) {
+  if (mood === 'normal') {
+    return (
+      <View style={{ width: size, height: size, overflow: 'hidden', zIndex: 0 }} pointerEvents="none">
+        <Image source={NORMAL_FACE} resizeMode="contain" style={{ width: size, height: size }} />
+      </View>
+    );
+  }
   const c = CROP[mood];
   const w = size / CROP_W; // 시트 전체를 이 크기로 그리면 얼굴 부분이 size x size가 된다
   const h = size / CROP_H;
