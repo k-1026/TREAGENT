@@ -76,7 +76,9 @@ function Gate() {
   let redirectTo: Href | null = null;
   // 개발용 미리보기: 개발 빌드에서만 로그인 없이 연다 (배지 미리보기 화면, 또는 홈 주소에 ?state= 를 붙인 경우)
   const devHomePreview = __DEV__ && (segments as string[]).length === 0 && typeof window !== 'undefined' && window.location.search.includes('state=');
-  if (onRecovery || (__DEV__ && (segments[0] === 'badge_preview' || segments[0] === 'tutorial_preview')) || devHomePreview) {
+  // 게임 모음(/games)도 개발 빌드에서만 로그인 없이 열어 화면을 확인한다. 배포 앱에서는 로그인해야 연다
+  const devGames = __DEV__ && segments[0] === 'games';
+  if (onRecovery || (__DEV__ && (segments[0] === 'badge_preview' || segments[0] === 'tutorial_preview')) || devHomePreview || devGames) {
     redirectTo = null;
   } else if (!session) {
     if (!onAuthScreen) redirectTo = '/title';
