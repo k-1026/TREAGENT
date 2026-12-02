@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PxButton, PxMessage } from './auth_ui';
 import { APP_MAX_WIDTH } from './phone_column';
 import { Chip } from './chip';
+import { PixelIcon } from './pixel_icons';
 import { AGE_OPTIONS } from '../lib/labels';
 import { checkNickname, NICKNAME_MAX, NICKNAME_MIN } from '../lib/profile';
 import type { AgeGroup } from '../lib/server_api';
@@ -65,6 +66,8 @@ const APPLE_BOTTOM = 0.3;
 const SPRITE_BOTTOM = 0.3;
 // 능금이 굴러 오는 시간 (ms). 끝나면 첫 대사가 뜬다
 const APPLE_MS = 2000;
+// 화면이 열리고 능금이 나오기까지 기다리는 시간 (ms). 이전에는 바로 나왔다
+const APPLE_START_MS = 1000;
 // 하랑이 등장 이동 시간 (ms). 이전 700의 2배. 끝난 뒤에 대사가 뜬다
 const SPRITE_MS = 1400;
 // 능금을 누른 뒤 하랑이가 나오기까지 기다리는 시간 (ms). 겹치지 않게 시간차를 둔다
@@ -74,7 +77,7 @@ const KEY_DELAY = 1300;
 // 대사 고정 높이
 const DIALOG_H = 120;
 
-type Overlay = { card?: boolean; input?: boolean; preview?: boolean; cards3?: boolean; homeNote?: boolean };
+type Overlay = { card?: boolean; input?: boolean; preview?: boolean; cards3?: boolean };
 export type SaveResult = { ok: true } | { ok: false; error: string };
 
 const WAIT_HINT: Record<Wait, string> = {
@@ -108,7 +111,8 @@ export function FirstMeetTutorial({
   const [pose, setPose] = useState<Pose>('calm');
   const [spriteOn, setSpriteOn] = useState(!TUTORIAL_SCENES[0].hideSprite);
   const [bg, setBg] = useState<'alley' | 'home' | 'shade'>('alley');
-  const [appleOn, setAppleOn] = useState(true);
+  // 능금은 APPLE_START_MS 뒤에 나타난다 (처음에는 안 보인다)
+  const [appleOn, setAppleOn] = useState(false);
   const [hankyOn, setHankyOn] = useState(false);
   const [keyOn, setKeyOn] = useState(false);
   const [ledger, setLedger] = useState<'none' | 'closed' | 'open'>('none');
@@ -278,8 +282,9 @@ export function FirstMeetTutorial({
   const keyH = KEY_W * TALL;
   const ledgerDx = W / 2 - LEDGER_W / 2 - LEDGER_L;
   const ledgerDy = -(OPEN_B - LEDGER_B);
-  const keyDx = W / 2 - (KEY_L + KEY_W / 2);
-  const keyDy = -((OPEN_B + LEDGER_W / 2) - (KEY_B + keyH / 2));
+  // 열쇠가 장부 가운데 구멍 위에 겹치는 위치 (지금 장부 위치 기준)
+  const keyOverDx = LEDGER_L + LEDGER_W / 2 - (KEY_L + KEY_W / 2);
+  const keyOverDy = -((LEDGER_B + LEDGER_W / 2) - (KEY_B + keyH / 2));
   // 반짝임이 퍼질 위치 (장부 중심 기준 px)
   const SPARKS: { dx: number; dy: number; size: number }[] = [
     { dx: -0.38, dy: 0.32, size: 18 },
@@ -312,16 +317,19 @@ export function FirstMeetTutorial({
   });
 
   // 열쇠를 장부 구멍에 넣는다: 열쇠가 장부로 들어가고, 장부는 가운데로 옮겨 흔들린 뒤 반짝이며 열린다
+  // 먼저 열쇠를 장부 구멍 위에 겹쳐 놓고, 장부와 열쇠가 겹친 채로 함께 가운데로 옮겨 간다
   const runKeyInsert = (done: () => void) => {
     const rot = (v: number) => Animated.timing(ledgerRot, { toValue: v, duration: 160, useNativeDriver: true });
+    const moveTiming = { duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: true };
     Animated.sequence([
+      // 1) 열쇠를 장부 위로 옮긴다 (장부는 제자리)
+      Animated.timing(keyPos, { toValue: { x: keyOverDx, y: keyOverDy }, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      // 2) 장부와 열쇠가 같은 거리만큼 동시에 가운데로 간다. 열쇠는 장부 안으로 줄어든다
       Animated.parallel([
-        Animated.timing(keyPos, { toValue: { x: keyDx, y: keyDy }, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(keyS, { toValue: 0.3, duration: 900, useNativeDriver: true }),
-      ]),
-      Animated.parallel([
-        Animated.timing(ledgerX, { toValue: ledgerDx, duration: 500, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(ledgerY, { toValue: ledgerDy, duration: 500, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(keyPos, { toValue: { x: keyOverDx + ledgerDx, y: keyOverDy + ledgerDy }, ...moveTiming }),
+        Animated.timing(keyS, { toValue: 0.3, ...moveTiming }),
+        Animated.timing(ledgerX, { toValue: ledgerDx, ...moveTiming }),
+        Animated.timing(ledgerY, { toValue: ledgerDy, ...moveTiming }),
       ]),
       // 천천히, 크게 흔들린다
       Animated.sequence([rot(1), rot(-1), rot(0.8), rot(-0.8), rot(0.5), rot(-0.5), rot(0)]),
@@ -339,11 +347,12 @@ export function FirstMeetTutorial({
 
   // 장면 전환: 검게 됐다가 중간에 내용을 바꾸고 다시 밝아진다
   const runBlack = (mid: () => void) => {
-    Animated.timing(blackA, { toValue: 1, duration: 500, useNativeDriver: true }).start(() => {
+    // 페이드 아웃·인을 천천히 (이전 500/600ms → 900/1100ms)
+    Animated.timing(blackA, { toValue: 1, duration: 900, useNativeDriver: true }).start(() => {
       mid();
       Animated.sequence([
-        Animated.delay(250),
-        Animated.timing(blackA, { toValue: 0, duration: 600, useNativeDriver: true }),
+        Animated.delay(400),
+        Animated.timing(blackA, { toValue: 0, duration: 1100, useNativeDriver: true }),
       ]).start();
     });
   };
@@ -403,7 +412,6 @@ export function FirstMeetTutorial({
       if (a === 'input' && !isReplay) setOverlay((o) => ({ ...o, input: true }));
       if (a === 'preview') setOverlay((o) => ({ ...o, preview: true }));
       if (a === 'cards3') setOverlay((o) => ({ ...o, cards3: true }));
-      if (a === 'home-note') setOverlay((o) => ({ ...o, homeNote: true }));
     });
     // 다시 보기에서는 이름 입력을 기다리지 않는다
     setWait(isReplay && cur.w === 'input' ? null : (cur.w ?? null));
@@ -448,13 +456,20 @@ export function FirstMeetTutorial({
 
   // 능금이 다 굴러온 뒤에 대사창을 띄우고 첫 대사를 보여 준다
   useEffect(() => {
-    runApple();
+    // 능금은 시작하고 조금 있다가 굴러 들어온다 (APPLE_START_MS)
+    const start = setTimeout(() => {
+      setAppleOn(true);
+      runApple();
+    }, APPLE_START_MS);
     const t = setTimeout(() => {
       setHold(false);
       setDialogOn(true);
       runDialogPop();
-    }, APPLE_MS);
-    return () => clearTimeout(t);
+    }, APPLE_START_MS + APPLE_MS);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(t);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -542,12 +557,6 @@ export function FirstMeetTutorial({
           }
           resizeMode="cover"
         />
-      )}
-
-      {overlay.homeNote && (
-        <View style={[styles.homeNote, { top: insets.top + 8 }]}>
-          <Text style={styles.homeNoteText}>하랑이의 머무르는 곳</Text>
-        </View>
       )}
 
       {/* 하랑이: 포즈가 바뀌어도 같은 정사각 상자, 아래 가운데에 맞춘다 (발 기준 정렬은 pose 그림에 이미 들어 있다) */}
@@ -690,7 +699,10 @@ export function FirstMeetTutorial({
       {overlay.card && (
         <Animated.View style={[styles.overlayTop, { top: insets.top + 60, opacity: cardA }]}>
           <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>오늘의 날씨</Text>
+            <View style={styles.weatherRow}>
+              <PixelIcon name="heat" color={COLOR.red} cell={2} />
+              <Text style={styles.cardTitle}>오늘의 날씨 · 폭염</Text>
+            </View>
             <Text style={styles.cardBody}>그늘에서 쉬어 가요</Text>
           </View>
         </Animated.View>
@@ -708,15 +720,19 @@ export function FirstMeetTutorial({
       {overlay.cards3 && (
         <View style={[styles.overlayTop, { top: insets.top + 60, gap: 8 }]}>
           <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>길 고르기</Text>
-            <Text style={styles.cardBody}>날씨에 맞는 길을 골라요.</Text>
+            <Text style={styles.cardTitle}>1. 길 고르기</Text>
+            <Text style={styles.cardBody}>하랑이에게 말을 걸어 날씨에 맞는 길을 골라요.</Text>
           </View>
           <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>같이 걷기</Text>
+            <Text style={styles.cardTitle}>2. 문 열고 출발</Text>
+            <Text style={styles.cardBody}>길을 고른 뒤 문을 눌러 출발해요.</Text>
+          </View>
+          <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
+            <Text style={styles.cardTitle}>3. 같이 걷기</Text>
             <Text style={styles.cardBody}>장소에 도착하면 인증하고, 장부에 한 칸을 채워요.</Text>
           </View>
           <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>하루 끝</Text>
+            <Text style={styles.cardTitle}>4. 하루 끝</Text>
             <Text style={styles.cardBody}>오늘 걸은 길이 장부에 남으면 하루가 끝나요.</Text>
           </View>
         </View>
@@ -831,13 +847,12 @@ export function FirstMeetTutorial({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#222', overflow: 'hidden' },
   item: { position: 'absolute' },
-  homeNote: { position: 'absolute', left: 0, right: 0, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.45)' },
-  homeNoteText: { color: '#fff', fontSize: 12, textAlign: 'center' },
   overlayTop: { position: 'absolute', left: 20, right: 20 },
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   inputCard: { width: '100%' },
   card: { padding: 14, gap: 4 },
   cardTitle: { fontSize: 14, fontWeight: '800', color: COLOR.ink, marginBottom: 4 },
+  weatherRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   cardBody: { fontSize: 13, color: COLOR.ink, lineHeight: 19 },
   label: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
   note: { fontSize: 12.5, color: COLOR.muted, lineHeight: 18 },

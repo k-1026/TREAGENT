@@ -29,7 +29,8 @@ export default function TutorialScreen() {
     return (
       <FirstMeetTutorial
         save={async () => ({ ok: true })}
-        onFinish={() => router.back()}
+        // 바로 주소로 연 경우(뒤로 갈 곳이 없음)에는 내 정보로 보낸다
+        onFinish={() => (router.canGoBack() ? router.back() : router.replace('/me'))}
         replay={{ nickname: profile?.nickname ?? null }}
       />
     );
