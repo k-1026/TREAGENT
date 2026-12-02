@@ -218,3 +218,8 @@ file_name,title,type,location,collected_date,collector,source_url,license,notes
 "../dev/app/src/games/mole/controls.tsx","하랑이 두더지잡기 조작 (웹 키보드 1~9, P·Esc 멈춤)","산업","daegu","2026-12-02","Claude Opus 5.5","src/games/shared/use_game_keys.ts 사용","해당 없음 (팀 정리본)","태그: 운영"
 "../dev/app/src/games/mole/engine.ts","하랑이 두더지잡기 규칙 (순수 함수, 고정 난수로 시험 가능. 구멍 3×3·등장·점수·시간)","산업","daegu","2026-12-02","Claude Opus 5.5","dev/app/src/games/CLAUDE.md 짜임","해당 없음 (팀 정리본)","태그: 캐릭터. 놀란 하랑이 확률 12%·20점 [결정 필요]"
 "../dev/app/src/games/mole/use_mole.ts","하랑이 두더지잡기 시간 흐름 훅 (useReducer, 50ms 타이머 하나, 화면을 떠나면 정리)","산업","daegu","2026-12-02","Claude Opus 5.5","src/games/tetris/use_tetris.ts와 같은 짜임","해당 없음 (팀 정리본)","태그: 운영"
+"../dev/app/assets/key_sprite_v1.png","바람 열쇠 도트 그림 (앱용 복사본)","문화","daegu","2026-12-02","Claude Opus 5.5","brand/images/items/key_sprite_v1.png 복사","확인 필요 (팀 제작물, 사용 허가 범위 확인)","태그: 문화;걷기;비주얼. 앱 짝맞추기 카드"
+"../dev/app/assets/fan_sprite_v1.png","부채 도트 그림 (앱용 복사본)","문화","daegu","2026-12-02","Claude Opus 5.5","brand/images/items/fan_sprite_v1.png 복사","확인 필요 (팀 제작물, 사용 허가 범위 확인)","태그: 문화;걷기;비주얼. 앱 짝맞추기 카드"
+"../dev/app/assets/dumpling_sprite_v1.png","만두 도트 그림 (앱용 복사본)","문화","daegu","2026-12-02","Claude Opus 5.5","brand/images/items/dumpling_sprite_v1.png 복사","확인 필요 (팀 제작물, 사용 허가 범위 확인)","태그: 문화;걷기;비주얼. 앱 짝맞추기 카드"
+"../dev/app/assets/handkerchief_sprite_v1.png","손수건 도트 그림 (앱용 복사본)","문화","daegu","2026-12-02","Claude Opus 5.5","brand/images/items/handkerchief_sprite_v1.png 복사","확인 필요 (팀 제작물, 사용 허가 범위 확인)","태그: 문화;걷기;비주얼. 앱 짝맞추기 카드"
+"../dev/app/assets/harangi_sticker_06_idle.png","하랑이 스티커 앉은 모습 (앱용 복사본)","문화","daegu","2026-12-02","Claude Opus 5.5","brand/images/characters/stickers/harangi_sticker_06_idle.png 복사","확인 필요 (팀 제작물, 사용 허가 범위 확인)","태그: 문화;걷기;비주얼. 앱 짝맞추기 카드 덮개"

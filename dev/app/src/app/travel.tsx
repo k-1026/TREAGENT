@@ -944,6 +944,11 @@ export default function TravelScreen() {
           onStart={() => openMission(arrivedAt)}
           onLater={() => setArrivedAt(null)}
           onAsk={() => { setAsked({ at: arrivedAt, reached }); setArrivedAt(null); setTalkOpen(true); }}
+          // 짝맞추기: 도착 창은 열어 둔 채 게임 화면을 연다 (뒤로 오면 미션·다음 장소를 고를 수 있다)
+          onGame={() => {
+            const p = route.places[arrivedAt];
+            if (p) router.push({ pathname: '/games/card_flip', params: { place: p.id, name: p.name } });
+          }}
         />
       ) : null}
       {arriveFail ? (
