@@ -34,32 +34,35 @@ export type HomeState = {
   // 배지 둘째 줄. {area}는 지역 이름, {base}는 기준 시각으로 바뀐다
   badgeSub: string;
   live: boolean; // 실제 날씨 값을 배지에 넣는 상태인가
-  bubble: string; // {name}은 닉네임으로 바뀐다
+  bubbles: [string, string]; // 말풍선 후보 2개. 상태가 바뀔 때 무작위로 하나를 고른다. {name}은 닉네임으로 바뀐다
   bubbleAlert: boolean; // 말풍선 아래 빨간 점선 줄 "오늘 비어 있는 장소가 있어요"
   cta: { title: string; sub?: string; go?: HomeGo };
   banner?: { kind: 'note' | 'warn'; text: string; go?: HomeGo };
   tips: string[];
 };
 
+// 말풍선 후보 중 하나를 무작위로 고른다 (상태가 바뀔 때만 다시 고른다, index.tsx에서 useMemo로 묶는다)
+export const pickBubble = (list: [string, string]): string => list[Math.random() < 0.5 ? 0 : 1];
+
 export const HOME_STATES: Record<HomeStateKey, HomeState> = {
   none: {
     room: 'day', tone: 'normal', live: true,
     badgeMain: '기온 {temp}℃ · 체감 [○]℃', badgeSub: '{area} · {base} 기준 ▾',
-    bubble: '{name} 님, [대사 자리]', bubbleAlert: true,
+    bubbles: ['{name} 님, 오늘 어떤 길 걸어 볼까요? 날씨에 맞는 길이 몇 개 있어요!', '{name} 님, 바람이 살랑살랑 불어요! 오늘 어떤 길 걸을지 같이 골라요.'], bubbleAlert: true,
     cta: { title: '오늘의 길 고르기', sub: '날씨에 맞는 길을 찾아봐요 [임시]', go: 'today' },
     tips: ['생수', '운동화', '겉옷'],
   },
   active: {
     room: 'day', tone: 'normal', live: true,
     badgeMain: '기온 {temp}℃ · 체감 [○]℃', badgeSub: '{area} · {base} 기준 ▾',
-    bubble: '{name} 님, [출발 준비 대사]', bubbleAlert: false,
+    bubbles: ['{name} 님, 준비 다 됐어요? 장부 챙기고 출발해요!', '{name} 님, 챙길 건 챙겼죠? 길이 기다리고 있어요, 출발!'], bubbleAlert: false,
     cta: { title: '이어하기', sub: '다음: [장소명] · 3곳 중 2곳 [임시]', go: 'travel' },
     tips: ['생수', '운동화', '겉옷'],
   },
   notice: {
     room: 'day', tone: 'normal', live: true,
     badgeMain: '기온 {temp}℃ · 체감 [○]℃', badgeSub: '{area} · {base} 기준 ▾',
-    bubble: '{name} 님, [경로 변경 대사]', bubbleAlert: false,
+    bubbles: ['{name} 님, 바람 방향이 바뀌었어요! 길을 조금 고쳐 뒀으니 한번 봐 주세요.', '{name} 님, 가던 길이 살짝 달라졌어요. 새 길도 꽤 괜찮을 거예요!'], bubbleAlert: false,
     cta: { title: '이어하기', sub: '다음: [장소명] · 3곳 중 2곳 [임시]', go: 'travel' },
     banner: { kind: 'note', text: '경로가 바뀌었어요 [임시 문구] · 눌러서 확인', go: 'reroute' },
     tips: ['경로가 바뀌었어요', '생수', '운동화'],
@@ -67,7 +70,7 @@ export const HOME_STATES: Record<HomeStateKey, HomeState> = {
   heat: {
     room: 'heat', tone: 'warn', live: false,
     badgeMain: '폭염특보 · 체감 [○]℃', badgeSub: '{area} · [기준 시각] 기준 · [AWS 여부] ▾',
-    bubble: '{name} 님, [쉬어 가는 대사]', bubbleAlert: false,
+    bubbles: ['{name} 님, 오늘은 바깥 길을 쉬어요. 그늘에서 물 자주 마셔요!', '{name} 님, 햇볕이 너무 세요. 오늘 야외 길은 멈추고 쉼터에서 쉬어요.'], bubbleAlert: false,
     cta: { title: '야외 길 안내를 멈췄어요 [임시]' },
     banner: { kind: 'warn', text: '[기준 시각] 기준 · 야외 안내 중단' },
     tips: ['생수', '캡모자', '쿨토시'],
@@ -75,7 +78,7 @@ export const HOME_STATES: Record<HomeStateKey, HomeState> = {
   storm: {
     room: 'storm', tone: 'storm', live: false,
     badgeMain: '호우 · 강수 [○]mm', badgeSub: '{area} · [기준 시각] 기준 ▾',
-    bubble: '{name} 님, [안전 대사]', bubbleAlert: false,
+    bubbles: ['{name} 님, 비가 많이 와요. 오늘은 새 길 말고 실내에서 쉬어요.', '{name} 님, 바람이랑 비가 세요. 우산 챙기고 안전한 곳에 계세요. 길은 그친 뒤에 같이 걸어요!'], bubbleAlert: false,
     cta: { title: '신규 이동을 보류했어요 [임시]' },
     banner: { kind: 'warn', text: '[기준 시각] 기준 · 야외 코스 숨김 · 신규 이동 보류' },
     tips: ['우산', '여벌 양말', '운동화'],
@@ -83,14 +86,14 @@ export const HOME_STATES: Record<HomeStateKey, HomeState> = {
   unknown: {
     room: 'day', tone: 'grey', live: false,
     badgeMain: '날씨를 불러오지 못했어요', badgeSub: '{area} · 확인 중 ▾',
-    bubble: '{name} 님, [확인 불가 대사]', bubbleAlert: false,
+    bubbles: ['{name} 님, 오늘 바람이 잘 안 읽혀요. 하늘 소식을 다시 확인해 알려 드릴게요!', '{name} 님, 지금은 하늘 소식을 못 들었어요. 잠시 뒤에 다시 와 주세요.'], bubbleAlert: false,
     cta: { title: '날씨를 확인할 수 없어 길을 권하지 않아요 [임시]' },
     tips: ['날씨를 확인하지 못했어요'],
   },
   outside: {
     room: 'day', tone: 'normal', live: true,
     badgeMain: '기온 {temp}℃ · 체감 [○]℃', badgeSub: '중구 밖 · 지금은 중구만 안내 ▾',
-    bubble: '{name} 님, [중구 안내 대사]', bubbleAlert: false,
+    bubbles: ['{name} 님, 여기는 제가 아는 골목 밖이에요. 대프리카 안쪽 길을 먼저 안내할게요!', '{name} 님, 이쪽은 아직 제 길이 아니에요. 대프리카 안쪽 길을 골라 보실래요?'], bubbleAlert: false,
     cta: { title: '중구 코스 둘러보기', sub: '지금은 중구만 안내해요 [임시]', go: 'courses' },
     banner: { kind: 'note', text: '지금 계신 곳은 중구가 아니에요. 중구 코스를 안내해요 [임시 문구]', go: 'region' },
     tips: ['운동화', '생수', '캡모자'],
@@ -98,7 +101,7 @@ export const HOME_STATES: Record<HomeStateKey, HomeState> = {
   empty: {
     room: 'day', tone: 'normal', live: true,
     badgeMain: '기온 {temp}℃ · 체감 [○]℃', badgeSub: '{area} · {base} 기준 ▾',
-    bubble: '{name} 님, [갸웃 대사]', bubbleAlert: false,
+    bubbles: ['{name} 님, 음, 오늘은 걸을 길이 없어요. 내일 다시 같이 봐요!', '{name} 님, 오늘 칸이 하나도 없네요. 내일은 꼭 채워 둘게요!'], bubbleAlert: false,
     cta: { title: '오늘의 길 고르기', sub: '날씨에 맞는 길을 찾아봐요 [임시]', go: 'today' },
     tips: ['오늘은 안내할 길이 없어요. 내일 다시 확인해요.'],
   },
