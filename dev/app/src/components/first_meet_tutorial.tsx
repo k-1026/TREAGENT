@@ -122,11 +122,14 @@ export function FirstMeetTutorial({
   save,
   onFinish,
   replay,
+  needsSetup = false,
 }: {
   save: (nickname: string | null, ageGroup: AgeGroup) => Promise<SaveResult>;
   onFinish: () => void;
   // 내 정보에서 다시 볼 때: 이름 입력 없이 저장된 호칭을 쓴다 (nickname이 null이면 "길동무")
   replay?: { nickname: string | null };
+  // 이름이나 나이대를 아직 정하지 않았으면 true. 건너뛰어도 이 설정은 하고 나간다
+  needsSetup?: boolean;
 }) {
   const isReplay = !!replay;
   const insets = useSafeAreaInsets();
@@ -194,6 +197,9 @@ export function FirstMeetTutorial({
   const [cardVals] = useState(() => [0, 1, 2, 3].map(() => new Animated.Value(0)));
   // 마지막 대사 뒤 검게 사라지는 중인지 (중복 실행 방지)
   const [ending, setEnding] = useState(false);
+  // 스킵 확인 팝업을 보이는지, 스킵 뒤 이름·나이대를 정하는 중인지
+  const [askSkip, setAskSkip] = useState(false);
+  const [skipping, setSkipping] = useState(false);
   // 흰 반짝임 6개: 장부가 열릴 때 하나씩 번쩍인다
   const [whiteVals] = useState(() => WHITE_SPARKS.map(() => new Animated.Value(0)));
   // 손수건을 이미 준 뒤에는 다시 눌려도 한 번만 처리한다
@@ -579,12 +585,28 @@ export function FirstMeetTutorial({
     }
     if (waitKind || ending) return;
     if (isFinal) {
-      // 끝도 바로 끊지 않고 검게 사라진 뒤 나간다
-      setEnding(true);
-      Animated.timing(blackA, { toValue: 1, duration: 900, useNativeDriver: true }).start(() => onFinish());
+      finishWithFade();
       return;
     }
     advance();
+  };
+
+  // 끝도 바로 끊지 않고 검게 사라진 뒤 나간다
+  const finishWithFade = () => {
+    setEnding(true);
+    Animated.timing(blackA, { toValue: 1, duration: 900, useNativeDriver: true }).start(() => onFinish());
+  };
+
+  // 스킵 확인: 이름·나이대를 아직 안 정했으면 입력 화면을 띄우고, 정하면 나간다. 다시 보기는 바로 나간다.
+  const confirmSkip = () => {
+    setAskSkip(false);
+    if (!isReplay && needsSetup) {
+      setSkipping(true);
+      setWait(null);
+      setOverlay((o) => ({ ...o, input: true }));
+      return;
+    }
+    finishWithFade();
   };
 
   const submitName = async (skip: boolean) => {
@@ -623,7 +645,8 @@ export function FirstMeetTutorial({
     setSkipped(nick === null);
     setResolvedName(nick);
     setOverlay((o) => ({ ...o, input: false }));
-    complete('input');
+    if (skipping) finishWithFade();
+    else complete('input');
   };
 
   const hintText = waitKind ? WAIT_HINT[waitKind] : '';
@@ -861,6 +884,36 @@ export function FirstMeetTutorial({
         </View>
       )}
 
+      {/* 스킵: 화면 우측 상단. 입력 화면이나 끝나는 중에는 숨긴다 */}
+      {!overlay.input && !ending && (
+        <Pressable
+          onPress={() => setAskSkip(true)}
+          style={({ pressed }) => [styles.skipBtn, pxBox(COLOR.paper, COLOR.shade), { top: insets.top + 8 }, pressed && { opacity: 0.85 }]}
+        >
+          <Text style={styles.skipText}>스킵</Text>
+        </Pressable>
+      )}
+
+      {/* 스킵 확인 팝업 */}
+      {askSkip && (
+        <View style={styles.dimAll}>
+          <View style={[styles.card, styles.skipCard, pxBox(COLOR.paper, COLOR.shade)]}>
+            <Text style={styles.cardTitle}>튜토리얼을 건너뛸까요?</Text>
+            <Text style={styles.note}>
+              {!isReplay && needsSetup ? '건너뛰면 이름과 나이대만 정하고 시작해요.' : '건너뛰면 바로 나가요.'}
+            </Text>
+            <View style={styles.row}>
+              <View style={styles.half}>
+                <PxButton label="취소" variant="sub" onPress={() => setAskSkip(false)} />
+              </View>
+              <View style={styles.half}>
+                <PxButton label="확인" onPress={confirmSkip} />
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
+
       {!overlay.input && dialogOn && (
         <Animated.View
           style={[
@@ -929,6 +982,12 @@ const styles = StyleSheet.create({
   item: { position: 'absolute' },
   overlayTop: { position: 'absolute', left: 20, right: 20 },
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
+  // 스킵 버튼: 우측 상단 작은 칸
+  skipBtn: { position: 'absolute', right: 12, zIndex: 20, paddingVertical: 6, paddingHorizontal: 12 },
+  skipText: { fontSize: 13, fontWeight: '800', color: COLOR.ink },
+  // 확인 팝업 덮개와 카드 (화면 전체를 어둡게 덮고 가운데 카드)
+  dimAll: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 30, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
+  skipCard: { width: '100%', gap: 10 },
   inputCard: { width: '100%' },
   card: { padding: 14, gap: 4 },
   cardTitle: { fontSize: 14, fontWeight: '800', color: COLOR.ink, marginBottom: 4 },
