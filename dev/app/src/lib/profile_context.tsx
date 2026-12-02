@@ -2,6 +2,7 @@
 //   status: loading(불러오는 중) | ready(프로필 있음) | none(아직 없음 → 첫 만남 화면) | error(불러오지 못함)
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { useAuth } from './auth_context';
+import { supabase } from './supabase';
 import { AgeGroup, ApiResult, checkNicknameAvailable, getProfile, ProfileData, saveProfile } from './server_api';
 
 type Status = 'loading' | 'ready' | 'none' | 'error';
@@ -49,7 +50,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     status: current?.status ?? 'loading',
     retry: () => {
       setData(null);
-      setAttempt((a) => a + 1);
+      // 다시 해 보기는 로그인 토큰을 먼저 새로 받는다. 만료된 토큰이면 같은 401이 반복되기 때문이다
+      supabase.auth.refreshSession().finally(() => setAttempt((a) => a + 1));
     },
     save: async (p) => {
       if (!token || !userId) return { ok: false, error: 'UNAUTHORIZED' };
