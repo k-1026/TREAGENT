@@ -22,7 +22,8 @@ const GAMES: GameItem[] = [
   { id: 'stairs', name: '계단 오르기', desc: '준비 중', ready: false },
   { id: 'mole', name: '두더지잡기', desc: '준비 중', ready: false },
   { id: 'sacheon', name: '사천왕', desc: '준비 중', ready: false },
-  { id: 'card_flip', name: '카드 뒤집기', desc: '준비 중', ready: false },
+  // [창작] 이름 후보 ① 카드 뒤집기 ② 하랑이 짝맞추기, 설명 후보 ① 같은 그림 두 장을 찾아요 ② 하랑이 카드를 뒤집어 짝을 맞춰요 — 팀 결정 전이라 ①로 둔다
+  { id: 'card_flip', name: '카드 뒤집기', desc: '같은 그림 두 장을 찾아요', ready: true },
 ];
 
 // 주머니에서 들어오므로, 기록이 없으면(주소로 바로 연 경우) 주머니로 보낸다
