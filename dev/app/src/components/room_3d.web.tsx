@@ -95,6 +95,13 @@ const HH = 0.95; // 하랑이 키 (장면 단위)
 const HSIZE = HH / (595 / 660); // 투명 여백을 뺀 몸 키가 HH가 되는 판 높이
 const HFOOT = 10 / 660; // 그림 아래 투명 여백 비율
 const BASE_HFOV = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(46) / 2) * (390 / 316)); // 390x316 화면에서 세로 46도일 때의 가로 시야 (방 양 끝이 보이게)
+// 잘림 방지 여백 (화면 가장자리에서 남길 비율, NDC 기준 1 = 화면 끝). 아래는 패드가 덮는 곳이라 더 남긴다.
+const KEEP_X = 0.1;
+const KEEP_Y = 0.1;
+const KEEP_B = 0.22;
+const KEEP_PAD_R = 0.4; // 방향 패드가 보일 때 하랑이 오른쪽 끝 한계 (패드가 오른쪽 아래를 덮는다)
+const CORR_GAIN = 1.5; // 여백 밖으로 나간 만큼 카메라를 옮기는 세기
+const CORR_MAX = 2.5; // 보정 최대값 (장면 단위), 너무 멀리 밀리지 않게
 const KEYMAP: Record<string, 'up' | 'down' | 'left' | 'right'> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
 };
@@ -239,6 +246,8 @@ export function Room3D(props: Room3DProps) {
     const camBase = new THREE.Vector3(0, 2.3, 6.3);
     camera.position.copy(camBase);
     const look = new THREE.Vector3();
+    const corr = { x: 0, y: 0 }; // 잘림 방지 보정 (카메라 x, 바라보는 높이 y)
+    let lastHead: { x: number; y: number } | null = null; // 마지막으로 알린 머리 위치
     let last = performance.now();
     let raf = 0;
 
@@ -305,12 +314,42 @@ export function Room3D(props: Room3DProps) {
       arrow.visible = p.doorReady && !p.departing;
       arrow.position.set(DOOR.x + 0.05, up ? 0.08 : 0, DOOR.z + 0.35);
 
-      // 카메라가 하랑이를 살짝 따라간다
+      // 카메라가 하랑이를 살짝 따라간다 (잘림 보정값 corr만큼 더 옮긴다)
       const k = Math.min(1, dt * 3);
-      camera.position.x += (camBase.x + pos.x * 0.35 - camera.position.x) * k;
+      camera.position.x += (camBase.x + pos.x * 0.35 + corr.x - camera.position.x) * k;
       camera.position.z += (camBase.z + (pos.z - START.z) * 0.25 - camera.position.z) * k;
-      look.set(camera.position.x * 0.6, 1.05, 0.9);
+      look.set(camera.position.x * 0.6, 1.05 + corr.y, 0.9);
       camera.lookAt(look);
+
+      // 잘림 방지: 하랑이 몸이 화면 가장자리 여백 밖으로 나가면 카메라를 그쪽으로 조금씩 옮긴다
+      // (화면이 좁거나 방 끝으로 걸어가도 머리·발·양옆이 잘리지 않게 한다. 다음 프레임부터 반영)
+      camera.updateMatrixWorld();
+      const halfW = (HSIZE * (640 / 660)) / 2;
+      const midY = bob + HSIZE / 2;
+      const ndc = (x: number, y: number) => new THREE.Vector3(x, y, pos.z).project(camera);
+      const rightN = ndc(pos.x + halfW, midY).x;
+      const leftN = ndc(pos.x - halfW, midY).x;
+      const topN = ndc(pos.x, bob + HSIZE).y;
+      const botN = ndc(pos.x, bob).y;
+      // 방향 패드가 떠 있을 때는 오른쪽 끝을 패드 왼쪽 위로 넘기지 않게 더 안쪽까지 남긴다 (패드가 하랑이를 가렸음)
+      const rightLimit = p.controlsHidden ? 1 - KEEP_X : KEEP_PAD_R;
+      const errX = Math.max(0, rightN - rightLimit) - Math.max(0, -(1 - KEEP_X) - leftN);
+      const errTop = Math.max(0, topN - (1 - KEEP_Y));
+      const errBot = Math.max(0, -(1 - KEEP_B) - botN);
+      const fix = Math.min(1, dt * 4);
+      corr.x = THREE.MathUtils.clamp(corr.x + errX * fix * CORR_GAIN, -CORR_MAX, CORR_MAX);
+      corr.y = THREE.MathUtils.clamp(corr.y + (errTop - errBot) * fix * CORR_GAIN, -CORR_MAX, CORR_MAX);
+
+      // 말풍선이 머리 위를 따라가도록 머리 위치를 알린다 (2px 넘게 움직였을 때만 보내서 다시 그리기를 줄인다)
+      if (p.onHead) {
+        const h = ndc(pos.x, bob + HFOOT * HSIZE + HH); // 몸 맨 위 (귀 끝)
+        const hx = ((h.x + 1) / 2) * p.width;
+        const hy = ((1 - h.y) / 2) * p.height;
+        if (!lastHead || Math.abs(lastHead.x - hx) > 2 || Math.abs(lastHead.y - hy) > 2) {
+          lastHead = { x: hx, y: hy };
+          p.onHead(hx, hy);
+        }
+      }
 
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);

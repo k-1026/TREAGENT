@@ -62,6 +62,7 @@ const TIP_GAP = 12; // 목업 .tiplist 간격 12
 
 // 말풍선 꼬리 7x7 (K 잉크 테두리, F 종이색 속)
 const BUBBLE_TAIL = ['KFFFFFK', 'KFFFFK.', 'KFFFK..', 'KFFK...', 'KFK....', 'KK.....', 'K......'];
+const BUBBLE_SHOW_MS = 5000; // 말풍선이 떠 있는 시간 (5초 뒤 사라짐)
 // 출발 연출 (목업 .walker 옆모습 걷기 4프레임, .exitarrow 노란 화살표)
 const WALK_FRAMES = [
   require('../../assets/harangi_walk_side_01.png'),
@@ -102,6 +103,7 @@ export default function HomeScreen() {
   const name = displayName(profile);
   const { width: winWidth, height: winHeight } = useWindowDimensions();
   const k = Math.min(winWidth, APP_MAX_WIDTH) / 390; // 목업 좌표 → 화면 좌표 배율
+  const winSceneW = Math.min(winWidth, APP_MAX_WIDTH); // 장면(방) 폭 px
 
   // 스크롤 없이 한 화면에 다 보이게 한다.
   //  - 본문에 꼭 필요한 높이(BODY_MIN)와 하단 탭(84)을 먼저 빼고, 모자라면 장면 위쪽을 잘라 낸다 (그림은 키우거나 줄이지 않는다).
@@ -198,6 +200,7 @@ export default function HomeScreen() {
   const departText =
     depart === 'idle' ? `오늘은 ${routeTitle(route?.title)}로 가 볼까요?` : '자, 이제 오늘의 길을 걸으러 가요!';
 
+
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -222,6 +225,29 @@ export default function HomeScreen() {
   const badgeSub = s.badgeSub.replace('{area}', areaName).replace('{base}', base);
   const tipRows = s.tips.map((label) => ({ label, icon: TIP_ICON[label] }));
 
+  // 말풍선은 5초 동안만 보였다가 사라진다. 내용이나 상태가 바뀌면 다시 5초를 센다.
+  const bubbleKey = `${bubbleMode}|${bubbleMode === 'depart' ? departText : s.bubble}`;
+  const [hiddenKey, setHiddenKey] = useState<string | null>(null); // 5초가 지나 숨긴 말풍선 내용
+  useEffect(() => {
+    const id = setTimeout(() => setHiddenKey(bubbleKey), BUBBLE_SHOW_MS);
+    return () => clearTimeout(id);
+  }, [bubbleKey]);
+  const bubbleShown = hiddenKey !== bubbleKey;
+  // 3D 방에서 알려 준 하랑이 머리 위치 (장면 안 px). 2D 그림에서는 없어서 기존 고정 자리를 쓴다.
+  const [head, setHead] = useState<{ x: number; y: number } | null>(null);
+  // 머리 위 팻말 자리: 꼬리(7 x 3px 칸, 폭 21)가 귀 가운데를 가리키고, 장면 밖으로 나가지 않게 가둔다
+  const headBox = head
+    ? (() => {
+        const w = 172 * k;
+        const left = Math.min(Math.max(4, head.x - 60 * k), winSceneW - w - 4); // 머리보다 살짝 오른쪽에 팻말을 둔다 (꼬리는 머리를 가리킴)
+        // 팻말은 귀 끝 위에 띄운다: 꼬리(7칸 x 3px) 끝이 귀에서 8px 위에 오게 한다.
+        // 배지 아래로 누르지 않는다. 배지보다 위로 올라가도 된다 (말풍선이 배지 위에 그려진다, 5초 뒤 사라짐).
+        const bottom = sceneH - head.y + (BUBBLE_TAIL.length * 3 + 8) * k;
+        const tailLeft = Math.min(Math.max(8, head.x - left - 10), w - 30);
+        return { left, bottom, width: w, tailLeft };
+      })()
+    : null;
+
   return (
     <View style={styles.safe}>
       {/* 장면: 방 그림 · 배지 · 하랑이 · 말풍선 · 알림 띠 */}
@@ -239,6 +265,7 @@ export default function HomeScreen() {
             onDoor={startDepart}
             onDeparted={onDeparted}
             onOpenBook={() => router.push('/today_page')}
+            onHead={(x, y) => setHead({ x, y })}
           />
         ) : (
           <Image
@@ -280,9 +307,13 @@ export default function HomeScreen() {
         )}
 
         {/* 말풍선 (목업 .bubble: 왼쪽 40, 아래에서 118, 폭 172) */}
-        {bubbleMode !== 'none' ? (
+        {bubbleMode !== 'none' && bubbleShown ? (
           <View
-            style={[styles.bubble, { left: 40 * k, bottom: bubbleBottom, width: 172 * k }]}
+            style={[
+              styles.bubble,
+              headBox ? { paddingVertical: 4 } : null, // 머리 위 팻말은 납작하게
+              headBox ?? { left: 40 * k, bottom: bubbleBottom, width: 172 * k },
+            ]}
             onLayout={(e) => setBubbleH(e.nativeEvent.layout.height)}
           >
             {bubbleMode === 'depart' ? (
@@ -298,7 +329,7 @@ export default function HomeScreen() {
               </>
             )}
             {/* 말풍선 꼬리 (목업 .tail: 왼쪽 120, 계단 모양) */}
-            <View style={[styles.tail, { left: 120 * k - 3 }]}>
+            <View style={[styles.tail, { left: headBox ? headBox.tailLeft : 120 * k - 3 }]}>
               <PixelSprite grid={BUBBLE_TAIL} cell={3} />
             </View>
           </View>

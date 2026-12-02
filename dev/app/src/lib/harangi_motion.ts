@@ -82,4 +82,5 @@ export type Room3DProps = {
   onDoor: () => void; // 문에 닿거나 문·화살표를 눌렀을 때
   onDeparted: () => void; // 문으로 나가는 연출이 끝났을 때
   onOpenBook: () => void; // 책이나 '오늘 페이지' 라벨을 눌렀을 때
+  onHead?: (x: number, y: number) => void; // 하랑이 머리 위치를 장면 안 화면 좌표(px, 위·왼쪽 기준)로 알린다 (말풍선이 머리 위를 따라가게)
 };
