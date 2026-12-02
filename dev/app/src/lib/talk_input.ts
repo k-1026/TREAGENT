@@ -105,6 +105,8 @@ export function todayChoices(step: TodayStep, o: { themes: readonly Option[]; co
     case 'companion':
       return [
         { id: 'companion:solo', label: o.companions.find((c) => c.value === 'solo')?.label ?? '혼자', match: /혼자|나만/ },
+        // 연인과를 친구와보다 먼저 본다 ("남자 친구"가 /친구/에 먼저 걸리지 않게)
+        { id: 'companion:couple', label: o.companions.find((c) => c.value === 'couple')?.label ?? '연인과', match: /연인|애인|커플|데이트|남자\s*친구|여자\s*친구|남친|여친/ },
         { id: 'companion:friends', label: o.companions.find((c) => c.value === 'friends')?.label ?? '친구와', match: /친구/ },
         { id: 'companion:kids', label: o.companions.find((c) => c.value === 'kids')?.label ?? '아이와 함께', match: /아이|애기|자녀/ },
         { id: 'again', label: '‹ 테마 다시', match: /테마|다시|이전|처음/ },

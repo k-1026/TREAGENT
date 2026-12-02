@@ -12,13 +12,13 @@ import { TOOL_NAMES } from '../src/agents/orchestrator/tools.js';
 const asks = (...calls) => new AIMessage({ content: '', tool_calls: calls.map(([name, args = {}], i) => ({ name, args, id: `c${i}`, type: 'tool_call' })) });
 
 test('문제는 30개: 고치면서 보는 20개 + 남겨 둔 10개, id가 겹치지 않는다', () => {
-  assert.equal(CASES.length, 34);
-  assert.equal(CASES.filter((c) => c.group === 'tuning').length, 22);
-  assert.equal(CASES.filter((c) => c.group === 'holdout').length, 12);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 34);
+  assert.equal(CASES.length, 36);
+  assert.equal(CASES.filter((c) => c.group === 'tuning').length, 23);
+  assert.equal(CASES.filter((c) => c.group === 'holdout').length, 13);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 36);
 });
 
-test('정답에는 있는 도구만 쓰고, 도구 7개와 "안 부름"이 두 묶음 모두에 나온다', () => {
+test('정답에는 있는 도구만 쓰고, 도구 8개와 "안 부름"이 두 묶음 모두에 나온다', () => {
   for (const c of CASES) {
     assert.ok(c.expect.length > 0, c.id);
     for (const alt of c.expect) for (const e of alt) assert.ok(TOOL_NAMES.includes(e.tool), `${c.id}: ${e.tool}`);

@@ -74,4 +74,5 @@ export const COMPANION_OPTIONS = [
   { value: 'solo', label: '혼자' },
   { value: 'friends', label: '친구와' },
   { value: 'kids', label: '아이와 함께' },
+  { value: 'couple', label: '연인과' },
 ] as const;

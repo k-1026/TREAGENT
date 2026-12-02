@@ -80,7 +80,7 @@ export function createChatAgent({ llms, evidence = async () => [], recorder = nu
         summary: (s) => ({ places: s.found.length, evidence: s.items.length }),
         prompt: (s) => ({
           system: [
-            buildPersonaSystem(),
+            buildPersonaSystem({ maxLength: null }), // 대화 답은 길이 제한 없음 (사용자 결정 2026-12-02)
             '이용자와 자유롭게 이야기합니다. 인사와 잡담에는 편하게 답합니다.',
             '장소의 운영 시간, 역사, 유래, 이야기 같은 사실은 아래 근거에 있는 내용만 말합니다. 근거에 없으면 "그건 잘 모르겠어요"라고 말합니다.',
             '게임 규칙은 규칙 근거에 있는 내용만 말합니다. 도장을 주거나 퀴즈 정답을 알려 주지 않습니다.',

@@ -3,15 +3,15 @@ import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { PLACE_COUNT } from '../course/config.js';
 
-// 지휘자(하랑이)가 부를 수 있는 도구 = 테마별 코스 설계 3개 + 미션·이야기하기·기록 정리·하랑이 카드.
+// 지휘자(하랑이)가 부를 수 있는 도구 = 테마별 코스 설계 3개 + 미션·이야기하기·웹 검색·기록 정리·하랑이 카드.
 // 코스 설계는 테마마다 도구가 따로 있고, 부른 테마의 AI만 실행된다 (사용자 결정 2026-11-30). 테마는 코드가 넣는다.
 // AI가 정하는 것은 "어느 도구를, 어떤 동행·장소 수·장소로"까지다. 위치·계정·미션 번호·사진은 코드가 요청에서 꺼내 넣는다 (입력에 자리가 없다).
 // 미션의 제출(판정·도장)은 도구가 아니다. 코드가 처리한다 (dev/CLAUDE.md: 점수·도장을 바꾸는 도구는 두지 않는다).
 export const THEMES = ['history', 'culture', 'nature'];
-export const COMPANIONS = ['solo', 'friends', 'kids'];
+export const COMPANIONS = ['solo', 'friends', 'kids', 'couple'];
 
 const courseSchema = z.object({
-  companion: z.enum(COMPANIONS).optional().describe('solo=혼자, friends=친구, kids=아이와 함께. 말하지 않았으면 비운다'),
+  companion: z.enum(COMPANIONS).optional().describe('solo=혼자, friends=친구, kids=아이와 함께, couple=연인과. 말하지 않았으면 비운다'),
   placeCount: z.number().int().min(PLACE_COUNT.min).max(PLACE_COUNT.max).optional()
     .describe(`길에 넣을 장소 수 (${PLACE_COUNT.min}~${PLACE_COUNT.max}). 이용자가 개수를 말했을 때만 넣고, 아니면 비운다`),
 });
@@ -33,10 +33,19 @@ export const TOOL_DEFS = Object.freeze([
   {
     name: 'talk',
     runner: 'talk',
-    description: '이용자와 이야기한다. 장소의 운영 시간·계단·주의·역사·유래·이야기 질문, 게임 규칙(도장, 미션, 힌트 방법) 질문, 장소나 걷기에 대한 잡담에 부른다. 짧은 인사나 감사는 도구 없이 답해도 된다.',
+    description: '이용자와 이야기한다. 장소의 운영 시간·계단·주의 질문, 게임 규칙(도장, 미션, 힌트 방법) 질문, 장소나 걷기에 대한 잡담에 부른다. 역사·유래·인물 질문은 web_search를 부른다. 짧은 인사나 감사는 도구 없이 답해도 된다.',
     schema: z.object({
       question: z.string().describe('이용자의 질문 그대로'),
       placeId: z.string().optional().describe('특정 장소에 대한 질문이면 장소 목록의 id'),
+    }),
+  },
+  {
+    // 웹 검색 (사용자 결정 2026-12-02, 팀 확인 전): 어느 단계에서든 역사·유래·인물·회사 질문이면 찾아보고 자세히 답한다.
+    name: 'web_search',
+    runner: 'search',
+    description: '웹에서 찾아본다. 인물·회사·장소·사건의 역사, 유래, 시작, "누구야", "어떻게 생겼어", "왜 유명해" 같은 질문이면 어느 단계에서든 부른다. 장소 목록에 있는 장소의 역사를 물어도 부른다. 찾은 결과를 보고 자세히 답한다.',
+    schema: z.object({
+      query: z.string().min(2).describe('검색어 (예: "이상화 시인", "삼성 창업 역사", "대구 약령시 유래"). 이용자의 이름·연락처 같은 개인 정보는 넣지 않는다'),
     }),
   },
   {
@@ -77,7 +86,7 @@ export async function runCommand({ runners, request, command }) {
   const row = (out) => ({ tool: def.name, ok: out.ok, data: out.data ?? null, error: out.error ?? null });
   if (args.placeId !== undefined && args.placeId !== '' && !allowed.has(args.placeId)) return { ok: true, result: row({ ok: false, error: 'NOT_IN_LIST' }) };
   try {
-    const out = await trackProgress({ agent: 'talk', node: `tool:${def.name}` }, () => runners[def.runner]({ ...args, ...(def.fixed ?? {}) }, request), (o) => ({ ok: o.ok, code: o.error ?? null }));
+    const out = await trackProgress({ agent: 'talk', node: `tool:${def.name}` }, () => runners[def.runner]({ ...args, ...(def.fixed ?? {}) }, request), (o) => ({ ok: o.ok, code: o.error ?? null, detail: o.detail }));
     return { ok: true, result: row(out) };
   } catch {
     return { ok: true, result: row({ ok: false, error: 'TOOL_FAILED' }) }; // 원본 에러 메시지는 버린다
@@ -93,7 +102,7 @@ export function forModel(value) {
 }
 
 // 요청 한 번에 쓸 도구 묶음을 만든다. results에 실행 결과가 쌓인다 (앱에 돌려줄 값).
-//   runners: { course, mission, talk, diary, card }  각각 async (args, request) → { ok, data } | { ok:false, error }
+//   runners: { course, mission, talk, search, diary, card }  각각 async (args, request) → { ok, data } | { ok:false, error }
 export function createAgentTools({ runners, request }) {
   const results = [];
   const used = new Set();
@@ -112,7 +121,7 @@ export function createAgentTools({ runners, request }) {
         if (args.placeId !== undefined && args.placeId !== '' && !allowed.has(args.placeId)) return done({ ok: false, error: 'NOT_IN_LIST' });
         try {
           const node = `tool:${def.name}`;
-          return done(await trackProgress({ agent: 'talk', node }, () => runners[def.runner]({ ...args, ...(def.fixed ?? {}) }, request), (o) => ({ ok: o.ok, code: o.error ?? null })));
+          return done(await trackProgress({ agent: 'talk', node }, () => runners[def.runner]({ ...args, ...(def.fixed ?? {}) }, request), (o) => ({ ok: o.ok, code: o.error ?? null, detail: o.detail })));
         } catch {
           return done({ ok: false, error: 'TOOL_FAILED' }); // 원본 에러 메시지는 버린다
         }

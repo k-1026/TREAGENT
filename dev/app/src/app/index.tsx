@@ -321,13 +321,10 @@ export default function HomeScreen() {
             {bubbleMode === 'depart' ? (
               <>
                 <Text style={styles.bubbleText}>{departText}</Text>
-                <Text style={styles.bubbleMuted}>[승인 대사 대기 · 창작 후보 A]</Text>
               </>
             ) : (
               <>
                 <Text style={styles.bubbleText}>{bubbleText.replace('{name}', name)}</Text>
-                <Text style={styles.bubbleMuted}>[승인 대사 대기]</Text>
-                {s.bubbleAlert ? <Text style={styles.bubbleAlert}>오늘 비어 있는 장소가 있어요 [임시]</Text> : null}
               </>
             )}
             {/* 말풍선 꼬리 (목업 .tail: 왼쪽 120, 계단 모양) */}

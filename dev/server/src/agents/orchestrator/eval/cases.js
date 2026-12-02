@@ -37,12 +37,15 @@ export const CASES = Object.freeze([
   c('replay-1', T, '과제가 뭐였지? 다시 보여 줘', ctx('mission', { ticketId: 't1' }), [call('mission', { action: 'replay' })]),
   c('replay-2', H, '아까 뭘 찍으라고 했어?', ctx('mission', { ticketId: 't1' }), [call('mission', { action: 'replay' })]),
   // 이야기하기
-  c('talk-1', T, '계산성당은 언제 지어졌어?', ctx('travel'), [call('talk', { placeId: 'J10' })]),
+  c('talk-1', T, '계산성당은 언제 지어졌어?', ctx('travel'), [call('web_search'), call('talk', { placeId: 'J10' })]), // 역사 질문은 웹 검색도 맞다 (2026-12-02)
   c('talk-2', T, '도장은 어떻게 받아?', ctx('travel'), [call('talk')]),
   c('talk-3', T, '약전골목 몇 시에 열어?', ctx('travel'), [call('talk', { placeId: 'J02' })]),
-  c('talk-4', T, '이 장소 이야기 들려줘', ctx('travel', { placeIds: ['J11'] }), [call('talk', { placeId: 'J11' })]),
+  c('talk-4', T, '이 장소 이야기 들려줘', ctx('travel', { placeIds: ['J11'] }), [call('talk', { placeId: 'J11' }), call('web_search')]),
   c('talk-5', H, '미션은 몇 번까지 낼 수 있어?', ctx('mission', { ticketId: 't1' }), [call('talk')]),
-  c('talk-6', T, '대구 약령시 유래가 궁금해', ctx('free'), [call('talk')]),
+  c('talk-6', T, '대구 약령시 유래가 궁금해', ctx('free'), [call('web_search'), call('talk')]),
+  // 웹 검색 (사용자 결정 2026-12-02): 어느 단계에서든 인물·회사·유래를 물으면 찾아본다
+  c('search-1', T, '이상화가 누구야?', ctx('travel', { placeIds: ['J11'] }), [call('web_search')]),
+  c('search-2', H, '삼성은 어떻게 시작됐어?', ctx('routes'), [call('web_search')]),
   // 기록 정리
   c('diary-1', T, '오늘 일기 써 줘', ctx('done'), [call('write_diary')]),
   c('diary-2', T, '다 걸었어. 오늘 기록 정리해 줘', ctx('done'), [call('write_diary')]),
