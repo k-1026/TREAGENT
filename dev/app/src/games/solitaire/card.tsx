@@ -115,7 +115,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   corner: { fontWeight: '800' },
-  center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  // zIndex 0: RN 웹 Image는 그림을 zIndex -1로 깔아서, 이 상자가 쌓임 맥락을 만들지 않으면 종이색 바탕 뒤로 가 안 보인다
+  center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 0 },
   back: { flex: 1, borderRadius: 4, borderWidth: 1, borderColor: COLOR.ink, backgroundColor: COLOR.red, padding: 2 },
   backInner: {
     flex: 1,
