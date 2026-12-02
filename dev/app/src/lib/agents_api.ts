@@ -126,18 +126,29 @@ const talkBody = (context: TalkContext) => ({
 });
 
 export const talkHarangi = (text: string, context: TalkContext, position?: Position, onStep?: OnStep) =>
-  callTalk<TalkReply>({ text, context: talkBody(context), ...(position ? { position } : {}) }, 45000, onStep);
+  callTalk<TalkReply>({ text, context: talkBody(context), ...(position ? { position } : {}) }, 130000, onStep); // 서버 지휘자 전체 제한(120초)보다 조금 길게
 
 const UNKNOWN_NOTE = '근거: 근거 없음 · 추측 안 함';
 const OFFLINE = '앗, 지금은 대답하기 어려워요. 잠시 뒤에 다시 물어봐 주세요!';
 
 export type HarangiAnswer = { text: string; note?: string; results: TalkToolResult[]; via: 'talk' | 'chat' | 'none' };
 
+// 웹 검색 결과로 답했으면 출처 사이트를 답 아래 작은 글로 붙인다 (일반 웹 글은 틀릴 수 있어서 어디서 찾았는지 보여 준다).
+export function webSourceNote(results: TalkToolResult[] | undefined): string | undefined {
+  const r = (results ?? []).find((x) => x.tool === 'web_search' && x.ok);
+  const list = (r?.data as { results?: { url?: string }[] } | null)?.results ?? [];
+  const hosts = [...new Set(list.map((w) => { try { return new URL(String(w.url)).hostname; } catch { return ''; } }).filter(Boolean))];
+  return hosts.length > 0 ? `출처: ${hosts.slice(0, 3).join(', ')} (웹 검색)` : undefined;
+}
+
 // 적은 말 → 하랑이 답. 지휘자를 먼저 쓰고, 꺼져 있으면 /agents/chat (질문 1개에 답 1개)으로 내려간다.
 export async function sayToHarangi(text: string, context: TalkContext, position?: Position, onStep?: OnStep): Promise<HarangiAnswer> {
   if (!talkOff) {
     const r = await talkHarangi(text, context, position, onStep);
-    if (r.ok) return { text: r.data.reply, ...(r.data.kind === 'unknown' ? { note: UNKNOWN_NOTE } : {}), results: r.data.results ?? [], via: 'talk' };
+    if (r.ok) {
+      const note = r.data.kind === 'unknown' ? UNKNOWN_NOTE : webSourceNote(r.data.results);
+      return { text: r.data.reply, ...(note ? { note } : {}), results: r.data.results ?? [], via: 'talk' };
+    }
     if (r.code === 'AGENT_OFF') talkOff = true;
     else return { text: r.code === 'DAILY_LIMIT' ? missionErrorText('DAILY_LIMIT') : OFFLINE, results: [], via: 'none' };
   }

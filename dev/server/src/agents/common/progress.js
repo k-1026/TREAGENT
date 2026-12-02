@@ -12,7 +12,13 @@ export function withProgress(emit, fn) {
   return store.run(emit, fn);
 }
 
-// event: { phase: 'start'|'end', agent?, node, attempt?, ok?, code?, ms? }
+// 끝 알림의 짧은 설명 (예: "'이상화 시인' · 3건 · encykorea.aks.ac.kr 외"). 무엇을 찾았는지 보여 주는 데만 쓴다.
+//   80자로 자르고, 좌표처럼 보이는 숫자(소수점 아래 4자리 이상)와 4자리 이상 숫자는 지운다. 프롬프트·계정은 넣지 않는다.
+export const cleanDetail = (v) => (typeof v === 'string'
+  ? v.replace(/\d+\.\d{4,}/g, '').replace(/\d{4,}/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || null
+  : null);
+
+// event: { phase: 'start'|'end', agent?, node, attempt?, ok?, code?, ms?, detail? }
 export function reportProgress(event) {
   const emit = store.getStore();
   if (!emit || !event || !NAME.test(String(event.node ?? ''))) return;
@@ -27,6 +33,8 @@ export function reportProgress(event) {
     out.ok = event.ok !== false;
     out.code = typeof event.code === 'string' && /^[A-Z_]{1,40}$/.test(event.code) ? event.code : null;
     out.ms = Number.isFinite(event.ms) ? Math.max(0, Math.round(event.ms)) : null;
+    const detail = cleanDetail(event.detail);
+    if (detail) out.detail = detail;
   }
   try {
     emit(out);
@@ -35,7 +43,7 @@ export function reportProgress(event) {
   }
 }
 
-// 단계 하나를 감싸 시작·끝을 알린다. toEnd(value) → { ok, code } (선택)
+// 단계 하나를 감싸 시작·끝을 알린다. toEnd(value) → { ok, code, detail } (선택)
 export async function trackProgress(meta, fn, toEnd = () => ({ ok: true })) {
   const t0 = Date.now();
   reportProgress({ phase: 'start', ...meta });
@@ -47,7 +55,7 @@ export async function trackProgress(meta, fn, toEnd = () => ({ ok: true })) {
     } catch {
       end = { ok: true };
     }
-    reportProgress({ phase: 'end', ...meta, ok: end.ok, code: end.code, ms: Date.now() - t0 });
+    reportProgress({ phase: 'end', ...meta, ok: end.ok, code: end.code, detail: end.detail, ms: Date.now() - t0 });
     return value;
   } catch (err) {
     reportProgress({ phase: 'end', ...meta, ok: false, code: 'ERROR', ms: Date.now() - t0 });

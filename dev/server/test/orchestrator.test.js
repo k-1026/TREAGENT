@@ -51,8 +51,8 @@ const request = (over = {}) => ({ text: '안녕', context: { step: 'travel', pla
 
 // ---------------- 도구 ----------------
 
-test('도구는 테마별 코스 3개와 에이전트 4개다', () => {
-  assert.deepEqual([...TOOL_NAMES], ['history_course', 'culture_course', 'nature_course', 'mission', 'talk', 'write_diary', 'make_card']);
+test('도구는 테마별 코스 3개와 에이전트 4개, 웹 검색 1개다', () => {
+  assert.deepEqual([...TOOL_NAMES], ['history_course', 'culture_course', 'nature_course', 'mission', 'talk', 'web_search', 'write_diary', 'make_card']);
   const { tools } = createAgentTools({ runners: fakeRunners(), request: request() });
   assert.deepEqual(tools.map((t) => t.name), [...TOOL_NAMES]);
 });

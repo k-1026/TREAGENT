@@ -2,17 +2,18 @@
 // 서버가 /agents/talk에서 보내 주는 단계(agents/common/progress.js)를 한국어 줄로 바꾼다. 앱이 단계를 지어내지 않는다.
 // 화면 없는 판단만 둔다.
 
-export type ProgressEvent = { type: 'step'; phase: 'start' | 'end'; agent: string | null; node: string; attempt: number; ok?: boolean; code?: string | null; ms?: number | null };
+export type ProgressEvent = { type: 'step'; phase: 'start' | 'end'; agent: string | null; node: string; attempt: number; ok?: boolean; code?: string | null; ms?: number | null; detail?: string | null };
 export type ThinkStep = { key: string; label: string; status: 'run' | 'ok' | 'fail'; ms: number | null; note: string | null };
 
 const THEME_NAME: Record<string, string> = { history: '역사', culture: '문화', nature: '자연' };
 const TOOL_LABEL: Record<string, string> = {
   history_course: '역사 길 짜기', culture_course: '문화 길 짜기', nature_course: '자연 길 짜기',
-  mission: '미션 도구', talk: '이야기하기 도구', write_diary: '일기 쓰기 도구', make_card: '하랑이 카드 도구',
+  mission: '미션 도구', talk: '이야기하기 도구', web_search: '웹에서 찾아보기', write_diary: '일기 쓰기 도구', make_card: '하랑이 카드 도구',
 };
 // 에이전트·단계 이름 → 줄 (모르는 단계는 이름을 그대로 보인다)
 const NODE_LABEL: Record<string, string> = {
   'talk:think': '하랑이가 할 일 고르기 (AI)',
+  'talk:polish': '말투 다듬기 (AI)',
   'course:prepare': '장소 후보와 근거 모으기',
   'course:order': '걷는 순서 계산 (T맵)',
   'course:checker': '확인: 운영·걷는 시간·근거',
@@ -46,6 +47,9 @@ const CODE_NOTE: Record<string, string> = {
   PLACE_REASON_FORBIDDEN: '쓰면 안 되는 말이 있어요 → 다시 고르기',
   PLACE_REASON_LENGTH: '이유 문장이 너무 길어요 → 다시 고르기',
   AI_FAILED: 'AI가 답하지 못했어요',
+  AGENT_OFF: '지금은 쓸 수 없어요',
+  STILL_FORMAL: '말투가 덜 고쳐져서 규칙으로 고쳤어요',
+  POLISH_SHORT: '다듬다 내용이 줄어서 규칙으로 고쳤어요',
   ERROR: '문제가 생겼어요',
 };
 
@@ -73,7 +77,8 @@ export function applyStep(list: ThinkStep[], e: ProgressEvent): ThinkStep[] {
     label: stepLabel(e),
     status: e.ok === false ? 'fail' : 'ok',
     ms: e.ms ?? null,
-    note: e.ok === false && e.code ? (CODE_NOTE[e.code] ?? e.code) : null,
+    // 실패면 이유, 성공이면 서버가 보낸 설명(예: 웹 검색어·건수·출처 사이트)
+    note: e.ok === false && e.code ? (CODE_NOTE[e.code] ?? e.code) : (e.detail ?? null),
   };
   if (i < 0) return [...list, done];
   return list.map((s, j) => (j === i ? done : s));

@@ -94,3 +94,56 @@ export function createPlaceWebSearch({
     return results;
   };
 }
+
+// 대화 중 주제 검색 (사용자 결정 2026-12-02, 팀 확인 전): 지휘자(하랑이 AI)가 역사·유래·인물·회사 질문에서 뽑은 짧은 검색어로 찾는다.
+//   공식 사이트(OFFICIAL_DOMAINS)를 먼저 보고, 2건 미만이면 일반 웹까지 넓힌다. 결과마다 공식 여부(official)를 붙인다.
+//   보내는 것은 검색어뿐이다. 4자리 이상 숫자와 메일 주소는 지운다 (전화번호·계정이 섞이지 않게). 길이는 자르지 않는다 (사용자 결정 2026-12-02). 좌표·계정은 보내지 않는다.
+//   반환: async (topic) => { query, results: [{ url, text, official }] }  (키가 없거나 실패하면 results: [])
+// 한계: 일반 웹 글은 틀릴 수 있다 [확인 필요]. 답에 출처 주소를 함께 보여 준다.
+export const scrubQuery = (q) => oneLine(q).replace(/\S+@\S+/g, ' ').replace(/\d{4,}/g, ' ').replace(/\s+/g, ' ').trim();
+
+export function createTopicWebSearch({
+  apiKey = process.env.TAVILY_API_KEY,
+  fetchImpl = globalThis.fetch,
+  now = () => Date.now(),
+  ttlMs = 24 * 60 * 60 * 1000,
+  timeoutMs = 7000,
+  textMax = 1000,
+  maxResults = 4,
+} = {}) {
+  const memo = new Map(); // 검색어 → { at, results } (크레딧 아끼기, 실패는 기억하지 않는다)
+  const call = async (query, domains) => {
+    const res = await fetchImpl(URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, search_depth: 'basic', max_results: 3, chunks_per_source: 3, ...(domains ? { include_domains: [...domains] } : {}) }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return (Array.isArray(json?.results) ? json.results : [])
+      .filter((r) => typeof r?.url === 'string' && /^https?:\/\//.test(r.url))
+      .map((r) => ({ url: r.url, text: oneLine(r.content).slice(0, textMax), official: allowedHost(r.url) }))
+      .filter((r) => r.text.length > 0);
+  };
+  return async function searchTopic(topic) {
+    const query = scrubQuery(topic);
+    if (!apiKey || query.length < 2) return { query, results: [] };
+    const hit = memo.get(query);
+    if (hit && now() - hit.at < ttlMs) return { query, results: hit.results };
+    let results;
+    try {
+      results = await call(query, OFFICIAL_DOMAINS);
+      if (results.length < 2) {
+        const seen = new Set(results.map((r) => r.url));
+        results = [...results, ...(await call(query, null)).filter((r) => !seen.has(r.url))];
+      }
+      results = results.slice(0, maxResults);
+    } catch {
+      return { query, results: [] }; // 원본 에러는 버린다
+    }
+    for (const [k, v] of memo) if (now() - v.at >= ttlMs) memo.delete(k);
+    memo.set(query, { at: now(), results });
+    return { query, results };
+  };
+}
