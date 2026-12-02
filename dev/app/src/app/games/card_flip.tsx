@@ -80,7 +80,7 @@ export default function CardFlipScreen() {
         // 1) 판 크기 고르기 (버튼이 두 개라 GameCover 대신 같은 모양의 상자를 쓴다)
         <View style={[pxBox(), styles.panel]}>
           <View style={{ alignSelf: 'center' }}>
-            <HaraFace size={64} mood="normal" />
+            <HaraFace size={84} mood="normal" />
           </View>
           <Text style={styles.panelTitle}>판 크기를 골라요</Text>
           <Text style={styles.panelSub}>하랑이 카드를 뒤집어 같은 그림 두 장을 찾아요.</Text>

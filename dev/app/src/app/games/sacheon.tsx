@@ -84,7 +84,7 @@ export default function SacheonScreen() {
         // 1) 단계 고르기 (버튼이 두 개라 GameCover 대신 같은 모양의 상자를 쓴다. 카드 뒤집기 판 고르기와 같은 모양)
         <View style={[pxBox(), styles.panel]}>
           <View style={{ alignSelf: 'center' }}>
-            <HaraFace size={64} mood="normal" />
+            <HaraFace size={84} mood="normal" />
           </View>
           <Text style={styles.panelTitle}>단계를 골라요</Text>
           <Text style={styles.panelSub}>같은 그림 두 개를 이어서 지워요. 길은 두 번까지 꺾을 수 있어요.</Text>
