@@ -53,6 +53,7 @@ export function ArrivedSheet({
   onStart,
   onLater,
   onAsk,
+  onGame,
 }: {
   placeNo: number;
   placeName: string;
@@ -60,6 +61,7 @@ export function ArrivedSheet({
   onStart: () => void;
   onLater: () => void;
   onAsk?: () => void; // [하랑이에게 물어보기]: 창을 닫고 여행 지도의 대화를 연다
+  onGame?: () => void; // [짝맞추기 하기]: 카드 뒤집기 게임(app/games/card_flip.tsx)을 연다. 창은 닫지 않아서 돌아오면 그대로 있다
 }) {
   return (
     <Dialog onClose={onLater} sheetStyle={{ alignItems: 'center' }}>
@@ -69,6 +71,7 @@ export function ArrivedSheet({
       <Hara text="[승인 대사 대기 · 도착]" />
       <View style={{ gap: 8, alignSelf: 'stretch' }}>
         <Btn label="미션 하기" primary onPress={onStart} />
+        {onGame ? <Btn label="짝맞추기 하기" onPress={onGame} /> : null}
         <Btn label={last ? '나중에 하기' : '나중에 하고 다음 장소로'} onPress={onLater} />
       </View>
       {onAsk ? (

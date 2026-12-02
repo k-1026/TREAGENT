@@ -12,8 +12,8 @@
  * 문구는 목업의 [임시 문구]를 그대로 쓴다.
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BottomTab } from '../components/bottom_tab';
 import { Chip } from '../components/chip';
 import { DeleteAccountForm } from '../components/delete_account_form';
@@ -29,7 +29,27 @@ import type { AgeGroup } from '../lib/server_api';
 import { supabase } from '../lib/supabase';
 import { COLOR, pxBox } from '../lib/theme';
 
+// 웹에서만 쓰는 스크롤바 모양. 이 화면의 스크롤 영역(testID "me-scroll")에만 적용한다.
+// 색은 lib/theme.ts의 COLOR와 같다 (beam 막대, cream 테두리). 누르거나 올려도 색은 바뀌지 않는다.
+// 크롬·사파리는 ::-webkit-scrollbar, 파이어폭스는 scrollbar-color를 쓴다.
+const ME_SCROLL_CSS = `
+[data-testid="me-scroll"]::-webkit-scrollbar { width: 10px; }
+[data-testid="me-scroll"]::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
+[data-testid="me-scroll"]::-webkit-scrollbar-thumb { background: #a85a24; border-radius: 6px; border: 2px solid #fbefdc; }
+@supports (-moz-appearance: none) {
+  [data-testid="me-scroll"] { scrollbar-width: thin; scrollbar-color: #a85a24 transparent; }
+}
+`;
+
 export default function MeScreen() {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || document.getElementById('me-scroll-style')) return;
+    const style = document.createElement('style');
+    style.id = 'me-scroll-style';
+    style.textContent = ME_SCROLL_CSS;
+    document.head.appendChild(style);
+  }, []);
+
   const { profile, save, check } = useProfile();
   const { place } = usePlace();
   const locked = !!profile?.nickname; // 이미 정한 닉네임은 바꿀 수 없다
@@ -89,7 +109,7 @@ export default function MeScreen() {
     <View style={styles.safe}>
       {/* 하단 탭 화면이라 뒤로 버튼은 없다 (목업 #v-me) */}
       <ScreenHead title="내 정보" sub="계정과 안내" />
-      <ScrollView contentContainerStyle={[CONTENT, styles.scroll]}>
+      <ScrollView testID="me-scroll" contentContainerStyle={[CONTENT, styles.scroll]}>
         {/* 호칭: 한 줄. 누르면 팝업에서 확인한다 (정했으면 잠김) */}
         <Text style={styles.h3}>호칭</Text>
         <Pressable onPress={() => setPopup('nick')} style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}>
