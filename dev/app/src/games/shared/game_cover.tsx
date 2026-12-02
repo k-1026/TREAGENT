@@ -2,14 +2,28 @@
  * [game_cover.tsx] 게임 공통: 판 위에 겹쳐 보이는 시작 / 멈춤 / 끝 안내
  *
  * 게임 판을 감싼 View 안에 넣으면 판 전체를 덮는다 (position: absolute).
+ * image: 제목 위에 보여 줄 하랑이 그림 (선택. 이미 있는 그림만 넘긴다)
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLOR, pxBox } from '../../lib/theme';
 
-export function GameCover({ title, sub, button, onPress }: { title: string; sub?: string; button: string; onPress: () => void }) {
+export function GameCover({
+  title,
+  sub,
+  button,
+  onPress,
+  image,
+}: {
+  title: string;
+  sub?: string;
+  button: string;
+  onPress: () => void;
+  image?: ImageSourcePropType;
+}) {
   return (
     <View style={styles.cover}>
       <View style={[pxBox(), styles.card]}>
+        {image ? <Image source={image} style={styles.image} resizeMode="contain" accessibilityIgnoresInvertColors /> : null}
         <Text style={styles.title}>{title}</Text>
         {sub ? <Text style={styles.sub}>{sub}</Text> : null}
         <Pressable
@@ -37,6 +51,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   card: { width: '84%', padding: 16, alignItems: 'center', gap: 10 },
+  image: { width: 96, height: 96 },
   title: { fontSize: 20, fontWeight: '800', color: COLOR.ink },
   sub: { fontSize: 13, color: COLOR.muted, textAlign: 'center' },
   btn: { paddingHorizontal: 22, paddingVertical: 10 },

@@ -1,0 +1,178 @@
+/*
+ * [games/solitaire.tsx] 하랑이 카드 쌓기 (솔리테어) (주소: /games/solitaire, 장소 배경은 ?place=장소id, 장소 이름은 ?name=이름)
+ *
+ * 들어오는 곳: 게임 모음(/games)의 카드 쌓기 칸. 뒤로 가면 게임 모음으로 돌아간다.
+ *
+ * 흐름
+ *  1) 모드를 고른다: 클론다이크(1장/3장 뽑기) · 스파이더(1무늬/2무늬) · 프리셀 · 피라미드 · 트라이픽스.
+ *  2) 카드를 끌어다 놓거나, 누른 뒤 놓을 곳을 누른다. 고른 카드를 한 번 더 누르면 놓을 수 있는 곳으로 자동으로 간다.
+ *     기초 더미에 올리거나 줄·짝을 지우면 하랑이가 웃는다. 되돌리기·힌트 버튼이 있다.
+ *  3) 다 모으면 걸린 시간과 이동 수를 보여 준다(GameCover, 손 흔드는 하랑이). 피라미드·트라이픽스는 더 할 수 없으면 알려 준다.
+ *  - 다른 화면으로 가면 멈춘다 (useFocusEffect). 웹에서는 Z 되돌리기, H 힌트, P 멈춤.
+ *
+ * 코드 위치: 규칙·그리기·조작·시간 흐름은 src/games/solitaire/, 게임 공통 부품은 src/games/shared/
+ * 판 크기는 판 자리의 실제 크기(onLayout)로 계산한다. 배경은 ?place= 사진, 없으면 단색.
+ * 시간·이동 수·힌트 수는 보여 주기만 하고 저장하지 않는다 (dev/CLAUDE.md 절대 규칙 3). 보상과 연결할지는 [결정 필요].
+ * [창작] 이름 후보 ① 하랑이 카드 쌓기 ② 하랑이 솔리테어 — 2026-12-02 사용자가 ①을 골랐다 (팀 확인 전). 문구는 모두 [임시 문구].
+ */
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { ImageBackground, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CONTENT } from '../../components/phone_column';
+import { ScreenHead } from '../../components/screen_head';
+import { stations } from '../../data/courseA';
+import { GameCover } from '../../games/shared/game_cover';
+import { HaraFace } from '../../games/shared/hara_face';
+import { placeBackground } from '../../games/shared/place_backgrounds';
+import { ScoreBox } from '../../games/shared/score_bar';
+import { useGameKeys } from '../../games/shared/use_game_keys';
+import { SolitaireBoard } from '../../games/solitaire/board';
+import { SolitaireButtons, solitaireKeys } from '../../games/solitaire/controls';
+import { MODES, modeName } from '../../games/solitaire/modes';
+import { spiderDealBlocked } from '../../games/solitaire/spider';
+import { useSolitaire } from '../../games/solitaire/use_solitaire';
+import { COLOR, pxBox } from '../../lib/theme';
+
+const SOLITAIRE_TITLE = '하랑이 카드 쌓기'; // [창작] 팀 결정 전
+const PAD = 12;
+const WAVE = require('../../../assets/harangi_sticker_01_wave.png');
+
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
+
+function timeText(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}분 ${s}초` : `${s}초`;
+}
+
+export default function SolitaireScreen() {
+  const { place, name } = useLocalSearchParams<{ place?: string; name?: string }>();
+  const placeName = name ?? (place ? stations[place]?.name : undefined);
+  const bg = placeBackground(place);
+
+  const { game, status, seconds, laughing, start, tap, drop, hint, undo, togglePause, pause, chooseAgain } = useSolitaire();
+  const controls = useMemo(() => ({ hint, undo, togglePause, chooseAgain }), [hint, undo, togglePause, chooseAgain]);
+  const keys = useMemo(() => solitaireKeys(controls), [controls]);
+  useGameKeys(keys, status !== 'choose', false);
+  // 다른 화면으로 가면 멈춘다
+  useFocusEffect(useCallback(() => pause, [pause]));
+
+  // 판 자리의 실제 크기 (화면 폭 · 남은 높이)
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  const onArea = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setArea((a) => (a.w === Math.floor(width) && a.h === Math.floor(height) ? a : { w: Math.floor(width), h: Math.floor(height) }));
+  }, []);
+
+  const over = status === 'won' || status === 'stuck';
+  let message = '';
+  if (game?.hintMiss) message = '옮길 카드를 못 찾았어요. 되돌려 봐도 좋아요.';
+  else if (game && game.mode === 'spider' && spiderDealBlocked(game)) message = '빈 열을 채워야 카드를 나눠 받아요.';
+
+  const body = (
+    <View style={[styles.body, CONTENT]}>
+      {!game ? (
+        // 1) 모드 고르기
+        <ScrollView style={{ alignSelf: 'stretch' }} contentContainerStyle={styles.chooseList}>
+          <View style={[pxBox(), styles.panel]}>
+            <View style={{ alignSelf: 'center' }}>
+              <HaraFace size={56} mood="normal" />
+            </View>
+            <Text style={styles.panelTitle}>어떤 판으로 할까요?</Text>
+            <Text style={styles.panelSub}>카드를 끌어다 놓거나, 누른 뒤 놓을 곳을 눌러요. 한 번 더 누르면 놓을 수 있는 곳으로 가요.</Text>
+          </View>
+          {MODES.map((m) => (
+            <View key={m.mode} style={[pxBox(), styles.mode]}>
+              <Text style={styles.modeName}>{m.name}</Text>
+              <Text style={styles.modeRule}>{m.rule}</Text>
+              <View style={styles.optionRow}>
+                {m.options.map((o) => (
+                  <Pressable
+                    key={o.value}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${m.name} ${o.label}`}
+                    onPress={() => start(m.mode, o.value)}
+                    style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
+                  >
+                    <Text style={styles.btnText}>{o.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      ) : (
+        <>
+          {/* 2) 이동 · 시간 · 힌트 · 하랑이 얼굴 */}
+          <View style={styles.bar}>
+            <ScoreBox label="이동" value={game.moves} />
+            <ScoreBox label="시간(초)" value={seconds} />
+            <ScoreBox label="힌트" value={game.hints} />
+            <View style={styles.face}>
+              <HaraFace size={40} mood={laughing ? 'laugh' : status === 'stuck' ? 'surprise' : 'normal'} />
+            </View>
+          </View>
+          <Text style={styles.message} numberOfLines={1}>
+            {message}
+          </Text>
+
+          <View style={styles.area} onLayout={onArea}>
+            {area.w > 0 && area.h > 0 && <SolitaireBoard game={game} availW={area.w} availH={area.h} onTap={tap} onDrop={drop} />}
+            {status === 'paused' && <GameCover title="잠깐 쉬어요" button="계속하기" onPress={togglePause} />}
+            {/* 3) 다 모았을 때 · 막혔을 때 */}
+            {status === 'won' && (
+              <GameCover
+                image={WAVE}
+                title="다 모았어요!"
+                sub={`${timeText(seconds)} 걸렸어요. ${game.moves}번 옮겼어요.`}
+                button="다시 하기"
+                onPress={() => start(game.mode, game.option)}
+              />
+            )}
+            {status === 'stuck' && (
+              <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => start(game.mode, game.option)} />
+            )}
+          </View>
+
+          <View style={styles.controls}>
+            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} over={over} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+
+  return (
+    <View style={styles.safe}>
+      <ScreenHead title={SOLITAIRE_TITLE} sub={game ? modeName(game.mode) : placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      {bg ? (
+        <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
+          {body}
+        </ImageBackground>
+      ) : (
+        <View style={[styles.bg, { backgroundColor: COLOR.cream2 }]}>{body}</View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLOR.cream },
+  bg: { flex: 1 },
+  body: { flex: 1, padding: PAD, alignItems: 'center' },
+  chooseList: { gap: 10, paddingBottom: 16 },
+  panel: { padding: 16, gap: 8 },
+  panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
+  panelSub: { fontSize: 13, lineHeight: 19, color: COLOR.muted, textAlign: 'center' },
+  mode: { padding: 12, gap: 6 },
+  modeName: { fontSize: 16, fontWeight: '700', color: COLOR.ink },
+  modeRule: { fontSize: 12, lineHeight: 17, color: COLOR.muted },
+  optionRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
+  btn: { flex: 1, paddingVertical: 10, alignItems: 'center' },
+  btnText: { fontSize: 14, fontWeight: '700', color: COLOR.paper },
+  bar: { height: 52, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
+  face: { width: 52, marginLeft: 'auto', borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  message: { height: 20, marginTop: 6, fontSize: 12, color: COLOR.ink, alignSelf: 'stretch', textAlign: 'center' },
+  area: { flex: 1, alignSelf: 'stretch', alignItems: 'center', marginTop: 4 },
+  controls: { alignSelf: 'stretch', marginTop: 10 },
+});

@@ -1,0 +1,146 @@
+/*
+ * [card.tsx] 카드 한 장 그리기 (앞면 · 뒷면 · 빈 자리)
+ *
+ *  - 앞면: 왼쪽 위에 숫자와 무늬. 가운데에는 큰 무늬, J·Q·K는 하랑이 그림.
+ *    J·Q·K 그림은 이미 있는 그림만 쓴다 (새 그림 없음, games/CLAUDE.md "하랑이"):
+ *    K = 앞모습(harangi_view_front_v1), Q = 부채 든 하랑이(harangi_sticker_02_fan), J = 걷는 하랑이(harangi_walk_side_01).
+ *    어떤 그림을 어느 카드에 쓸지는 [결정 필요] (2026-12-02 사용자 요청으로 셋 다 하랑이).
+ *  - 뒷면: 빨강 바탕에 하랑이 얼굴(HaraFace 기본 표정).
+ *  - 빈 자리: 점선 테두리와 짧은 글자(A, ↻ 등).
+ *  - 기존 카드 게임의 왕·여왕 그림과 초록 판은 따라 하지 않는다. 색은 앱 색(COLOR)을 쓴다.
+ */
+import { memo } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { COLOR } from '../../lib/theme';
+import { HaraFace } from '../shared/hara_face';
+import { Card, cardName, isRed, RANK_LABEL, SUIT_MARK } from './engine';
+
+const FACE_ART = {
+  11: require('../../../assets/harangi_walk_side_01.png'),
+  12: require('../../../assets/harangi_sticker_02_fan.png'),
+  13: require('../../../assets/harangi_view_front_v1.png'),
+} as const;
+
+const SUIT_BLACK = '#2b1a16';
+
+export const CardView = memo(function CardView({
+  card,
+  slot,
+  badge,
+  compact,
+  w,
+  h,
+  x,
+  y,
+  selected,
+  hinted,
+  pile,
+  index,
+  onTap,
+}: {
+  card: Card | null; // null이면 빈 자리
+  slot?: string; // 빈 자리 글자
+  badge?: string; // 오른쪽 아래 작은 글자 (남은 장수 등)
+  compact?: boolean; // 다른 카드에 덮인 카드: 모서리 숫자만 그린다 (틈으로 가운데 그림이 보이지 않게)
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  selected: boolean;
+  hinted: boolean;
+  pile: number;
+  index: number;
+  onTap: (pile: number, index: number) => void;
+}) {
+  const corner = Math.max(9, Math.min(16, Math.round(w * 0.3)));
+  const label = !card ? `빈 자리 ${slot ?? ''}` : card.up ? cardName(card) : '뒤집힌 카드';
+  return (
+    // 손가락 처리는 판(board.tsx)이 한꺼번에 한다. 여기서 또 받으면 한 번 누른 것이 두 번 처리된다.
+    // 화면 읽기 프로그램으로 누를 때만 onAccessibilityTap으로 받는다
+    <View
+      onAccessibilityTap={() => onTap(pile, index)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      style={{ position: 'absolute', left: x, top: y, width: w, height: h }}
+    >
+      {!card ? (
+        <View style={[styles.slot, hinted && styles.hintSlot]}>
+          {slot ? <Text selectable={false} style={[styles.slotText, { fontSize: corner + 2 }]}>{slot}</Text> : null}
+        </View>
+      ) : card.up ? (
+        <View style={[styles.face, hinted && styles.hinted, selected && styles.selected]}>
+          <Text selectable={false} style={[styles.corner, { fontSize: corner, lineHeight: corner + 1, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }]} numberOfLines={1}>
+            {RANK_LABEL[card.rank]}
+            {SUIT_MARK[card.suit]}
+          </Text>
+          {!compact && (
+            <View style={styles.center} pointerEvents="none">
+              {card.rank >= 11 ? (
+                // 그림은 숫자 아래쪽(위에서 약 0.4h 아래)에 둔다
+                <Image source={FACE_ART[card.rank as 11 | 12 | 13]} style={{ width: w * 0.8, height: h * 0.56, marginTop: h * 0.36 }} resizeMode="contain" />
+              ) : (
+                <Text selectable={false} style={{ fontSize: Math.round(w * 0.5), lineHeight: Math.round(w * 0.6), marginTop: h * 0.42, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }}>
+                  {SUIT_MARK[card.suit]}
+                </Text>
+              )}
+            </View>
+          )}
+        </View>
+      ) : (
+        <View style={[styles.back, hinted && styles.hintBack, selected && styles.selected]}>
+          <View style={styles.backInner}>
+            <HaraFace size={Math.max(12, Math.floor(Math.min(w, h) * 0.62))} mood="normal" />
+          </View>
+        </View>
+      )}
+      {badge ? (
+        <View style={styles.badge} pointerEvents="none">
+          <Text selectable={false} style={styles.badgeText}>{badge}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  face: {
+    flex: 1,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: COLOR.ink,
+    backgroundColor: COLOR.paper,
+    paddingHorizontal: 2,
+    paddingTop: 1,
+    overflow: 'hidden',
+  },
+  corner: { fontWeight: '800' },
+  center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  back: { flex: 1, borderRadius: 4, borderWidth: 1, borderColor: COLOR.ink, backgroundColor: COLOR.red, padding: 2 },
+  backInner: {
+    flex: 1,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: COLOR.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  slot: {
+    flex: 1,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLOR.muted,
+    backgroundColor: 'rgba(255, 250, 241, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  slotText: { fontWeight: '700', color: COLOR.muted },
+  selected: { backgroundColor: COLOR.yellow, borderColor: COLOR.red, borderWidth: 2 },
+  hinted: { backgroundColor: COLOR.blue },
+  hintBack: { borderColor: COLOR.blueInk, borderWidth: 2.5 },
+  hintSlot: { borderColor: COLOR.blueInk, backgroundColor: COLOR.blue },
+  badge: { position: 'absolute', right: -3, bottom: -3, paddingHorizontal: 4, borderRadius: 6, backgroundColor: COLOR.ink },
+  badgeText: { fontSize: 10, fontWeight: '700', color: COLOR.paper },
+});
