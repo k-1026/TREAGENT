@@ -11,8 +11,8 @@ export const THEMES = Object.freeze(['history', 'culture', 'nature']);
 export const THEME_LABELS = Object.freeze({ history: '역사', culture: '문화', nature: '자연' });
 
 // 동행. 'kids'(아이와 함께)만 사용자가 정한 값이고 나머지는 임시다.
-export const COMPANIONS = Object.freeze(['solo', 'friends', 'kids']);
-export const COMPANION_LABELS = Object.freeze({ solo: '혼자', friends: '친구와', kids: '아이와 함께' });
+export const COMPANIONS = Object.freeze(['solo', 'friends', 'kids', 'couple']); // couple(연인과): 사용자 요청 2026-12-02, 팀 확인 전
+export const COMPANION_LABELS = Object.freeze({ solo: '혼자', friends: '친구와', kids: '아이와 함께', couple: '연인과' });
 
 // 추천 방식. B: 연령 → 권역 기본 순서(기본값), C: 연령 → 장소 점수만(권역 순서 없음). [미검증] 권역 표 초안 기준.
 export const VARIANTS = Object.freeze(['B', 'C']);

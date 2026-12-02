@@ -8,10 +8,10 @@ import { PLACE_COUNT } from '../course/config.js';
 // AI가 정하는 것은 "어느 도구를, 어떤 동행·장소 수·장소로"까지다. 위치·계정·미션 번호·사진은 코드가 요청에서 꺼내 넣는다 (입력에 자리가 없다).
 // 미션의 제출(판정·도장)은 도구가 아니다. 코드가 처리한다 (dev/CLAUDE.md: 점수·도장을 바꾸는 도구는 두지 않는다).
 export const THEMES = ['history', 'culture', 'nature'];
-export const COMPANIONS = ['solo', 'friends', 'kids'];
+export const COMPANIONS = ['solo', 'friends', 'kids', 'couple'];
 
 const courseSchema = z.object({
-  companion: z.enum(COMPANIONS).optional().describe('solo=혼자, friends=친구, kids=아이와 함께. 말하지 않았으면 비운다'),
+  companion: z.enum(COMPANIONS).optional().describe('solo=혼자, friends=친구, kids=아이와 함께, couple=연인과. 말하지 않았으면 비운다'),
   placeCount: z.number().int().min(PLACE_COUNT.min).max(PLACE_COUNT.max).optional()
     .describe(`길에 넣을 장소 수 (${PLACE_COUNT.min}~${PLACE_COUNT.max}). 이용자가 개수를 말했을 때만 넣고, 아니면 비운다`),
 });

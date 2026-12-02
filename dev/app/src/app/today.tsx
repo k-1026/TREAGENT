@@ -398,6 +398,7 @@ export default function TodayScreen() {
       case 'code': askCode(); return;
       case 'companion:solo': void search('solo'); return;
       case 'companion:kids': void search('kids'); return;
+      case 'companion:couple': void search('couple'); return;
       case 'companion:friends': toFriends(); return;
       case 'again': case 'redo': toTheme(); return;
       case 'more': void (step === 'candidates' ? hostCandidates(true) : moreRoutes()); return;

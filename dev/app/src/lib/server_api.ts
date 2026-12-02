@@ -153,7 +153,7 @@ export function getRoute(courseId: string, latitude: number, longitude: number) 
 // ---- 오늘의 길 (AI 길 구성) ----
 export type AgeGroup = '10s' | '20s' | '30s' | '40s' | '50s' | '60s';
 export type Theme = 'history' | 'culture' | 'nature';
-export type Companion = 'solo' | 'friends' | 'kids';
+export type Companion = 'solo' | 'friends' | 'kids' | 'couple';
 export type TodayPrefs = { ageGroup: AgeGroup; theme: Theme; companion: Companion };
 
 export type TodayPlace = {
