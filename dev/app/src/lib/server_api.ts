@@ -1,4 +1,6 @@
-// 서버 호출 모음. 좌표는 요청 본문(body)으로만 보내고, 본문·좌표·오류 내용은 로그에 남기지 않는다.
+// 서버 호출 모음. 좌표는 요청 본문(body)으로만 보내고, 본문·좌표는 로그에 남기지 않는다.
+// 실패하면 오류 종류·HTTP 상태·서버 오류 이름·메시지만 콘솔에 남긴다 (debug_log.ts).
+import { logApiError } from './debug_log';
 import { supabase } from './supabase';
 
 // EXPO_PUBLIC_ 값은 반드시 이렇게 점(.)으로 직접 읽어야 앱에 들어간다 (공식 문서).
@@ -68,30 +70,37 @@ async function withLoginToken(init?: RequestInit): Promise<RequestInit> {
 }
 
 async function request<T>(path: string, init?: RequestInit, timeoutMs: number = TIMEOUT_MS): Promise<ApiResult<T>> {
-  if (!SERVER_URL) return { ok: false, error: 'NO_SERVER_URL' };
+  const method = init?.method ?? 'GET';
+  // 실패를 돌려주기 전에 콘솔에 남긴다 (요청 본문·토큰·좌표는 남기지 않는다)
+  const fail = (error: ApiError, status?: number, serverError?: string, detail?: string): ApiResult<T> => {
+    logApiError({ method, path, error, status, serverError, detail });
+    return { ok: false, error };
+  };
+
+  if (!SERVER_URL) return fail('NO_SERVER_URL');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(`${SERVER_URL}${path}`, { ...(await withLoginToken(init)), signal: controller.signal });
     if (res.ok) return { ok: true, data: (await res.json()) as T };
-    if (res.status === 404) return { ok: false, error: 'NOT_FOUND' };
-    if (res.status === 400) {
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      return { ok: false, error: body?.error === 'CAPTCHA_FAILED' ? 'CAPTCHA_FAILED' : 'INVALID' };
-    }
-    if (res.status === 401) return { ok: false, error: 'UNAUTHORIZED' };
-    if (res.status === 403) return { ok: false, error: 'NOT_HOST' };
-    if (res.status === 410) return { ok: false, error: 'PARTY_EXPIRED' };
-    if (res.status === 409) {
-      const body = (await res.json().catch(() => null)) as { error?: string } | null;
-      return { ok: false, error: CONFLICT_ERRORS.find((c) => c === body?.error) ?? 'SERVER' };
-    }
-    if (res.status === 503) return { ok: false, error: 'UNAVAILABLE' };
-    if (res.status === 429) return { ok: false, error: 'RATE_LIMIT' };
-    return { ok: false, error: 'SERVER' };
+    // 서버가 보낸 { error: '...' } 이름만 읽는다
+    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    const se = typeof body?.error === 'string' ? body.error : undefined;
+    if (res.status === 404) return fail('NOT_FOUND', 404, se);
+    if (res.status === 400) return fail(se === 'CAPTCHA_FAILED' ? 'CAPTCHA_FAILED' : 'INVALID', 400, se);
+    if (res.status === 401) return fail('UNAUTHORIZED', 401, se);
+    if (res.status === 403) return fail('NOT_HOST', 403, se);
+    if (res.status === 410) return fail('PARTY_EXPIRED', 410, se);
+    if (res.status === 409) return fail(CONFLICT_ERRORS.find((c) => c === se) ?? 'SERVER', 409, se);
+    if (res.status === 503) return fail('UNAVAILABLE', 503, se);
+    if (res.status === 429) return fail('RATE_LIMIT', 429, se);
+    return fail('SERVER', res.status, se);
   } catch (e) {
-    // 오류 내용은 남기지 않고 종류만 구분한다.
-    return { ok: false, error: e instanceof Error && e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK' };
+    // 입력값은 남기지 않고, 오류 이름과 메시지만 콘솔에 남긴다.
+    // 예: TypeError: Failed to fetch → CORS나 서버 주소 문제일 때가 많다.
+    const name = e instanceof Error ? e.name : 'unknown';
+    const msg = e instanceof Error ? e.message : String(e);
+    return fail(name === 'AbortError' ? 'TIMEOUT' : 'NETWORK', undefined, undefined, `${name}: ${msg}`);
   } finally {
     clearTimeout(timer);
   }
