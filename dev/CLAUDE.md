@@ -48,6 +48,7 @@
 - DB 구조 변경은 항상 새 SQL 파일로 추가하고, 이미 올린 파일은 수정하지 않습니다.
 - 각 폴더에 `.env.example`을 두고 실제 `.env`는 GitHub에 올리지 않습니다 (`.gitignore`).
 - 앱 작업 규칙은 `dev/app/AGENTS.md`도 함께 따릅니다.
+- 미니 게임 작업(`dev/app/src/games/`, `dev/app/src/app/games/`)은 시작 전에 반드시 `dev/app/src/games/CLAUDE.md`를 읽고 따릅니다.
 
 ## 팀 협업
 

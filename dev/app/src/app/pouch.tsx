@@ -6,6 +6,8 @@
  *  - 손수건: 하랑이가 빌려 감 (반납 전)
  *  - 배지, 인증서: [잠정, P2]
  *
+ * 놀거리 (물건 목록 아래, 항상 보임): 하랑이 게임 → 게임 모음(/games). 문구 "놀거리"·"하랑이 게임"은 팀 확인 전 [확인 필요]
+ *
  * 데이터: 받은 물건은 서버에 저장되지 않는다. 물건은 틀리면 안 되는 값이라 서버·DB에서만 정해야 한다 (dev 절대 규칙 3).
  *  - 그래서 평소에는 빈 상태가 보인다 [확인 필요: 물건 지급 서버 기능].
  *  - 개발 중에만 ?state=active 처럼 홈 상태 이름을 붙이면 목업의 예시 줄을 볼 수 있다.
@@ -16,6 +18,7 @@ import { EmptyState } from '../components/empty_state';
 import { CONTENT } from '../components/phone_column';
 import { PouchIcon, PouchItem } from '../components/pouch_icons';
 import { ScreenHead } from '../components/screen_head';
+import { HaraFace } from '../games/shared/hara_face';
 import { isHomeStateKey } from '../lib/home_state';
 import { COLOR, pxBox } from '../lib/theme';
 
@@ -66,6 +69,24 @@ export default function PouchScreen() {
         ) : (
           <EmptyState title="아직 받은 물건이 없어요" sub="[승인 대사 대기 · 주머니 비어 있음]" action={{ label: '길 걸으러 가기', onPress: () => router.push('/today') }} />
         )}
+
+        {/* 놀거리: 받은 물건과 상관없이 항상 보인다 */}
+        <Text style={styles.section}>놀거리</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="하랑이 게임 열기"
+          onPress={() => router.push('/games')}
+          style={({ pressed }) => [pxBox(), styles.row, pressed && { opacity: 0.85 }]}
+        >
+          <View style={styles.gameFace}>
+            <HaraFace size={34} mood="laugh" />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.name}>하랑이 게임</Text>
+            <Text style={styles.text}>테트리스 외 4개 (준비 중)</Text>
+          </View>
+          <Text style={styles.arrow}>›</Text>
+        </Pressable>
       </ScrollView>
     </View>
   );
@@ -78,4 +99,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 14, fontWeight: '800', color: COLOR.ink, marginBottom: 8 },
   text: { fontSize: 13, lineHeight: 19, color: COLOR.ink },
   note: { fontSize: 12, color: COLOR.muted, marginTop: 2 },
+  section: { fontSize: 13, fontWeight: '800', color: COLOR.muted, marginTop: 6 },
+  gameFace: { width: 40, height: 40, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  arrow: { fontSize: 24, color: COLOR.ink },
 });

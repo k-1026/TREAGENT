@@ -1,0 +1,76 @@
+/*
+ * [games/index.tsx] 게임 모음 (주소: /games, 장소 배경을 넘기려면 /games?place=장소id)
+ *
+ * 하랑이 미니 게임 5개를 한 곳에 모아 보여 준다. 만든 게임만 누를 수 있고, 나머지는 "준비 중"으로 흐리게 보인다.
+ * 게임 코드는 src/games/<게임>/, 화면은 src/app/games/<게임>.tsx 에 둔다 (게임마다 같은 짜임).
+ *
+ * 들어오는 곳: 주머니(/pouch)의 "놀거리 → 하랑이 게임" 칸. 뒤로 가면 주머니로 돌아간다.
+ * [창작] 계단 게임 이름 후보 2개: ① 하랑이 계단 오르기 ② 한 칸 더 하랑이 — 팀 결정 전이라 지금은 "계단 오르기"로 둔다.
+ * [확인 필요] "사천왕"이 짝 맞추기 타일 게임(사천성)을 말하는지 확인 필요.
+ */
+import { Href, router, useLocalSearchParams } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CONTENT } from '../../components/phone_column';
+import { ScreenHead } from '../../components/screen_head';
+import { HaraFace } from '../../games/shared/hara_face';
+import { COLOR, pxBox } from '../../lib/theme';
+
+type GameItem = { id: string; name: string; desc: string; ready: boolean };
+
+const GAMES: GameItem[] = [
+  { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true },
+  { id: 'stairs', name: '계단 오르기', desc: '준비 중', ready: false },
+  { id: 'mole', name: '두더지잡기', desc: '준비 중', ready: false },
+  { id: 'sacheon', name: '사천왕', desc: '준비 중', ready: false },
+  { id: 'card_flip', name: '카드 뒤집기', desc: '준비 중', ready: false },
+];
+
+// 주머니에서 들어오므로, 기록이 없으면(주소로 바로 연 경우) 주머니로 보낸다
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/pouch'));
+
+export default function GamesScreen() {
+  const { place } = useLocalSearchParams<{ place?: string }>();
+
+  const open = (g: GameItem) => {
+    const path = `/games/${g.id}${place ? `?place=${encodeURIComponent(place)}` : ''}`;
+    router.push(path as Href);
+  };
+
+  return (
+    <View style={styles.safe}>
+      <ScreenHead title="게임" sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} />
+      <ScrollView contentContainerStyle={[CONTENT, styles.list]}>
+        {GAMES.map((g) => (
+          <Pressable
+            key={g.id}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !g.ready }}
+            disabled={!g.ready}
+            onPress={() => open(g)}
+            style={({ pressed }) => [pxBox(), styles.item, !g.ready && styles.off, pressed && { opacity: 0.85 }]}
+          >
+            <View style={styles.face}>
+              <HaraFace size={40} mood={g.ready ? 'laugh' : 'normal'} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name}>{g.name}</Text>
+              <Text style={styles.desc}>{g.desc}</Text>
+            </View>
+            {g.ready && <Text style={styles.arrow}>›</Text>}
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLOR.cream },
+  list: { padding: 16, gap: 12 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
+  off: { opacity: 0.5 },
+  face: { width: 48, height: 48, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 16, fontWeight: '700', color: COLOR.ink },
+  desc: { fontSize: 12, color: COLOR.muted, marginTop: 2 },
+  arrow: { fontSize: 24, color: COLOR.ink },
+});
