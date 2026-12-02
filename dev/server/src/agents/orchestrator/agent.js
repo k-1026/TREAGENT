@@ -83,7 +83,15 @@ const State = Annotation.Root({
   kind: Annotation(),
 });
 
-// autoQuery: AI가 도구를 하나도 고르지 않았을 때 대신 찾아볼 검색어 (사용자 결정 2026-12-02: 도구가 없으면 바로 웹 검색). null이면 하지 않는다.
+// 잡담 판정(코드, 2026-12-02 사용자 결정): 짧은 말이고 사실을 묻는 낱말이 없으면 잡담이다. 잡담에는 자동 웹 검색을 하지 않는다.
+//   예: "너 누구야", "안녕", "다람쥐야?" → 잡담. "이 장소 언제 지어졌어" → 사실 질문이라 검색한다.
+const FACT_WORDS = /(역사|유래|언제|누가|세웠|세운|지어|지은|시작|어떻게|왜|뜻|무엇|어디|가격|운영|시간|위치)/;
+export const isChitChat = (text) => {
+  const t = String(text ?? '').trim();
+  return t.length <= 12 && !FACT_WORDS.test(t);
+};
+
+// autoQuery: AI가 도구를 하나도 고르지 않았을 때 대신 찾아볼 검색어 (사용자 결정 2026-12-02: 도구가 없으면 바로 웹 검색). 잡담이면 null. null이면 하지 않는다.
 function buildGraph({ model, tools, results, limits, deadline, autoQuery = null }) {
   const call = model(tools);
   const toolNode = new ToolNode(tools);
@@ -211,7 +219,7 @@ export function createOrchestrator({ model, runners, limits = ORCH_LIMITS }) {
     const { tools, results } = createAgentTools({ runners, request });
     // 도구를 고르지 않으면 바로 웹 검색: 검색 실행기가 있을 때만, 이용자 말을 그대로 검색어로 쓴다 (길이 제한 없음, 실행기가 숫자·메일을 지운다).
     const said = clean(sanitize(request.text ?? '', { maxChars: 200 }) ?? '').replace(/[?？!~.]+/g, ' ').replace(/\s+/g, ' ').trim();
-    const autoQuery = runners.search && said.length >= 2 ? said : null;
+    const autoQuery = runners.search && said.length >= 2 && !isChitChat(said) ? said : null;
     const graph = buildGraph({ model, tools, results, limits, deadline: Date.now() + limits.deadlineMs, autoQuery });
     const out = await graph.invoke({
       messages: [new SystemMessage(SYSTEM_PROMPT), new HumanMessage(buildUserMessage(request))],
