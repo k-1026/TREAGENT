@@ -216,9 +216,9 @@ export function endLaugh(g: Game, seq: number): Game {
   return g.laugh && g.laugh.seq === seq ? { ...g, laugh: null } : g;
 }
 
-// 레벨이 오를수록 빨리 떨어진다 (ms). 웹 시험판과 같은 값
+// 레벨이 오를수록 빨리 떨어진다 (ms). 1레벨 520ms, 레벨마다 50ms씩 줄고 70ms가 바닥 [확인 필요: 팀 체감 확인]
 export function dropInterval(level: number): number {
-  return Math.max(90, 800 - (level - 1) * 70);
+  return Math.max(70, 520 - (level - 1) * 50);
 }
 
 // 그리기용: 굳은 칸 + 지금 조각 + 떨어질 자리(ghost)를 한 판으로 합친다
