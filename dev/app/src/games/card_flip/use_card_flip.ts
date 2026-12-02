@@ -14,41 +14,22 @@
  * 쓰는 곳: src/app/games/card_flip.tsx
  */
 import { useCallback, useEffect, useReducer } from 'react';
-import { BoardSize, flip, Game, hideOpen, isDone, isMismatch, newGame, Rand } from './engine';
+import { usePlayClock } from '../shared/play_clock';
+import { toArrays } from '../shared/play_record';
+import { BoardSize, isDone, isMismatch } from './engine';
 import { ITEM_IDS } from './items';
+import { CARD_FLIP_EMPTY, cardFlipReducer } from './play';
 
-const MISMATCH_MS = 400; // 틀린 두 장을 보여 주는 시간. 0.4초보다 짧으면 그림을 보기 어렵다
+const MISMATCH_MS = 400; // 틀린 두 장을 보여 주는 시간. 0.4초보다 짧으면 그림을 보기 어렵다. 서버(play_codes.ts CARD_FLIP.mismatchMs)와 같은 값
 const LAUGH_MS = 900; // 짝을 찾으면 하랑이가 웃는 시간
 
 export type Status = 'choose' | 'playing' | 'done';
 
-type State = { game: Game | null; laugh: boolean }; // game null = 판 크기를 고르는 중
-type Action =
-  | { type: 'start'; size: BoardSize; rand: Rand }
-  | { type: 'flip'; index: number }
-  | { type: 'hide' }
-  | { type: 'endLaugh' }
-  | { type: 'choose' };
-
-function reducer(s: State, a: Action): State {
-  if (a.type === 'start') return { game: newGame(a.size, ITEM_IDS, a.rand), laugh: false };
-  if (a.type === 'choose') return { game: null, laugh: false };
-  if (a.type === 'endLaugh') return s.laugh ? { ...s, laugh: false } : s;
-  if (!s.game) return s;
-  if (a.type === 'hide') {
-    const game = hideOpen(s.game);
-    return game === s.game ? s : { ...s, game };
-  }
-  const game = flip(s.game, a.index);
-  if (game === s.game) return s;
-  const found = game.matched.length > s.game.matched.length;
-  return { game, laugh: found || s.laugh };
-}
-
-// rand: 시험할 때 고정 난수를 넣을 수 있게 밖에서 받는다
-export function useCardFlip(rand: Rand = Math.random) {
-  const [{ game, laugh }, dispatch] = useReducer(reducer, { game: null, laugh: false });
+// 상태 바꾸기와 순위표용 한 수 기록은 play.ts에 있다
+export function useCardFlip() {
+  const [{ game, laugh, rec }, dispatch] = useReducer(cardFlipReducer, CARD_FLIP_EMPTY);
   const status: Status = !game ? 'choose' : isDone(game) ? 'done' : 'playing';
+  const clock = usePlayClock(status === 'playing');
 
   // 틀린 두 장이 열려 있으면 잠깐 뒤에 덮는다
   const mismatch = game ? isMismatch(game) : false;
@@ -66,9 +47,18 @@ export function useCardFlip(rand: Rand = Math.random) {
     return () => clearTimeout(t);
   }, [laugh, matchedCount]);
 
-  const start = useCallback((size: BoardSize) => dispatch({ type: 'start', size, rand }), [rand]);
-  const flipCard = useCallback((index: number) => dispatch({ type: 'flip', index }), []);
+  // seed: 서버가 준 씨앗 (서버에 닿지 못하면 localSeed)
+  const { now, reset } = clock;
+  const start = useCallback(
+    (size: BoardSize, seed: number) => {
+      reset();
+      dispatch({ type: 'start', size, seed, itemIds: ITEM_IDS });
+    },
+    [reset],
+  );
+  const flipCard = useCallback((index: number) => dispatch({ type: 'flip', index, t: now() }), [now]);
+  const record = useCallback(() => toArrays(rec), [rec]);
   const chooseAgain = useCallback(() => dispatch({ type: 'choose' }), []);
 
-  return { game, status, laughing: laugh || status === 'done', start, flip: flipCard, chooseAgain };
+  return { game, status, laughing: laugh || status === 'done', start, flip: flipCard, chooseAgain, record };
 }

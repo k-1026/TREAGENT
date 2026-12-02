@@ -10,7 +10,7 @@
  *
  * 코드 위치: 규칙·그리기·조작은 src/games/tetris/, 게임 공통 부품은 src/games/shared/
  * 판 크기는 화면 크기에 맞춰 칸 크기를 계산한다 (앱 폭 최대 430px, phone_column.tsx).
- * 점수는 보여 주기만 하고 저장하지 않는다 (dev/CLAUDE.md 절대 규칙 3). 점수를 보상과 연결할지는 [결정 필요].
+ * 점수는 앱이 저장하지 않는다. 순위표 점수는 서버가 한 수 목록으로 다시 계산하고, 보상(스탬프·포인트)과는 잇지 않는다 (dev/CLAUDE.md 절대 규칙 3).
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo } from 'react';
@@ -26,6 +26,8 @@ import { NextPiece, TetrisBoard } from '../../games/tetris/board';
 import { SwipeArea, TetrisButtons, tetrisKeys } from '../../games/tetris/controls';
 import { COLS, ROWS, viewGrid } from '../../games/tetris/engine';
 import { useTetris } from '../../games/tetris/use_tetris';
+import { useBoardPlay } from '../../games/shared/use_board_play';
+import { localSeed } from '../../games/shared/seeded_rand';
 import { COLOR, pxBox } from '../../lib/theme';
 
 const HEAD_H = 100; // ScreenHead 높이
@@ -47,7 +49,15 @@ export default function TetrisScreen() {
   const lightBoard = !placeBg; // 기본 노랑 배경이면 판도 밝게, 장소 사진 위에서는 어둡게
 
   // 개발 중(__DEV__)에만 ?demo=clear 로 "Space 한 번이면 한 줄이 지워지는 판"에서 시작한다 (mission.tsx의 ?scr= 와 같은 방식)
-  const { game, status, laughing, controls, start, togglePause, pause } = useTetris(__DEV__ && demo === 'clear');
+  const demoOn = __DEV__ && demo === 'clear';
+  const { game, status, laughing, controls, start, togglePause, pause, record } = useTetris(demoOn);
+  // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산). 미리보기 판은 기록하지 않는다
+  const board = useBoardPlay('tetris', place, status === 'over', record);
+  const { begin: beginBoard, busy } = board;
+  const begin = useCallback(async () => {
+    if (busy) return;
+    start(demoOn ? localSeed() : await beginBoard('default'));
+  }, [busy, beginBoard, start, demoOn]);
   const playing = status === 'playing';
   const keys = useMemo(() => tetrisKeys(controls, togglePause), [controls, togglePause]);
   useGameKeys(keys, status === 'playing' || status === 'paused');
@@ -104,7 +114,10 @@ export default function TetrisScreen() {
                     : undefined
               }
               button={status === 'paused' ? '계속하기' : status === 'over' ? '다시 하기' : '시작하기'}
-              onPress={status === 'paused' ? togglePause : start}
+              onPress={status === 'paused' ? togglePause : begin}
+              note={status === 'over' || busy ? board.line : null}
+              button2={status === 'paused' ? undefined : '순위 보기'}
+              onPress2={board.openBoard}
             />
           )}
         </View>

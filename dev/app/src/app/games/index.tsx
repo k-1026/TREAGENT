@@ -46,10 +46,12 @@ export default function GamesScreen() {
     const path = `/games/${g.id}${place ? `?place=${encodeURIComponent(place)}` : ''}`;
     router.push(path as Href);
   };
+  // 순위표: 장소에서 열었으면 그 장소 순위부터 보여 준다 (place 값 검사는 순위표 화면이 한다)
+  const openBoard = () => router.push(`/games/board${place ? `?place=${encodeURIComponent(place)}` : ''}` as Href);
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title="게임 주머니"sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead title="게임 주머니" sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} rightLabel="순위표" onRight={openBoard} />
       <ScrollView contentContainerStyle={[CONTENT, styles.list]}>
         {GAMES.map((g) => (
           <Pressable

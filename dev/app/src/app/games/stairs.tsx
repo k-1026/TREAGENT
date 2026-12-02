@@ -25,6 +25,7 @@ import { useGameKeys } from '../../games/shared/use_game_keys';
 import { StairsBoard, STAIRS_BG, STAIRS_BG_RATIO } from '../../games/stairs/board';
 import { StairButtons, stairKeys } from '../../games/stairs/controls';
 import { useStairs } from '../../games/stairs/use_stairs';
+import { useBoardPlay } from '../../games/shared/use_board_play';
 import { COLOR, pxBox } from '../../lib/theme';
 
 const BOARD_RATIO = 3 / 5; // 판 가로/세로
@@ -37,7 +38,19 @@ export default function StairsScreen() {
   const placeBg = placeBackground(place);
   const bg = placeBg ?? STAIRS_BG;
 
-  const { game, status, best, sound, controls, start, togglePause, pause, toggleSound } = useStairs();
+  const { game, status, best, sound, controls: playControls, start, togglePause, pause, toggleSound, record } = useStairs();
+  // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산)
+  const board = useBoardPlay('stairs', place, status === 'over', record);
+  const { begin: beginBoard, busy } = board;
+  const begin = useCallback(async () => {
+    if (busy) return;
+    start(await beginBoard('default'));
+  }, [busy, beginBoard, start]);
+  // 시작 전에 왼쪽·오른쪽을 누르면 예전처럼 바로 시작한다 (서버 씨앗을 받은 뒤)
+  const controls = useMemo(
+    () => (status === 'ready' ? { left: () => void begin(), right: () => void begin() } : playControls),
+    [status, begin, playControls],
+  );
   const keys = useMemo(() => stairKeys(controls, togglePause, toggleSound), [controls, togglePause, toggleSound]);
   useGameKeys(keys, status !== 'over', false); // 키를 꾹 눌러도 한 칸만
 
@@ -97,7 +110,10 @@ export default function StairsScreen() {
                         : undefined
                   }
                   button={status === 'paused' ? '계속하기' : status === 'over' ? '다시 하기' : '시작하기'}
-                  onPress={status === 'paused' ? togglePause : start}
+                  onPress={status === 'paused' ? togglePause : begin}
+                  note={status === 'over' || busy ? board.line : null}
+                  button2={status === 'paused' ? undefined : '순위 보기'}
+                  onPress2={board.openBoard}
                 />
               )}
             </View>
