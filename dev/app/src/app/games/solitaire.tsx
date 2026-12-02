@@ -6,6 +6,7 @@
  * 흐름
  *  1) 모드를 고른다: 클론다이크(1장/3장 뽑기) · 스파이더(1무늬/2무늬) · 프리셀 · 피라미드 · 트라이픽스.
  *  2) 카드를 끌어다 놓거나, 누른 뒤 놓을 곳을 누른다. 고른 카드를 한 번 더 누르면 놓을 수 있는 곳으로 자동으로 간다.
+ *     이 조작법은 판이 열리고 첫 이동 전까지 판 위 안내 줄에 보여 준다 (모드 고르기 화면에는 두지 않는다).
  *     기초 더미에 올리거나 줄·짝을 지우면 하랑이가 웃는다. 되돌리기·힌트 버튼이 있다.
  *  3) 다 모으면 걸린 시간과 이동 수를 보여 준다(GameCover, 손 흔드는 하랑이). 피라미드·트라이픽스는 더 할 수 없으면 알려 준다.
  *  - 다른 화면으로 가면 멈춘다 (useFocusEffect). 웹에서는 Z 되돌리기, H 힌트, P 멈춤.
@@ -69,6 +70,9 @@ export default function SolitaireScreen() {
   let message = '';
   if (game?.hintMiss) message = '옮길 카드를 못 찾았어요. 되돌려 봐도 좋아요.';
   else if (game && game.mode === 'spider' && spiderDealBlocked(game)) message = '빈 열을 채워야 카드를 나눠 받아요.';
+  // 조작법: 판을 고르는 화면이 아니라, 판이 열리고 아직 한 번도 옮기지 않았을 때 보여 준다 (2026-12-02 사용자 요청, 팀 확인 전)
+  // [창작] 후보 ① 카드를 끌거나 눌러 옮겨요. 두 번 누르면 바로 가요. ② 끌어서 놓거나, 두 번 눌러 바로 보내요. — 팀 결정 전이라 ①로 둔다
+  else if (game && game.moves === 0 && status === 'playing') message = '카드를 끌거나 눌러 옮겨요. 두 번 누르면 바로 가요.';
 
   const body = (
     <View style={[styles.body, CONTENT]}>
@@ -80,7 +84,6 @@ export default function SolitaireScreen() {
               <HaraFace size={56} mood="normal" />
             </View>
             <Text style={styles.panelTitle}>어떤 판으로 할까요?</Text>
-            <Text style={styles.panelSub}>카드를 끌어다 놓거나, 누른 뒤 놓을 곳을 눌러요. 한 번 더 누르면 놓을 수 있는 곳으로 가요.</Text>
           </View>
           {MODES.map((m) => (
             <View key={m.mode} style={[pxBox(), styles.mode]}>
@@ -165,7 +168,6 @@ const styles = StyleSheet.create({
   chooseList: { gap: 10, paddingBottom: 16 },
   panel: { padding: 16, gap: 8 },
   panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  panelSub: { fontSize: 13, lineHeight: 19, color: COLOR.muted, textAlign: 'center' },
   mode: { padding: 12, gap: 6 },
   modeName: { fontSize: 16, fontWeight: '700', color: COLOR.ink },
   modeRule: { fontSize: 12, lineHeight: 17, color: COLOR.muted },
