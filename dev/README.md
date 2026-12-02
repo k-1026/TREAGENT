@@ -7,6 +7,7 @@
 - 가입·아이디 로그인·아이디와 비밀번호 찾기 설계: [account_recovery_design_v3.md](account_recovery_design_v3.md) (이전: [v2](account_recovery_design_v2.md), [v1](account_recovery_design_v1.md))
 - 회원 탈퇴 설계: [account_delete_design_v1.md](account_delete_design_v1.md)
 - 전체 흐름 점검(E2E) 결과: [e2e_flow_check_report_v1.md](e2e_flow_check_report_v1.md) (실행기 `server/scripts/e2e_full_flow.mjs`, 관리자 화면 "E2E 점검" 탭)
+- 하랑이 두더지잡기(가칭 "쏙쏙 하랑이") 앱 화면: 주소 `/games/mole` (게임 모음 `/games`에서 들어감, 앱·웹 공통). 화면 [app/src/app/games/mole.tsx](app/src/app/games/mole.tsx), 규칙 [engine.ts](app/src/games/mole/engine.ts), 시간 흐름 [use_mole.ts](app/src/games/mole/use_mole.ts), 그리기 [board.tsx](app/src/games/mole/board.tsx), 조작 [controls.tsx](app/src/games/mole/controls.tsx). 빨강 판의 구멍 3×3에서 하랑이(표정 시트 상반신)가 올라오고, 누르면 10점, 가끔 나오는 놀란 하랑이는 20점입니다 `[결정 필요]`. 게임 규칙은 [app/src/games/CLAUDE.md](app/src/games/CLAUDE.md)를 따릅니다. 이름은 `[결정 필요]`입니다.
 
 ## 한눈에 보기
 

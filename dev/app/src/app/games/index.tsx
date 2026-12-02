@@ -6,6 +6,7 @@
  *
  * 들어오는 곳: 주머니(/pouch)의 "놀거리 → 하랑이 게임" 칸. 뒤로 가면 주머니로 돌아간다.
  * [창작] 계단 게임 이름 후보 2개: ① 하랑이 계단 오르기 ② 한 칸 더 하랑이 — 팀 결정 전이라 지금은 "계단 오르기"로 둔다.
+ * [창작] 두더지잡기 이름 후보 2개: ① 쏙쏙 하랑이 ② 하랑이 두더지잡기 — 팀 결정 전이라 지금은 "쏙쏙 하랑이"로 둔다.
  * [확인 필요] "사천왕"이 짝 맞추기 타일 게임(사천성)을 말하는지 확인 필요.
  */
 import { Href, router, useLocalSearchParams } from 'expo-router';
@@ -20,7 +21,7 @@ type GameItem = { id: string; name: string; desc: string; ready: boolean };
 const GAMES: GameItem[] = [
   { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true },
   { id: 'stairs', name: '계단 오르기', desc: '준비 중', ready: false },
-  { id: 'mole', name: '두더지잡기', desc: '준비 중', ready: false },
+  { id: 'mole', name: '쏙쏙 하랑이', desc: '구멍에서 나온 하랑이를 눌러요', ready: true },
   { id: 'sacheon', name: '사천왕', desc: '준비 중', ready: false },
   { id: 'card_flip', name: '카드 뒤집기', desc: '준비 중', ready: false },
 ];
