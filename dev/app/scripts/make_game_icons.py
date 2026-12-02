@@ -82,10 +82,12 @@ def perspective(src, dst):
 
 
 def tetris():
-    """밤색 판 바닥에 하랑이 얼굴 블록 T 조각 (games/tetris 블록 색)"""
-    im = Image.new('RGBA', (S, S), PIT); d = ImageDraw.Draw(im)
+    """밝은 노랑 판 바닥에 하랑이 얼굴 블록 T 조각 (games/tetris 블록 색)
+    2026-12-02 게임 기본 배경이 노랑(밝은 판)으로 바뀌어 아이콘도 맞췄다 (전에는 밤색 판)."""
+    im = Image.new('RGBA', (S, S), '#f8ebcd'); d = ImageDraw.Draw(im)  # 노랑 배경 위 크림 반투명 판의 색
+    # 칸 선: 목록에서는 64px로 줄어 보여서, 가늘고 옅으면 사라진다 → 2px, 진하기 70 (2026-12-02 사용자: 선이 안 보인다)
     for i in range(0, S, 32):
-        d.line([i, 0, i, S], fill=(255, 240, 220, 16)); d.line([0, i, S, i], fill=(255, 240, 220, 16))
+        d.line([i, 0, i, S], fill=(91, 42, 34, 70), width=2); d.line([0, i, S, i], fill=(91, 42, 34, 70), width=2)
     B = 60
 
     def block(x, y, color, mood):
@@ -100,17 +102,21 @@ def tetris():
 
 
 def stairs():
-    """청라언덕 밤 배경 + 엇갈린 판자 계단 + 걷는 하랑이 (games/stairs/board.tsx 색)
-    주의: 배경 사진 아래쪽 글자(1919·3·1·만세)는 민감한 역사 소재라 빼고, 글자 없는 위쪽만 쓴다."""
-    bg = Image.open(A / 'game_bg_cheongna_hill_v1.png').convert('RGBA')
-    sw = int(bg.height * 0.40); x0 = (bg.width - sw) // 2
-    im = ImageEnhance.Brightness(bg.crop((x0, 0, x0 + sw, sw)).resize((S, S), Image.LANCZOS)).enhance(0.6)
+    """나무 그늘 돌계단 길 배경 + 엇갈린 나무 판자 계단 + 걷는 하랑이 (games/stairs/board.tsx와 같은 배경·판자 색)
+    2026-12-02 게임 배경이 바뀌어 아이콘도 맞췄다 (전에는 청라언덕 밤 사진).
+    배경(games/stairs_bg_steps_v2.webp)은 사용자 시안 그림. 주의: 태극기·깃발이 있는 그림이라, 계단이 보이는 아래쪽을 잘라 쓴다."""
+    bg = Image.open(A / 'games' / 'stairs_bg_steps_v2.webp').convert('RGBA')
+    sw = bg.width; y0 = bg.height - sw  # 아래쪽 정사각형 (돌계단·울타리 나무·담쟁이 돌담)
+    im = bg.crop((0, y0, sw, y0 + sw)).resize((S, S), Image.LANCZOS)
     d = ImageDraw.Draw(im)
     w, h = 82, 20
     mid_x, mid_y = S // 2 - w // 2, 134
     for x, y in [(mid_x - 52, mid_y + 36), (mid_x, mid_y), (mid_x + 52, mid_y - 42)]:
-        d.rectangle([x, y, x + w, y + h], fill='#9a8c7a', outline='#3a2e27', width=3)
-        d.rectangle([x + 3, y + 3, x + w - 3, y + 8], fill='#d8cfc0')
+        d.rounded_rectangle([x, y + 4, x + w, y + h + 4], 9, fill=(120, 78, 36, 150))  # 아래 그림자
+        d.rounded_rectangle([x, y, x + w, y + h], 9, fill='#e8b453', outline='#6e5629', width=3)
+        d.rectangle([x + 6, y + 3, x + w - 6, y + 6], fill='#f6dd8d')
+        d.ellipse([x + w / 2 - 22, y + 6, x + w / 2 + 22, y + h - 4], outline='#c98a3a', width=2)  # 나이테
+        d.ellipse([x + w / 2 - 10, y + 9, x + w / 2 + 10, y + h - 7], outline='#c98a3a', width=2)
     hr = fit_h(load('harangi_walk_side_02.png'), 112)
     im.alpha_composite(hr, (S // 2 - hr.width // 2, mid_y - hr.height + 4))
     return im

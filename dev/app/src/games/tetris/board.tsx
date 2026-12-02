@@ -33,19 +33,19 @@ function rowKey(cells: ViewCell[]): string {
 }
 
 const Row = memo(
-  function Row({ cells, size, laughing, flash }: { cells: ViewCell[]; size: number; laughing: boolean; flash: boolean }) {
+  function Row({ cells, size, laughing, flash, light }: { cells: ViewCell[]; size: number; laughing: boolean; flash: boolean; light: boolean }) {
     return (
       <View style={styles.row}>
         {cells.map((c, x) => {
-          if (!c) return <View key={x} style={[styles.empty, { width: size, height: size }]} />;
-          if (c.kind === 'ghost') return <View key={x} style={[styles.ghost, { width: size, height: size }]} />;
+          if (!c) return <View key={x} style={[styles.empty, light && styles.emptyLight, { width: size, height: size }]} />;
+          if (c.kind === 'ghost') return <View key={x} style={[styles.ghost, light && styles.ghostLight, { width: size, height: size }]} />;
           return <Block key={x} size={size} color={c.color} laughing={laughing} flash={flash} />;
         })}
       </View>
     );
   },
   // 줄 내용이 같으면 다시 그리지 않는다
-  (a, b) => a.size === b.size && a.laughing === b.laughing && a.flash === b.flash && rowKey(a.cells) === rowKey(b.cells),
+  (a, b) => a.size === b.size && a.laughing === b.laughing && a.flash === b.flash && a.light === b.light && rowKey(a.cells) === rowKey(b.cells),
 );
 
 export function TetrisBoard({
@@ -53,16 +53,19 @@ export function TetrisBoard({
   cellSize,
   laughing,
   clearing,
+  light = false,
 }: {
   cells: ViewCell[][];
   cellSize: number;
   laughing: boolean;
   clearing: number[] | null;
+  light?: boolean; // 밝은 배경(기본 노랑) 위: 판을 크림색 반투명으로, 칸 선을 밤색으로. 장소 사진 위에서는 false(어두운 판)
 }) {
   return (
-    <View style={[styles.board, { width: cellSize * COLS + 5 }]}>
+    // 판 폭 = 칸 + 안쪽 여백(1×2) + 테두리(어두운 판 1.5×2, 밝은 판은 테두리 대신 그림자 선)
+    <View style={[styles.board, light && styles.boardLight, { width: cellSize * COLS + (light ? 2 : 5) }]}>
       {cells.map((row, y) => (
-        <Row key={y} cells={row} size={cellSize} laughing={laughing} flash={!!clearing?.includes(y)} />
+        <Row key={y} cells={row} size={cellSize} laughing={laughing} flash={!!clearing?.includes(y)} light={light} />
       ))}
     </View>
   );
@@ -91,11 +94,19 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLOR.ink,
     borderRadius: 6,
-    backgroundColor: 'rgba(43, 18, 14, 0.55)', // 배경 사진이 비쳐 보이게 반투명
+    backgroundColor: 'rgba(43, 18, 14, 0.55)', // 장소 사진 위: 사진이 비쳐 보이게 반투명
+  },
+  // 밝은 판(기본 노랑 배경): 가는 밤색 선 + 점수 칸(pxBox)과 같은 옅은 모래색 아래 그림자 (2026-12-02 사용자 요청)
+  boardLight: {
+    backgroundColor: 'rgba(255, 250, 241, 0.5)',
+    borderWidth: 0,
+    boxShadow: `0px 0px 0px 1.5px ${COLOR.ink}, 0px 4px 0px 1.5px ${COLOR.shade}`,
   },
   row: { flexDirection: 'row' },
   empty: { borderWidth: 0.5, borderColor: 'rgba(255, 240, 220, 0.06)' },
+  emptyLight: { borderColor: 'rgba(91, 42, 34, 0.1)' },
   ghost: { borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255, 240, 220, 0.45)', borderRadius: 3 },
+  ghostLight: { borderColor: 'rgba(91, 42, 34, 0.45)' },
   block: { borderWidth: 1, borderColor: COLOR.ink, borderRadius: 3, overflow: 'hidden' },
   shine: { position: 'absolute', left: 1, right: 1, top: 1, height: 2, backgroundColor: 'rgba(255, 190, 170, 0.45)' },
   faceSlot: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },

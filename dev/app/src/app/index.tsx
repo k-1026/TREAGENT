@@ -30,7 +30,7 @@
  *  - 앱(iOS·Android)은 아직 기존 2D 그림과 출발 연출을 쓴다 (ROOM_3D_SUPPORTED = false) [확인 필요: expo-gl]
  */
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { BottomTab } from '../components/bottom_tab';
 import { DevStatePanel } from '../components/dev_state_panel';
@@ -38,7 +38,7 @@ import { APP_MAX_WIDTH } from '../components/phone_column';
 import { PixelSprite } from '../components/pixel_book';
 import { Room3D, ROOM_3D_SUPPORTED } from '../components/room_3d';
 import { findDistrict } from '../lib/districts';
-import { BADGE_TONE, HOME_STATES, HomeGo, ROOM_IMAGE, TIP_ICON } from '../lib/home_state';
+import { BADGE_TONE, HOME_STATES, HomeGo, pickBubble, ROOM_IMAGE, TIP_ICON } from '../lib/home_state';
 import { usePlace } from '../lib/place_context';
 import { displayName } from '../lib/profile';
 import { useProfile } from '../lib/profile_context';
@@ -216,6 +216,8 @@ export default function HomeScreen() {
   const hw = useHomeWeather();
   const s = HOME_STATES[hw.stateKey];
   const tone = BADGE_TONE[s.tone];
+  // 말풍선 후보 2개 중 하나. 상태가 바뀔 때만 다시 고른다.
+  const bubbleText = useMemo(() => pickBubble(s.bubbles), [hw.stateKey]);
 
   const areaName = !place ? '중구' : place.kind === 'district' ? (findDistrict(place.code)?.name ?? '선택한 동네') : '현재 위치';
   const live = s.live && hw.temp !== null && hw.hour !== null;
@@ -226,7 +228,7 @@ export default function HomeScreen() {
   const tipRows = s.tips.map((label) => ({ label, icon: TIP_ICON[label] }));
 
   // 말풍선은 5초 동안만 보였다가 사라진다. 내용이나 상태가 바뀌면 다시 5초를 센다.
-  const bubbleKey = `${bubbleMode}|${bubbleMode === 'depart' ? departText : s.bubble}`;
+  const bubbleKey = `${bubbleMode}|${bubbleMode === 'depart' ? departText : bubbleText}`;
   const [hiddenKey, setHiddenKey] = useState<string | null>(null); // 5초가 지나 숨긴 말풍선 내용
   useEffect(() => {
     const id = setTimeout(() => setHiddenKey(bubbleKey), BUBBLE_SHOW_MS);
@@ -323,7 +325,7 @@ export default function HomeScreen() {
               </>
             ) : (
               <>
-                <Text style={styles.bubbleText}>{s.bubble.replace('{name}', name)}</Text>
+                <Text style={styles.bubbleText}>{bubbleText.replace('{name}', name)}</Text>
                 <Text style={styles.bubbleMuted}>[승인 대사 대기]</Text>
                 {s.bubbleAlert ? <Text style={styles.bubbleAlert}>오늘 비어 있는 장소가 있어요 [임시]</Text> : null}
               </>

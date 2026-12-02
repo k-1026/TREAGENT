@@ -9,7 +9,7 @@
  *  - 시작 / 멈춤 / 끝 안내는 판 위에 겹쳐 보인다 (shared/game_cover.tsx)
  *
  * 코드 위치: 규칙·그리기·조작은 src/games/stairs/, 게임 공통 부품은 src/games/shared/
- * 배경: ?place= 장소 사진(shared/place_backgrounds.ts)이 있으면 그것, 없으면 계단 게임 기본 배경(board.tsx STAIRS_BG)
+ * 배경: ?place= 장소 사진(shared/place_backgrounds.ts)이 있으면 그것(어두운 막을 깖), 없으면 나무 그늘 한옥 골목 기본 배경(board.tsx STAIRS_BG)
  * [창작] 게임 이름 후보 2개: ① 하랑이 계단 오르기 ② 한 칸 더 하랑이 — 팀 결정 전이라 "계단 오르기"로 둔다
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -22,7 +22,7 @@ import { GameCover } from '../../games/shared/game_cover';
 import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
-import { StairsBoard, STAIRS_BG } from '../../games/stairs/board';
+import { StairsBoard, STAIRS_BG, STAIRS_BG_RATIO } from '../../games/stairs/board';
 import { StairButtons, stairKeys } from '../../games/stairs/controls';
 import { useStairs } from '../../games/stairs/use_stairs';
 import { COLOR, pxBox } from '../../lib/theme';
@@ -34,7 +34,8 @@ const goBack = () => (router.canGoBack() ? router.back() : router.replace('/game
 export default function StairsScreen() {
   const { place } = useLocalSearchParams<{ place?: string }>();
   const placeName = place ? stations[place]?.name : undefined;
-  const bg = placeBackground(place) ?? STAIRS_BG;
+  const placeBg = placeBackground(place);
+  const bg = placeBg ?? STAIRS_BG;
 
   const { game, status, best, sound, controls, start, togglePause, pause, toggleSound } = useStairs();
   const keys = useMemo(() => stairKeys(controls, togglePause, toggleSound), [controls, togglePause, toggleSound]);
@@ -84,7 +85,7 @@ export default function StairsScreen() {
         <View style={styles.area} onLayout={onLayout}>
           {boardW > 0 && (
             <View>
-              <StairsBoard game={game} width={boardW} height={boardH} bg={bg} />
+              <StairsBoard game={game} width={boardW} height={boardH} bg={bg} dim={!!placeBg} bgRatio={placeBg ? undefined : STAIRS_BG_RATIO} />
               {status !== 'playing' && (
                 <GameCover
                   title={status === 'ready' ? '계단 오르기' : status === 'paused' ? '잠깐 쉬어요' : '미끄러졌어요'}
