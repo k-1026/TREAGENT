@@ -2,8 +2,8 @@
 
 대프리카 히든 퀘스트(가칭) 저장소에서 한 작업을 날짜순으로 정리한 기록입니다. 개발뿐 아니라 리서치·기획·브랜드·발표 작업도 포함합니다.
 
-- 기간: 2026-11-03 ~ 2026-12-01 (한국 시간)
-- 기준: 2026-12-01 조회, `origin/dev` `422bac7` (이 로그를 올리는 PR은 제외)
+- 기간: 2026-11-03 ~ 2026-12-02 (한국 시간)
+- 기준: 2026-12-02 조회, `origin/dev` `9e0ffa5` (이 로그를 올리는 PR은 제외)
 - PR별 변경 내용: [dev_log_detail_v1.md](dev_log_detail_v1.md)
 - 병합·커밋 기록입니다. 기능이 동작한다는 확인이 아닙니다.
 
@@ -11,17 +11,17 @@
 
 | 항목 | 값 |
 |---|---|
-| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 467 |
-| 커밋 (`origin/dev`) | 394 |
-| PR | 314 (병합 307, 열림 0, 닫힘 7) |
-| 병합 PR 중 자동 승격(`dev → main`) | 11 |
+| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 494 |
+| 커밋 (`origin/dev`) | 420 |
+| PR | 340 (병합 332, 열림 1, 닫힘 7) |
+| 병합 PR 중 자동 승격(`dev → main`) | 12 |
 
 | 담당 | GitHub 계정 | 병합 PR |
 |---|---|---|
-| 소형 | `lovechoi527` | 114 |
-| 소정 | `so-jung0729` | 107 |
+| 소형 | `lovechoi527` | 132 |
+| 소정 | `so-jung0729` | 113 |
 | 민지 | `pmj1124` | 75 |
-| 자동 | `app/github-actions` | 11 |
+| 자동 | `app/github-actions` | 12 |
 
 - 담당은 PR을 연 계정 기준입니다. 실제 작업 분담과 다를 수 있습니다.
 - PR 도입(2026-11-12) 전 작업은 커밋 작성자 기준입니다.
@@ -36,7 +36,8 @@
 | 11/20~11/24 | 배포·화면 구현 | Railway·Vercel, 자동 승격, 팀 모드, T맵, 목업의 앱 이식, 에이전트 설계 |
 | 11/25~11/27 | 에이전트·다듬기 | 에이전트 6개와 `/admin`, 앱 연결, 화면 정리, 카드 저장·공유, 11/27 발표 |
 | 11/30 | 보강 | 코스 후보 113개, 도착·미션 흐름 수정, 조사 자료 Supabase 연동, 운영자 장소 상태, 계정 찾기·탈퇴, 홍보 영상 |
-| 12/01 | 대화형 전환 | 에이전트 지휘자·문지기 구조, 하랑이 대화로 오늘의 길·여행·미션 진행, 모델별 반복 시험, E2E 점검, 여행 지도 다듬기(4방향 하랑이·길 다시 짜기·위치 권한 안내) |
+| 12/01 | 대화형 전환 | 에이전트 지휘자·문지기 구조, 하랑이 대화로 오늘의 길·여행·미션 진행, 모델별 반복 시험, E2E 점검, 여행 지도 다듬기(4방향 하랑이·길 다시 짜기·위치 권한 안내), 첫 만남 튜토리얼, 구글·카카오 로그인, `/health` 설정 확인, 캐릭터 소개·광고 스크립트 |
+| 12/02 | 미니 게임 | 웹 홈 3D 방, 하랑이 게임 모음·테트리스·두더지잡기, 첫 만남 다시 보기, 캐릭터 소개 v18~v41 |
 
 ## 날짜별 기록
 
@@ -580,6 +581,13 @@
 - 오늘의 길 하랑이 대화 설계 v1·구현 계획 v1 기록
 - 자동 승격 1회([387](https://github.com/k-1026/TREAGENT/pull/387), 한국 시간 11:11)
 - PR [389](https://github.com/k-1026/TREAGENT/pull/389)·[390](https://github.com/k-1026/TREAGENT/pull/390)·[391](https://github.com/k-1026/TREAGENT/pull/391)은 웹 미리보기와 로컬 서버로만 확인했고, 폰 확인은 미확인입니다.
+- 첫 만남 튜토리얼: 대본·목업(스토리보드), 로그인 직후 튜토리얼 화면, 배경·하랑이 위치 조정, 손수건·골목 배경 프롬프트 기록
+- 하랑이 프롬프트: 감탄사 줄이기·정체·취향·꿈 반영, 이어서 정체 고정·해요체 통일·지명과 메타 표현 자제
+- 로그인 화면에 구글·카카오 로그인 (Supabase·구글·카카오 대시보드 설정은 사람이 직접, 실제 로그인은 미확인)
+- 서버: `/health`에 TMAP·AI·대화 키 설정 여부(true/false), TMAP 실패 시 에러 코드만 남기는 진단 로그
+- PR [401](https://github.com/k-1026/TREAGENT/pull/401) 본문: Railway가 `main`이 아니라 `dev` 브랜치에서 배포하고 있다고 적혀 있어 `CLAUDE.md` 설명과 다릅니다 `[확인 필요]`.
+- 캐릭터 소개 스토리보드 v1~v17, 캐릭터 광고 렌더 스크립트(영상 제외), 타이틀 로고 3종, 하랑이 포즈 look_v1 삭제
+- PR 전 점검 스크립트(`scripts/pre_pr_check.ps1`)와 개발 브랜치·PR 작업 순서 문서(`dev/git_workflow.md`)
 
 | PR | 담당 | 대상 | 제목 |
 |---|---|---|---|
@@ -602,12 +610,53 @@
 | [389](https://github.com/k-1026/TREAGENT/pull/389) | 소정 | `dev` | feat/개발부분: 경로 변경 화면의 [여기서 길 다시 짜기]를 지금 위치에서 길 다시 받기로 연결 |
 | [390](https://github.com/k-1026/TREAGENT/pull/390) | 소정 | `dev` | fix/개발부분: 걷기 시뮬레이션은 장소 미션을 마칠 때까지 멈추고, 지도 위 버튼 겹침과 정지 중 이탈 판정 수정 |
 | [391](https://github.com/k-1026/TREAGENT/pull/391) | 소정 | `dev` | fix/개발부분: 미션 중 위치를 못 읽으면 이유별 안내와 [위치 권한 허용하기]·[설정 열기]를 보여 주기 |
+| [392](https://github.com/k-1026/TREAGENT/pull/392) | 소정 | `dev` | docs/개발부분: 개발 로그에 12/01 나머지 작업 덧붙이기 (#378~#391) |
+| [393](https://github.com/k-1026/TREAGENT/pull/393) | 소형 | `dev` | feat/스토리보드: 튜토리얼 첫 만남 대본과 목업 추가 |
+| [394](https://github.com/k-1026/TREAGENT/pull/394) | 소형 | `dev` | fix/개발부분: 하랑이 프롬프트 감탄사·정체·취향·꿈 설정 반영 |
+| [395](https://github.com/k-1026/TREAGENT/pull/395) | 소형 | `dev` | docs/브랜드: 튜토리얼 손수건 프롬프트와 골목 배경 기록 추가 |
+| [396](https://github.com/k-1026/TREAGENT/pull/396) | 소형 | `dev` | fix/개발부분: TMAP 실패 시 에러 코드만 남기는 진단 로그 추가 |
+| [397](https://github.com/k-1026/TREAGENT/pull/397) | 소형 | `dev` | docs/스토리보드: 캐릭터 소개 스토리보드 v1~v17 추가 |
+| [398](https://github.com/k-1026/TREAGENT/pull/398) | 소형 | `dev` | chore/도구: PR 전 점검 스크립트와 개발 브랜치·PR 작업 순서 문서 추가 |
+| [399](https://github.com/k-1026/TREAGENT/pull/399) | 소형 | `dev` | feat/스토리보드: 캐릭터 광고 렌더 스크립트 추가 (영상 파일 제외) |
+| [400](https://github.com/k-1026/TREAGENT/pull/400) | 소형 | `dev` | chore/브랜드: 타이틀 로고 이미지 3종 추가 |
+| [401](https://github.com/k-1026/TREAGENT/pull/401) | 소정 | `dev` | fix/개발부분: /health에 TMAP·AI·대화 키 설정 여부를 true/false로 보여 주기 |
+| [402](https://github.com/k-1026/TREAGENT/pull/402) | 소정 | `dev` | feat/개발부분: 로그인 화면에 구글·카카오 로그인 추가 |
+| [403](https://github.com/k-1026/TREAGENT/pull/403) | 소형 | `dev` | feat/개발부분: 로그인 직후 첫 만남 튜토리얼 화면 추가 |
+| [404](https://github.com/k-1026/TREAGENT/pull/404) | 소형 | `dev` | fix/브랜드: 하랑이 포즈 look_v1 삭제 (v2로 대체) |
+| [405](https://github.com/k-1026/TREAGENT/pull/405) | 소형 | `dev` | feat/개발부분: 첫 만남 튜토리얼 배경과 하랑이 위치 조정 |
+| [406](https://github.com/k-1026/TREAGENT/pull/406) | 소형 | `dev` | fix/개발부분: 하랑이 정체 고정, 해요체 통일, 메타 표현 자제 |
 
-## 아직 병합되지 않은 작업 (2026-12-01 조회)
+### 2026-12-02 (수)
+
+- 웹 홈 화면을 three.js 3D 방으로 바꾸고 하랑이 이동 조작(방향키·방향 패드·바닥 누르기) 추가. 앱(iOS·Android)은 기존 2D 그대로 (`expo-gl` 필요, `[확인 필요]`)
+- 하랑이 게임 모음(`/games`, 주머니에서 진입)과 하랑이 테트리스, 게임 규칙 문서(`dev/app/src/games/CLAUDE.md`)
+- 하랑이 두더지잡기(가칭 "쏙쏙 하랑이", `/games/mole`): 하랑이 10점, 놀란 하랑이 20점, 30초. 이름·보너스는 결정 필요
+- 내 정보에 첫 만남 다시 보기, 내 정보 스크롤바를 앱 색으로
+- 캐릭터 소개 스토리보드 v18~v41, 캐릭터 광고 렌더 스크립트 v18~v41(영상 제외), 하랑이 포즈 look v2, 튜토리얼 프롬프트 기록 추가분
+- 자동 승격 1회([408](https://github.com/k-1026/TREAGENT/pull/408), 한국 시간 07:28)
+- PR [407](https://github.com/k-1026/TREAGENT/pull/407)·[412](https://github.com/k-1026/TREAGENT/pull/412)·[417](https://github.com/k-1026/TREAGENT/pull/417)은 웹 미리보기로만 확인했고, 폰 터치·성능은 미확인입니다.
+
+| PR | 담당 | 대상 | 제목 |
+|---|---|---|---|
+| [407](https://github.com/k-1026/TREAGENT/pull/407) | 소정 | `dev` | feat/개발부분: 웹 홈 화면을 three.js 3D 방으로 바꾸고 하랑이 이동 조작 추가 |
+| [409](https://github.com/k-1026/TREAGENT/pull/409) | 소형 | `dev` | docs/스토리보드: 캐릭터 소개 스토리보드 v18~v41 추가 |
+| [410](https://github.com/k-1026/TREAGENT/pull/410) | 소형 | `dev` | feat/스토리보드: 캐릭터 광고 렌더 스크립트 v18~v41 추가 (영상 파일 제외) |
+| [411](https://github.com/k-1026/TREAGENT/pull/411) | 소형 | `dev` | chore/브랜드: 하랑이 포즈 look v2 이미지 추가 |
+| [412](https://github.com/k-1026/TREAGENT/pull/412) | 소정 | `dev` | feat/개발부분: 하랑이 게임 모음과 하랑이 테트리스 추가 (주머니에서 진입) |
+| [413](https://github.com/k-1026/TREAGENT/pull/413) | 소형 | `dev` | docs/브랜드: 튜토리얼 프롬프트 기록 업데이트 (병합 이후 추가분) |
+| [414](https://github.com/k-1026/TREAGENT/pull/414) | 소형 | `dev` | feat/개발부분: 내 정보에 첫 만남 다시 보기 추가 |
+| [415](https://github.com/k-1026/TREAGENT/pull/415) | 소형 | `dev` | fix/개발부분: 내 정보 스크롤바를 앱 톤으로 맞춤 |
+| [417](https://github.com/k-1026/TREAGENT/pull/417) | 소정 | `dev` | feat/개발부분: 하랑이 두더지잡기(쏙쏙 하랑이) 게임 추가 |
+
+## 아직 병합되지 않은 작업 (2026-12-02 조회)
 
 ### 열린 PR
 
-- 없음 (이 로그를 올리는 PR은 제외)
+| PR | 담당 | 대상 | 제목 |
+|---|---|---|---|
+| [416](https://github.com/k-1026/TREAGENT/pull/416) | 소정 | `dev` | feat/개발부분: 하랑이 카드 뒤집기 게임 추가 (게임 모음·도착 창에서 진입) |
+
+- 이 로그를 올리는 PR은 제외했습니다.
 
 ### 병합하지 않고 닫은 PR
 
@@ -652,7 +701,7 @@
 
 ## 출처
 
-- `git log --remotes`, `git rev-list --count` (2026-12-01 조회)
-- GitHub PR 목록과 본문: `gh pr list --state all` (2026-12-01 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
+- `git log --remotes`, `git rev-list --count` (2026-12-02 조회)
+- GitHub PR 목록과 본문: `gh pr list --state all` (2026-12-02 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
 - 담당 이름과 역할: `README.md` "누가 무엇을", `plan/team_roles_v1.md`
 - 날짜별 요약은 커밋·PR 제목을 줄여 쓴 것입니다.
