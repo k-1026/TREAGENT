@@ -6,7 +6,9 @@
  *      서버에 닿지 못하면(로그인 전, 인터넷 없음) 기기 씨앗을 돌려준다. 게임은 되지만 순위에는 기록되지 않는다.
  *  - done이 true가 되면(판이 끝나면) record()로 한 수 목록을 꺼내 한 번만 보낸다. 점수는 서버가 다시 계산한다.
  *  - line: 판이 끝난 뒤 안내에 덧붙일 한 줄 (기록 중 / 이번 주 몇 위 / 기록 안 됨).
- *  - openBoard(): 이 게임·모드의 순위표 화면으로. 도착이 확인된 판이면 장소 순위를 먼저 보여 준다.
+ *  - openBoard(): 이 게임 페이지(/games/guide, 설명과 순위표)로 게임 화면을 바꾼다. 방금 한 모드를 먼저 고르고,
+ *      도착이 확인된 판이면 장소 순위를, 아니면 모든 곳 순위를 먼저 보여 준다 (장소 배경을 위해 place는 그대로 넘긴다).
+ *      2026-12-02 사용자 요청 (팀 확인 전): 순위표는 각 게임 페이지 안에서만 보여 준다.
  * 문구는 [임시 문구] (창작, 팀 확인 전).
  */
 import { Href, router } from 'expo-router';
@@ -90,8 +92,11 @@ export function useBoardPlay(game: BoardGame, place: string | undefined, done: b
     const mode = ticket?.mode ?? lastMode;
     const params = new URLSearchParams({ game });
     if (mode) params.set('mode', mode);
-    if (place && ticket?.onSite) params.set('place', place);
-    router.push(`/games/board?${params.toString()}` as Href);
+    if (place) {
+      params.set('place', place);
+      if (!ticket?.onSite) params.set('at', 'all');
+    }
+    router.replace(`/games/guide?${params.toString()}` as Href);
   }, [game, place, ticket, lastMode]);
 
   return { begin, busy, line, openBoard, onSite: ticket?.onSite ?? false };

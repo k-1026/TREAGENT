@@ -1,12 +1,12 @@
 /*
- * [leaderboard.tsx] 순위표 목록 (게임 주머니 순위표·장소 순위표가 같이 쓴다)
+ * [leaderboard.tsx] 순위표 목록 (각 게임 페이지의 순위표 shared/game_ranking.tsx가 쓴다)
  *
  *  - 서버 GET /games/board로 상위 10명과 내 순위를 받아 보여 준다. 다른 사람은 닉네임(없으면 "길동무")만 보인다.
  *  - 내가 10위 밖이면 목록 아래에 내 줄을 따로 보여 준다.
  *  - 점수 게임(테트리스·두더지·계단)은 점수, 시간 게임(짝 맞추기·사천성·카드 쌓기)은 다 깬 시간과 수를 보여 준다.
  * 문구는 [임시 문구] (창작, 팀 확인 전).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Board, BoardRow, fetchBoard, Period } from '../../lib/games_api';
 import { COLOR, pxBox } from '../../lib/theme';
@@ -34,15 +34,34 @@ function Row({ game, row }: { game: BoardGame; row: BoardRow }) {
   );
 }
 
-export function Leaderboard({ game, mode, place, period }: { game: BoardGame; mode: string; place: string | null; period: Period }) {
+// onMe: 불러온 뒤 내 줄(없으면 null)을 알려 준다. 순위 공유 카드(rank_share.tsx)가 쓴다
+export function Leaderboard({
+  game,
+  mode,
+  place,
+  period,
+  onMe,
+}: {
+  game: BoardGame;
+  mode: string;
+  place: string | null;
+  period: Period;
+  onMe?: (me: BoardRow | null) => void;
+}) {
   const key = `${game}|${mode}|${place ?? ''}|${period}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // 부모가 매번 새 함수를 넘겨도 다시 불러오지 않게 ref에 담아 둔다
+  const onMeRef = useRef(onMe);
+  useEffect(() => {
+    onMeRef.current = onMe;
+  }, [onMe]);
 
   useEffect(() => {
     let alive = true;
     void fetchBoard(game, mode, place, period).then((r) => {
       if (!alive) return;
       setLoaded(r.ok ? { key, board: r.data, error: null } : { key, board: null, error: ERROR_TEXT[r.code] ?? '순위를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' });
+      onMeRef.current?.(r.ok ? r.data.me : null);
     });
     return () => {
       alive = false;
