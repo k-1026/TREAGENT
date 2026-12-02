@@ -28,6 +28,7 @@ import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { SolitaireBoard } from '../../games/solitaire/board';
 import { SolitaireButtons, solitaireKeys } from '../../games/solitaire/controls';
+import { WinEffect } from '../../games/solitaire/win_effect';
 import { MODES, modeName } from '../../games/solitaire/modes';
 import { spiderDealBlocked } from '../../games/solitaire/spider';
 import { useSolitaire } from '../../games/solitaire/use_solitaire';
@@ -50,8 +51,8 @@ export default function SolitaireScreen() {
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
-  const { game, status, seconds, laughing, start, tap, drop, hint, undo, togglePause, pause, chooseAgain } = useSolitaire();
-  const controls = useMemo(() => ({ hint, undo, togglePause, chooseAgain }), [hint, undo, togglePause, chooseAgain]);
+  const { game, status, seconds, laughing, start, tap, drop, hint, autoFinish, canAuto, undo, togglePause, pause, chooseAgain } = useSolitaire();
+  const controls = useMemo(() => ({ hint, autoFinish, undo, togglePause, chooseAgain }), [hint, autoFinish, undo, togglePause, chooseAgain]);
   const keys = useMemo(() => solitaireKeys(controls), [controls]);
   useGameKeys(keys, status !== 'choose', false);
   // 다른 화면으로 가면 멈춘다
@@ -129,13 +130,14 @@ export default function SolitaireScreen() {
                 onPress={() => start(game.mode, game.option)}
               />
             )}
+            {status === 'won' && <WinEffect />}
             {status === 'stuck' && (
               <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => start(game.mode, game.option)} />
             )}
           </View>
 
           <View style={styles.controls}>
-            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} over={over} />
+            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} canAuto={canAuto} over={over} />
           </View>
         </>
       )}

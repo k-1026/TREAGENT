@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useReducer } from 'react';
 import { Game, Mode, Rand, Sel, undo } from './engine';
-import { dropGame, hintGame, isStuck, isWon, newGame, tapGame } from './modes';
+import { autoFinishGame, canAutoFinish, dropGame, hintGame, isStuck, isWon, newGame, tapGame } from './modes';
 
 const LAUGH_MS = 900;
 
@@ -24,6 +24,7 @@ type Action =
   | { type: 'tap'; pile: number; index: number }
   | { type: 'drop'; from: Sel; to: number }
   | { type: 'hint' }
+  | { type: 'auto' }
   | { type: 'undo' }
   | { type: 'tick' }
   | { type: 'endLaugh' }
@@ -55,7 +56,9 @@ function reducer(s: State, a: Action): State {
   const game =
     a.type === 'hint'
       ? hintGame(s.game)
-      : a.type === 'tap'
+      : a.type === 'auto'
+        ? autoFinishGame(s.game)
+        : a.type === 'tap'
         ? tapGame(s.game, a.pile, a.index)
         : a.type === 'drop'
           ? dropGame(s.game, a.from, a.to)
@@ -88,6 +91,7 @@ export function useSolitaire(rand: Rand = Math.random) {
   const tap = useCallback((pile: number, index: number) => dispatch({ type: 'tap', pile, index }), []);
   const drop = useCallback((from: Sel, to: number) => dispatch({ type: 'drop', from, to }), []);
   const hint = useCallback(() => dispatch({ type: 'hint' }), []);
+  const autoFinish = useCallback(() => dispatch({ type: 'auto' }), []);
   const undoMove = useCallback(() => dispatch({ type: 'undo' }), []);
   const togglePause = useCallback(() => dispatch({ type: 'togglePause' }), []);
   const pause = useCallback(() => dispatch({ type: 'pause' }), []);
@@ -102,6 +106,8 @@ export function useSolitaire(rand: Rand = Math.random) {
     tap,
     drop,
     hint,
+    autoFinish,
+    canAuto: !!game && status === 'playing' && canAutoFinish(game),
     undo: undoMove,
     togglePause,
     pause,
@@ -109,4 +115,4 @@ export function useSolitaire(rand: Rand = Math.random) {
   };
 }
 
-export type SolitaireControls = Pick<ReturnType<typeof useSolitaire>, 'hint' | 'undo' | 'togglePause' | 'chooseAgain'>;
+export type SolitaireControls = Pick<ReturnType<typeof useSolitaire>, 'hint' | 'autoFinish' | 'undo' | 'togglePause' | 'chooseAgain'>;

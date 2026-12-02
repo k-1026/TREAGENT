@@ -12,7 +12,7 @@ import { test } from 'node:test';
 import { Card, Game, makeDeck, newGameBase, Pile, Rand, shuffle, undo } from './engine';
 import { freecellCapacity } from './freecell';
 import { K_STOCK, K_WASTE } from './klondike';
-import { dropGame, hintGame, isStuck, isWon, newGame, tapGame } from './modes';
+import { autoFinishGame, canAutoFinish, dropGame, hintGame, isStuck, isWon, newGame, tapGame } from './modes';
 import { P_FOUND, P_REDEALS, P_STOCK, P_WASTE } from './pyramid';
 import { S_STOCK, spiderDealBlocked } from './spider';
 import { T_STOCK, T_WASTE, tripeaksChildren } from './tripeaks';
@@ -206,4 +206,29 @@ test('끌어서 놓기: 되는 곳이면 옮기고, 안 되는 곳이면 그대�
   assert.equal(same.moves, 0);
   const found = dropGame(g, { pile: 1, index: 0 }, 2); // 하트 A → 기초 더미
   assert.equal(found.piles[2].cards.length, 1);
+});
+
+// 자동 채우기: 뒷면이 없고 뽑을 더미가 비었을 때 기초 더미로 끝까지 올린다
+test('자동 채우기: 3♠·2♠·A♠가 열 맨 위부터 기초로 올라간다', () => {
+  const c = (suit: 'S' | 'H', rank: number, id: number): Card => ({ id, suit, rank, up: true });
+  const g = newGameBase('klondike', 1, [
+    { kind: 'stock', cards: [] },
+    { kind: 'foundation', cards: [] },
+    { kind: 'tableau', cards: [c('S', 3, 1), c('S', 2, 2), c('S', 1, 3)] },
+    { kind: 'tableau', cards: [c('H', 13, 4)] },
+  ]);
+  assert.equal(canAutoFinish(g), true);
+  const out = autoFinishGame(g);
+  assert.equal(out.piles[1].cards.length, 3);
+  assert.equal(out.piles[2].cards.length, 0);
+  assert.equal(out.good, 3);
+  assert.equal(autoFinishGame(out), out); // 더 올릴 것이 없으면 그대로
+});
+test('자동 채우기: 뒷면 카드가 남아 있으면 못 쓴다', () => {
+  const g = newGameBase('klondike', 1, [
+    { kind: 'stock', cards: [] },
+    { kind: 'foundation', cards: [] },
+    { kind: 'tableau', cards: [{ id: 1, suit: 'S', rank: 1, up: false }, { id: 2, suit: 'S', rank: 2, up: true }] },
+  ]);
+  assert.equal(canAutoFinish(g), false);
 });
