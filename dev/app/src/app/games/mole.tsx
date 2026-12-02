@@ -33,7 +33,7 @@ import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
 
-const TITLE = '쏙쏙 하랑이'; // [창작] 팀 결정 전
+const TITLE = '하랑이 숨바꼭질'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
 const STATS_H = 64;
 

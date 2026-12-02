@@ -7,7 +7,8 @@
  *
  * 흐름
  *  1) 판 크기를 고른다: 4×3(6쌍) 또는 4×4(8쌍)
- *  2) 카드를 두 장 뒤집는다. 같은 그림이면 그대로 열어 두고(하랑이가 웃는다), 다르면 잠깐 보여 준 뒤 다시 덮는다.
+ *  2) 판이 시작되면 모든 카드를 3초 동안 보여 준 뒤 덮고, 그때부터 카드를 두 장씩 뒤집는다.
+ *     같은 그림이면 그대로 열어 두고(하랑이가 웃는다), 다르면 잠깐 보여 준 뒤 다시 덮는다.
  *  3) 다 찾으면 몇 번 만에 찾았는지 보여 주고(GameCover), 다시 하기를 누르면 같은 크기로 새 판을 연다.
  *
  * 코드 위치: 규칙·그리기·시간 흐름은 src/games/card_flip/, 게임 공통 부품은 src/games/shared/
@@ -43,7 +44,7 @@ export default function CardFlipScreen() {
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
-  const { game, status, laughing, start, flip, chooseAgain, record } = useCardFlip();
+  const { game, status, peeking, laughing, start, flip, chooseAgain, record } = useCardFlip();
   // 순위표: 시작할 때 서버 씨앗을 받고, 다 찾으면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 시간이 짧은 순)
   const board = useBoardPlay('card_flip', place, status === 'done', record);
   const { begin: beginBoard, busy } = board;
@@ -127,7 +128,7 @@ export default function CardFlipScreen() {
           </View>
 
           <View>
-            <CardBoard game={game} cardW={cardW} cardH={cardH} onFlip={flip} />
+            <CardBoard game={game} cardW={cardW} cardH={cardH} revealAll={peeking} onFlip={flip} />
             {/* 3) 다 찾았을 때 */}
             {status === 'done' && (
               <GameCover
@@ -148,7 +149,7 @@ export default function CardFlipScreen() {
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title="카드 뒤집기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead title="대프리카 창고 정리" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
           {body}
