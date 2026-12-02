@@ -4,9 +4,10 @@
  * 들어 있는 것
  *  - 빠른 버튼 아이콘: 모든 길(줄 목록), 주머니 (쉼터 아이콘은 쉼터를 만들지 않기로 해서 뺐다)
  *  - 하단 탭 아이콘: 홈(집), 장부(펼친 책), 내 정보(사람)
+ *  - 게임 버튼 아이콘: 멈추기(막대 둘), 계속하기(삼각형)
  *
  * 그림 규칙: 글자 하나 = 칸 하나, 'K' = 칠하는 칸, '.' = 빈 칸. 색은 tint로 정한다.
- * 쓰는 곳: 홈 화면(app/index.tsx), 하단 탭(bottom_tab.tsx)
+ * 쓰는 곳: 홈 화면(app/index.tsx), 하단 탭(bottom_tab.tsx), 하랑이 테트리스(app/games/tetris.tsx)
  */
 import { PixelSprite } from './pixel_book';
 
@@ -31,6 +32,10 @@ const ICONS = {
   storm: ['....KKK....', '....KKKK...', '.KKKKKKKKK.', 'KKKKKKKKKK.', 'KKKKKKKKKKK', '.KKKKKKKKK.', '......KK...', '.K...KK..K.', '...KKKKKK..', '......KK...', '.....KK....'],
   // 날씨: 확인 불가 (물음표)
   unknown: ['...........', '...KKKKK...', '..KK...KK..', '.......KK..', '......KK...', '.....KK....', '.....KK....', '...........', '.....KK....', '.....KK....', '...........'],
+  // 게임: 멈추기 (세로 막대 두 개)
+  pause: ['.KKK.KKK.', '.KKK.KKK.', '.KKK.KKK.', '.KKK.KKK.', '.KKK.KKK.', '.KKK.KKK.', '.KKK.KKK.', '.KKK.KKK.', '.KKK.KKK.'],
+  // 게임: 계속하기 (오른쪽 삼각형)
+  play: ['.K.......', '.KK......', '.KKK.....', '.KKKK....', '.KKKKK...', '.KKKK....', '.KKK.....', '.KK......', '.K.......'],
 } as const;
 
 export type PixelIconName = keyof typeof ICONS;

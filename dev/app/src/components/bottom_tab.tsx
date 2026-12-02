@@ -12,6 +12,8 @@ import { COLOR } from '../lib/theme';
 
 type TabKey = 'home' | 'ledger' | 'me';
 
+export const BOTTOM_TAB_H = 84; // 탭 높이. 게임 화면은 이만큼 아래를 비워 둔다 (games/shared/nav_space.ts)
+
 // 탭 아이콘: 목업의 모양(집·펼친 책·사람)을 흰색 그림으로 만든 것. 색은 tintColor로 입힌다.
 const TABS: { key: TabKey; label: string; icon: ImageSourcePropType; go: () => void }[] = [
   { key: 'home', label: '홈', icon: require('../../assets/tab_home.png'), go: () => router.replace('/') },
@@ -37,7 +39,7 @@ export function BottomTab({ current }: { current: TabKey }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { height: 84, backgroundColor: COLOR.paper, borderTopWidth: 3, borderTopColor: COLOR.ink, flexDirection: 'row', paddingTop: 8 },
+  bar: { height: BOTTOM_TAB_H, backgroundColor: COLOR.paper, borderTopWidth: 3, borderTopColor: COLOR.ink, flexDirection: 'row', paddingTop: 8 },
   button: { flex: 1, alignItems: 'center', gap: 5, paddingTop: 6 },
   icon: { width: 22, height: 20 },
   label: { fontSize: 12, fontWeight: '700' },

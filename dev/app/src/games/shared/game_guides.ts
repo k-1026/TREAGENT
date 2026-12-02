@@ -12,7 +12,7 @@
  *  - 두더지: mole/engine.ts (PLAY_MS 30초, 9구멍, 10점·놀란 하랑이 20점), mole/controls.tsx
  *  - 사천성: sacheon/engine.ts (두 번까지 꺾는 길, 막히면 다시 섞기, LEVELS), app/games/sacheon.tsx (힌트, H·P 키)
  *  - 카드 뒤집기: card_flip/engine.ts (BOARD_SIZES), app/games/card_flip.tsx (다르면 잠깐 보여 준 뒤 덮음)
- *  - 카드 쌓기: solitaire/modes.ts (MODES의 rule 문장을 그대로 씀), app/games/solitaire.tsx (끌어 놓기·두 번 누르기, Z·H·P 키)
+ *  - 카드 쌓기: solitaire/modes.ts (MODES의 rule 문장을 그대로 씀), app/games/solitaire.tsx (끌어 놓기·한 번 누르기, Z·H·P 키)
  */
 import { BOARD_SIZES } from '../card_flip/engine';
 import { BONUS_SCORE, NORMAL_SCORE, PLAY_MS } from '../mole/engine';
@@ -94,7 +94,7 @@ export const GAME_GUIDES: Record<BoardGame, GameGuide> = {
       '고른 카드를 한 번 더 누르면 놓을 수 있는 곳으로 알아서 가요.',
       '막히면 되돌리기와 힌트 버튼을 써요.',
     ],
-    controls: ['폰: 끌어서 놓기 또는 두 번 누르기', '웹: Z 되돌리기, H 힌트, P 멈춤'],
+    controls: ['폰: 끌어서 놓기 또는 한 번 누르기', '웹: Z 되돌리기, H 힌트, P 멈춤'],
     modes: MODES.map((m) => ({
       name: m.options.length > 1 ? `${m.name} (${m.options.map((o) => o.label).join(' / ')})` : m.name,
       text: m.rule,

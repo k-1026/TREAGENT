@@ -52,6 +52,7 @@ function timeText(sec: number) {
 }
 
 export default function SolitaireScreen() {
+  const nav = useNavSpace(); // 아래 네비게이션 바 자리 (games/shared/nav_space.ts)
   const { place, name } = useLocalSearchParams<{ place?: string; name?: string }>();
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
@@ -86,8 +87,8 @@ export default function SolitaireScreen() {
   if (game?.hintMiss) message = '옮길 카드를 못 찾았어요. 되돌려 봐도 좋아요.';
   else if (game && game.mode === 'spider' && spiderDealBlocked(game)) message = '빈 열을 채워야 카드를 나눠 받아요.';
   // 조작법: 판을 고르는 화면이 아니라, 판이 열리고 아직 한 번도 옮기지 않았을 때 보여 준다 (2026-12-02 사용자 요청, 팀 확인 전)
-  // [창작] 후보 ① 카드를 끌거나 눌러 옮겨요. 두 번 누르면 바로 가요. ② 끌어서 놓거나, 두 번 눌러 바로 보내요. — 팀 결정 전이라 ①로 둔다
-  else if (game && game.moves === 0 && status === 'playing') message = '카드를 끌거나 눌러 옮겨요. 두 번 누르면 바로 가요.';
+  // [창작] 후보 ① 카드를 끌거나 눌러 옮겨요. 한 번 누르면 갈 곳으로 바로 가요. ② 끌어서 놓거나, 눌러서 바로 보내요. — 팀 결정 전이라 ①로 둔다 (2026-12-03 한 번 눌러 옮기기로 바뀌어 문구 수정)
+  else if (game && game.moves === 0 && status === 'playing') message = '카드를 끌거나 눌러 옮겨요. 한 번 누르면 갈 곳으로 바로 가요.';
 
   const body = (
     <View style={[styles.body, CONTENT]}>
@@ -174,7 +175,7 @@ export default function SolitaireScreen() {
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title={SOLITAIRE_TITLE} sub={game ? modeName(game.mode) : placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
