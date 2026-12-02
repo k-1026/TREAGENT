@@ -5,6 +5,9 @@
  * 그래서 이 자료는 개발 중 미리보기에서만 쓴다. 문구는 모두 자리표시이고 하랑이 말은 창작 후보라 팀이 정한다.
  * 카드에는 실제로 방문한 장소와 날짜만 담고 좌표는 담지 않는다 (목업 안내).
  */
+import type { ImageSourcePropType } from 'react-native';
+import { line } from './talk_lines';
+
 export type TripEntry = { t: string; p: string; fact: string; rec: string };
 export type Trip = {
   date: string;
@@ -15,6 +18,8 @@ export type Trip = {
   ents: TripEntry[];
   close: string;
   got?: boolean[]; // 장소별 도장 여부. 없으면 모두 받은 것으로 본다 (예시 카드)
+  pic?: ImageSourcePropType; // 앞면 그림. 없으면 자리표시 글자 (완주 카드는 미리 만든 그림 중 1장, lib/trip_card_pics.ts)
+  picNote?: string; // 그림이 없을 때 그림 칸에 보일 안내 (예: 그리는 중). 없으면 자리표시 글자
 };
 
 const ent = (p: string, fact: string, n: number): TripEntry => ({ t: '[시각]', p, fact, rec: `방문 기록 · 장소 ${n} · [미션 종류]` });
@@ -25,11 +30,12 @@ const WD = ['일', '월', '화', '수', '목', '금', '토'];
 export function doneTrip(title: string, names: string[], got?: boolean[]): Trip {
   const d = new Date();
   const date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} (${WD[d.getDay()]})`;
+  const count = got ? got.filter(Boolean).length : names.length; // 받은 도장 수 (한마디 B안에 쓴다)
   return {
     date,
     wx: '[지난 날씨 기록] · [기준 시각]',
     title: title || '[길 이름]',
-    say: '[하랑이 한마디 · 승인 대기]',
+    say: line('cardSay', { count }), // 창작 후보 A안 임시값 (talk_lines.ts), 팀 승인 전
     name: '[이름]',
     ents: names.map((p) => ({ t: '[시각]', p: `${p}에 도착했어요.`, fact: '[하랑이 일기 문단 자리 · 기록 정리 결과 · 승인 대기]', rec: `방문 기록 · ${p} · [미션 종류]` })),
     close: '[하랑이 마무리 대사 · 승인 대기]',
