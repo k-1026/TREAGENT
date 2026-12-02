@@ -17,6 +17,7 @@
  * 주의
  *  - 코드를 확인하면 로그인 상태가 된다. 그래서 _layout.tsx는 이 화면에서 자동 이동을 하지 않는다.
  *  - 이메일, 코드, 아이디는 console.log로 출력하지 않는다.
+ *  - 실패하면 오류의 종류·코드·상태·메시지만 콘솔에 남긴다 (lib/debug_log.ts).
  */
 import { Link } from 'expo-router';
 import { useState } from 'react';
@@ -24,6 +25,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useCaptcha } from '../components/use_captcha';
 import { CAPTCHA_FAILED } from '../lib/captcha';
+import { logAuthError } from '../lib/debug_log';
 import { ERROR_LABEL } from '../lib/labels';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
 import { getMyUsername } from '../lib/server_api';
@@ -48,6 +50,7 @@ export default function FindIdScreen() {
       options: { shouldCreateUser: false, captchaToken: captcha.token },
     });
     captcha.reset();
+    logAuthError('find_id.sendCode', error); // otp_disabled(가입 안 한 주소)도 콘솔에는 남긴다
     // 가입하지 않은 주소는 'otp_disabled'(422)로 온다. 가입한 주소와 같은 안내를 보여 준다.
     if (error && error.code !== 'otp_disabled') {
       const other = error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.';
@@ -65,12 +68,14 @@ export default function FindIdScreen() {
     setNotice(null);
     const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
     if (error) {
+      logAuthError('find_id.verifyOtp', error);
       setNotice({ tone: 'error', text: CODE_WRONG });
       setSubmitting(false);
       return;
     }
-    const r = await getMyUsername();
-    await supabase.auth.signOut({ scope: 'local' });
+    const r = await getMyUsername(); // 실패하면 server_api가 콘솔에 남긴다
+    const out = await supabase.auth.signOut({ scope: 'local' });
+    logAuthError('find_id.signOut', out.error);
     setSubmitting(false);
     if (!r.ok) {
       setStep('email'); // 코드는 한 번만 쓸 수 있어 처음부터 다시 한다
@@ -86,6 +91,14 @@ export default function FindIdScreen() {
     });
   };
 
+  const sendDisabled = submitting || !captcha.ready || email.trim().length === 0;
+  const showDisabled = submitting || code.trim().length === 0;
+  // Enter: 지금 단계의 버튼(코드 받기/아이디 확인)을 누를 수 있을 때만 누른다
+  const submitIfReady = () => {
+    if (step === 'email' && !sendDisabled) sendCode();
+    if (step === 'code' && !showDisabled) showId();
+  };
+
   return (
     <AuthFrame title="아이디 찾기" subtitle="이메일로 찾기">
       {step === 'email' && (
@@ -96,6 +109,7 @@ export default function FindIdScreen() {
           autoCapitalize="none"
           keyboardType="email-address"
           autoCorrect={false}
+          onSubmitEditing={submitIfReady}
         />
       )}
       {step === 'code' && (
@@ -106,6 +120,7 @@ export default function FindIdScreen() {
           keyboardType="number-pad"
           maxLength={CODE_MAX}
           autoCorrect={false}
+          onSubmitEditing={submitIfReady}
         />
       )}
 
@@ -113,11 +128,11 @@ export default function FindIdScreen() {
       {step !== 'done' && captcha.box}
 
       {step === 'email' && (
-        <PxButton label={submitting ? '보내는 중...' : '코드 받기'} onPress={sendCode} disabled={submitting || !captcha.ready || email.trim().length === 0} />
+        <PxButton label={submitting ? '보내는 중...' : '코드 받기'} onPress={sendCode} disabled={sendDisabled} />
       )}
       {step === 'code' && (
         <>
-          <PxButton label={submitting ? '확인하는 중...' : '아이디 확인'} onPress={showId} disabled={submitting || code.trim().length === 0} />
+          <PxButton label={submitting ? '확인하는 중...' : '아이디 확인'} onPress={showId} disabled={showDisabled} />
           <Pressable onPress={sendCode} disabled={submitting || !captcha.ready}>
             <Text style={styles.link}>코드 다시 받기</Text>
           </Pressable>

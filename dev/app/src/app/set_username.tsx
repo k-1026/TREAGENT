@@ -42,6 +42,10 @@ export default function SetUsernameScreen() {
         maxLength={USERNAME_MAX}
         autoCapitalize="none"
         autoCorrect={false}
+        onSubmitEditing={() => {
+          // Enter: 정하기 버튼을 누를 수 있을 때만 저장한다
+          if (!saving && username.trim().length > 0) submit();
+        }}
       />
       {error && <PxMessage tone="error">{error}</PxMessage>}
       <PxButton label={saving ? '저장하는 중...' : '정하기'} onPress={submit} disabled={saving || username.trim().length === 0} />

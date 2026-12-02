@@ -23,6 +23,11 @@
  * 아직 연결하지 않은 것
  *  - 이어하기 화면 → 지금은 준비 중(/soon). 날씨 상세(/weather), 경로 변경(/reroute)은 연결됨. 쉼터 화면은 만들지 않기로 했다. 주머니(/pouch), 장부(/ledger), 오늘 페이지(/today_page)는 연결됨
  *  - 하랑이 대사: 승인 대사 대기. 목업 자리 표시를 그대로 둔다 [창작, 승인 필요]
+ *
+ * 3D 방 (웹만, components/room_3d.web.tsx)
+ *  - 웹에서는 방 그림·하랑이·책·현관문을 three.js 3D 방으로 그린다. 방향키·WASD·방향 패드·바닥 누르기로 하랑이가 걷는다.
+ *  - 출발: 출발 준비 중에 문까지 걸어가거나 문·화살표를 누르면, 하랑이가 스스로 문까지 걸어가 사라진 뒤 [여행 지도 보기]가 나온다.
+ *  - 앱(iOS·Android)은 아직 기존 2D 그림과 출발 연출을 쓴다 (ROOM_3D_SUPPORTED = false) [확인 필요: expo-gl]
  */
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -31,6 +36,7 @@ import { BottomTab } from '../components/bottom_tab';
 import { DevStatePanel } from '../components/dev_state_panel';
 import { APP_MAX_WIDTH } from '../components/phone_column';
 import { PixelSprite } from '../components/pixel_book';
+import { Room3D, ROOM_3D_SUPPORTED } from '../components/room_3d';
 import { findDistrict } from '../lib/districts';
 import { BADGE_TONE, HOME_STATES, HomeGo, ROOM_IMAGE, TIP_ICON } from '../lib/home_state';
 import { usePlace } from '../lib/place_context';
@@ -56,6 +62,7 @@ const TIP_GAP = 12; // 목업 .tiplist 간격 12
 
 // 말풍선 꼬리 7x7 (K 잉크 테두리, F 종이색 속)
 const BUBBLE_TAIL = ['KFFFFFK', 'KFFFFK.', 'KFFFK..', 'KFFK...', 'KFK....', 'KK.....', 'K......'];
+const BUBBLE_SHOW_MS = 5000; // 말풍선이 떠 있는 시간 (5초 뒤 사라짐)
 // 출발 연출 (목업 .walker 옆모습 걷기 4프레임, .exitarrow 노란 화살표)
 const WALK_FRAMES = [
   require('../../assets/harangi_walk_side_01.png'),
@@ -96,6 +103,7 @@ export default function HomeScreen() {
   const name = displayName(profile);
   const { width: winWidth, height: winHeight } = useWindowDimensions();
   const k = Math.min(winWidth, APP_MAX_WIDTH) / 390; // 목업 좌표 → 화면 좌표 배율
+  const winSceneW = Math.min(winWidth, APP_MAX_WIDTH); // 장면(방) 폭 px
 
   // 스크롤 없이 한 화면에 다 보이게 한다.
   //  - 본문에 꼭 필요한 높이(BODY_MIN)와 하단 탭(84)을 먼저 빼고, 모자라면 장면 위쪽을 잘라 낸다 (그림은 키우거나 줄이지 않는다).
@@ -151,6 +159,7 @@ export default function HomeScreen() {
   const startDepart = () => {
     if (depart !== 'idle') return;
     setDepart('going');
+    if (ROOM_3D_SUPPORTED) return; // 3D 방: 하랑이가 문까지 걸어가 사라지면 onDeparted가 부른다
     Animated.timing(turn, { toValue: 0.1, duration: 270, delay: 900, easing: Easing.linear, useNativeDriver: true }).start();
     Animated.timing(walk, { toValue: 1, duration: 1500, delay: 1300, easing: Easing.linear, useNativeDriver: true }).start();
     const at = (ms: number, fn: () => void) => departTimers.current.push(setTimeout(fn, ms));
@@ -159,6 +168,11 @@ export default function HomeScreen() {
     at(2600, () => setBubbleGone(true));
     at(2800, () => setWalking(false));
     at(2900, () => setNextShown(true));
+  };
+  // 3D 방에서 문으로 나가는 연출이 끝났을 때 (2D의 말풍선 끝·지도 버튼 순서와 같게)
+  const onDeparted = () => {
+    setBubbleGone(true);
+    departTimers.current.push(setTimeout(() => setNextShown(true), 300));
   };
 
   // 개발용: 출발 모션을 처음부터 다시 본다 (타이머와 값을 원래대로)
@@ -186,6 +200,7 @@ export default function HomeScreen() {
   const departText =
     depart === 'idle' ? `오늘은 ${routeTitle(route?.title)}로 가 볼까요?` : '자, 이제 오늘의 길을 걸으러 가요!';
 
+
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -210,15 +225,55 @@ export default function HomeScreen() {
   const badgeSub = s.badgeSub.replace('{area}', areaName).replace('{base}', base);
   const tipRows = s.tips.map((label) => ({ label, icon: TIP_ICON[label] }));
 
+  // 말풍선은 5초 동안만 보였다가 사라진다. 내용이나 상태가 바뀌면 다시 5초를 센다.
+  const bubbleKey = `${bubbleMode}|${bubbleMode === 'depart' ? departText : s.bubble}`;
+  const [hiddenKey, setHiddenKey] = useState<string | null>(null); // 5초가 지나 숨긴 말풍선 내용
+  useEffect(() => {
+    const id = setTimeout(() => setHiddenKey(bubbleKey), BUBBLE_SHOW_MS);
+    return () => clearTimeout(id);
+  }, [bubbleKey]);
+  const bubbleShown = hiddenKey !== bubbleKey;
+  // 3D 방에서 알려 준 하랑이 머리 위치 (장면 안 px). 2D 그림에서는 없어서 기존 고정 자리를 쓴다.
+  const [head, setHead] = useState<{ x: number; y: number } | null>(null);
+  // 머리 위 팻말 자리: 꼬리(7 x 3px 칸, 폭 21)가 귀 가운데를 가리키고, 장면 밖으로 나가지 않게 가둔다
+  const headBox = head
+    ? (() => {
+        const w = 172 * k;
+        const left = Math.min(Math.max(4, head.x - 60 * k), winSceneW - w - 4); // 머리보다 살짝 오른쪽에 팻말을 둔다 (꼬리는 머리를 가리킴)
+        // 팻말은 귀 끝 위에 띄운다: 꼬리(7칸 x 3px) 끝이 귀에서 8px 위에 오게 한다.
+        // 배지 아래로 누르지 않는다. 배지보다 위로 올라가도 된다 (말풍선이 배지 위에 그려진다, 5초 뒤 사라짐).
+        const bottom = sceneH - head.y + (BUBBLE_TAIL.length * 3 + 8) * k;
+        const tailLeft = Math.min(Math.max(8, head.x - left - 10), w - 30);
+        return { left, bottom, width: w, tailLeft };
+      })()
+    : null;
+
   return (
     <View style={styles.safe}>
       {/* 장면: 방 그림 · 배지 · 하랑이 · 말풍선 · 알림 띠 */}
       <View style={[styles.scene, { height: sceneH }]}>
-        <Image
-          source={ROOM_IMAGE[s.room]}
-          style={{ position: 'absolute', left: 0, top: 56 * k - crop, width: 390 * k, height: 260 * k }}
-          resizeMode="cover"
-        />
+        {ROOM_3D_SUPPORTED ? (
+          // 3D 방: 방 그림·하랑이·책·현관문·출발 걷기를 함께 그린다 (웹)
+          <Room3D
+            width={390 * k}
+            height={sceneH}
+            room={ROOM_IMAGE[s.room]}
+            doorReady={ready}
+            departing={depart === 'going'}
+            controlsHidden={ready || depart !== 'idle'}
+            padBottom={s.banner ? 40 : 8}
+            onDoor={startDepart}
+            onDeparted={onDeparted}
+            onOpenBook={() => router.push('/today_page')}
+            onHead={(x, y) => setHead({ x, y })}
+          />
+        ) : (
+          <Image
+            source={ROOM_IMAGE[s.room]}
+            style={{ position: 'absolute', left: 0, top: 56 * k - crop, width: 390 * k, height: 260 * k }}
+            resizeMode="cover"
+          />
+        )}
 
         {/* 날씨·지역 배지 (목업 .badge). 누르면 날씨 상세(/weather). 지역은 날씨 상세의 [지역 바꾸기]에서 바꾼다 */}
         <Pressable
@@ -234,23 +289,31 @@ export default function HomeScreen() {
           </View>
         </Pressable>
 
-        {/* 오늘 페이지: 책(아래 영역)을 눌러 연다. 라벨은 목업처럼 0.5초마다 3px씩 뜬다 (steps(2)) */}
-        <Pressable
-          onPress={() => router.push('/today_page')}
-          accessibilityLabel="오늘 페이지 열기"
-          style={{ position: 'absolute', left: 232 * k, top: 180 * k - crop, width: 80 * k, height: 44 * k }}
-        />
-        {/* 라벨: 책(버튼 영역)의 가운데에 맞춘다. 목업보다 조금 위 */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: 232 * k - 5, width: 80 * k, top: 160 * k - crop, alignItems: 'center' }}>
-          <View style={[styles.mark, { position: 'relative', borderWidth: 2.5, boxShadow: 'none', transform: [{ translateY: markUp ? -3 : 0 }] }]}>
-            <Text style={styles.markText}>오늘 페이지 ▾</Text>
-          </View>
-        </View>
+        {/* 오늘 페이지: 책(아래 영역)을 눌러 연다. 라벨은 목업처럼 0.5초마다 3px씩 뜬다 (steps(2)). 3D 방에서는 방 안에 그린다 */}
+        {ROOM_3D_SUPPORTED ? null : (
+          <>
+            <Pressable
+              onPress={() => router.push('/today_page')}
+              accessibilityLabel="오늘 페이지 열기"
+              style={{ position: 'absolute', left: 232 * k, top: 180 * k - crop, width: 80 * k, height: 44 * k }}
+            />
+            {/* 라벨: 책(버튼 영역)의 가운데에 맞춘다. 목업보다 조금 위 */}
+            <View pointerEvents="none" style={{ position: 'absolute', left: 232 * k - 5, width: 80 * k, top: 160 * k - crop, alignItems: 'center' }}>
+              <View style={[styles.mark, { position: 'relative', borderWidth: 2.5, boxShadow: 'none', transform: [{ translateY: markUp ? -3 : 0 }] }]}>
+                <Text style={styles.markText}>오늘 페이지 ▾</Text>
+              </View>
+            </View>
+          </>
+        )}
 
         {/* 말풍선 (목업 .bubble: 왼쪽 40, 아래에서 118, 폭 172) */}
-        {bubbleMode !== 'none' ? (
+        {bubbleMode !== 'none' && bubbleShown ? (
           <View
-            style={[styles.bubble, { left: 40 * k, bottom: bubbleBottom, width: 172 * k }]}
+            style={[
+              styles.bubble,
+              headBox ? { paddingVertical: 4 } : null, // 머리 위 팻말은 납작하게
+              headBox ?? { left: 40 * k, bottom: bubbleBottom, width: 172 * k },
+            ]}
             onLayout={(e) => setBubbleH(e.nativeEvent.layout.height)}
           >
             {bubbleMode === 'depart' ? (
@@ -266,13 +329,13 @@ export default function HomeScreen() {
               </>
             )}
             {/* 말풍선 꼬리 (목업 .tail: 왼쪽 120, 계단 모양) */}
-            <View style={[styles.tail, { left: 120 * k - 3 }]}>
+            <View style={[styles.tail, { left: headBox ? headBox.tailLeft : 120 * k - 3 }]}>
               <PixelSprite grid={BUBBLE_TAIL} cell={3} />
             </View>
           </View>
         ) : null}
 
-        <Animated.Image
+        {ROOM_3D_SUPPORTED ? null : <Animated.Image
           source={require('../../assets/harangi_pixel_idle_transparent.png')}
           style={{
             position: 'absolute',
@@ -284,10 +347,10 @@ export default function HomeScreen() {
             transform: [{ translateY: bob.y }, { scaleX: turn }],
           }}
           resizeMode="contain"
-        />
+        />}
 
-        {/* 출발 준비: 현관문(누르면 출발)과 노란 화살표 (목업 .door-hot, .exitarrow: 0.5초마다 8px 뜸) */}
-        {ready ? (
+        {/* 출발 준비: 현관문(누르면 출발)과 노란 화살표 (목업 .door-hot, .exitarrow: 0.5초마다 8px 뜸). 3D 방에서는 방 안에 그린다 */}
+        {ready && !ROOM_3D_SUPPORTED ? (
           <>
             <Pressable
               onPress={startDepart}
@@ -315,7 +378,7 @@ export default function HomeScreen() {
         ) : null}
 
         {/* 옆모습 걷기 4프레임 (목업 .walker: 왼쪽 문 쪽으로 1.5초, 끝에서 흐려짐) */}
-        {walking ? (
+        {walking && !ROOM_3D_SUPPORTED ? (
           <Animated.View
             pointerEvents="none"
             style={{

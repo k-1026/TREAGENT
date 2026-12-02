@@ -21,6 +21,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PxButton, PxMessage } from './auth_ui';
 import { APP_MAX_WIDTH } from './phone_column';
 import { Chip } from './chip';
+import { PixelIcon } from './pixel_icons';
+import { PixelSprite } from './pixel_book';
 import { AGE_OPTIONS } from '../lib/labels';
 import { checkNickname, NICKNAME_MAX, NICKNAME_MIN } from '../lib/profile';
 import type { AgeGroup } from '../lib/server_api';
@@ -65,6 +67,12 @@ const APPLE_BOTTOM = 0.3;
 const SPRITE_BOTTOM = 0.3;
 // 능금이 굴러 오는 시간 (ms). 끝나면 첫 대사가 뜬다
 const APPLE_MS = 2000;
+// 화면이 열리고 능금이 나오기까지 기다리는 시간 (ms). 이전에는 바로 나왔다
+const APPLE_START_MS = 800;
+// 장부가 열린 뒤 흰 반짝임이 지나갈 때까지 기다리는 시간 (ms)
+const SPARKLE_MS = 2600;
+// 흰 반짝임이 장부 중심에서 퍼지는 거리 비율 (1보다 작을수록 장부 가까이)
+const SPARKLE_SPREAD = 0.8;
 // 하랑이 등장 이동 시간 (ms). 이전 700의 2배. 끝난 뒤에 대사가 뜬다
 const SPRITE_MS = 1400;
 // 능금을 누른 뒤 하랑이가 나오기까지 기다리는 시간 (ms). 겹치지 않게 시간차를 둔다
@@ -73,13 +81,39 @@ const SPRITE_DELAY = 800;
 const KEY_DELAY = 1300;
 // 대사 고정 높이
 const DIALOG_H = 120;
+// 장면이 검게 됐다가 바뀐 뒤 대사를 띄우기까지 기다리는 시간 (ms). 화면이 밝아지는 동안 기다린다
+const BLACK_TO_DIALOG_MS = 2000;
 
-type Overlay = { card?: boolean; input?: boolean; preview?: boolean; cards3?: boolean; homeNote?: boolean };
+type Overlay = { card?: boolean; input?: boolean; preview?: boolean; routeCount?: number };
 export type SaveResult = { ok: true } | { ok: false; error: string };
+
+// 장부가 열릴 때 나오는 흰 픽셀 반짝임 그림 (칸 격자, 칸 하나 = cell px)
+const SPARK_CROSS = ['..K..', '..K..', 'KKKKK', '..K..', '..K..'];
+const SPARK_DIAMOND = ['...K...', '..KKK..', '.KKKKK.', 'KKKKKKK', '.KKKKK.', '..KKK..', '...K...'];
+const SPARK_BURST = ['K.K.K', '.KKK.', 'KKKKK', '.KKK.', 'K.K.K'];
+const SPARK_DOT = ['KK', 'KK'];
+const SPARK_THIN = ['...K...', '...K...', '...K...', 'KKKKKKK', '...K...', '...K...', '...K...'];
+// 장부 둘레에 흩어지는 흰 반짝임 (장부 중심 기준 비율, cell은 칸 크기)
+const WHITE_SPARKS: { dx: number; dy: number; grid: string[]; cell: number }[] = [
+  { dx: -0.62, dy: 0.5, grid: SPARK_DIAMOND, cell: 3 },
+  { dx: 0.6, dy: 0.56, grid: SPARK_BURST, cell: 4 },
+  { dx: -0.72, dy: -0.1, grid: SPARK_CROSS, cell: 4 },
+  { dx: 0.72, dy: -0.2, grid: SPARK_DIAMOND, cell: 3 },
+  { dx: -0.14, dy: 0.72, grid: SPARK_DOT, cell: 3 },
+  { dx: 0.14, dy: -0.68, grid: SPARK_BURST, cell: 3 },
+  { dx: -0.5, dy: -0.56, grid: SPARK_CROSS, cell: 3 },
+  { dx: 0.5, dy: -0.62, grid: SPARK_DOT, cell: 4 },
+  { dx: 0.8, dy: 0.22, grid: SPARK_CROSS, cell: 3 },
+  { dx: -0.82, dy: 0.26, grid: SPARK_DOT, cell: 3 },
+  { dx: 0.0, dy: 0.84, grid: SPARK_THIN, cell: 2 },
+];
+
+// 길 안내 카드 제목 (칸 안에는 짧은 명사형만 쓴다. 설명은 대사에서 한다)
+const CARD_TITLES = ['길 고르기', '문 열고 출발', '같이 걷기', '하루 끝'];
 
 const WAIT_HINT: Record<Wait, string> = {
   apple: '👆 굴러온 능금을 눌러 주세요',
-  hanky: '👆 손수건을 눌러 주세요',
+  hanky: '✋ 손수건을 하랑이에게 끌어다 주세요',
   key: '✋ 열쇠를 장부 위로 끌어다 놓아 주세요',
   input: '✍ 이름과 나이대를 고르고 확인을 눌러 주세요',
 };
@@ -87,10 +121,14 @@ const WAIT_HINT: Record<Wait, string> = {
 export function FirstMeetTutorial({
   save,
   onFinish,
+  replay,
 }: {
   save: (nickname: string | null, ageGroup: AgeGroup) => Promise<SaveResult>;
   onFinish: () => void;
+  // 내 정보에서 다시 볼 때: 이름 입력 없이 저장된 호칭을 쓴다 (nickname이 null이면 "길동무")
+  replay?: { nickname: string | null };
 }) {
+  const isReplay = !!replay;
   const insets = useSafeAreaInsets();
   // 폰 화면 크기: 앱 폭(최대 430)과 창 높이. 웹에서도 PhoneColumn과 같은 칸이 된다 (onLayout은 웹에서 창 폭을 돌려줘서 쓰지 않는다)
   const win = useWindowDimensions();
@@ -104,7 +142,8 @@ export function FirstMeetTutorial({
   const [pose, setPose] = useState<Pose>('calm');
   const [spriteOn, setSpriteOn] = useState(!TUTORIAL_SCENES[0].hideSprite);
   const [bg, setBg] = useState<'alley' | 'home' | 'shade'>('alley');
-  const [appleOn, setAppleOn] = useState(true);
+  // 능금은 APPLE_START_MS 뒤에 나타난다 (처음에는 안 보인다)
+  const [appleOn, setAppleOn] = useState(false);
   const [hankyOn, setHankyOn] = useState(false);
   const [keyOn, setKeyOn] = useState(false);
   const [ledger, setLedger] = useState<'none' | 'closed' | 'open'>('none');
@@ -122,8 +161,8 @@ export function FirstMeetTutorial({
   // 이름 입력 결과
   const [nameInput, setNameInput] = useState('');
   const [ageSel, setAgeSel] = useState<AgeGroup | null>(null);
-  const [skipped, setSkipped] = useState(false);
-  const [resolvedName, setResolvedName] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(isReplay && replay?.nickname == null);
+  const [resolvedName, setResolvedName] = useState<string | null>(isReplay ? (replay?.nickname ?? null) : null);
   const [inputError, setInputError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // 확인을 누를 때 state가 덜 갱신됐을 수 있어 입력값을 ref에도 둔다
@@ -149,10 +188,17 @@ export function FirstMeetTutorial({
   const [keyTaken, setKeyTaken] = useState(false);
   // 손수건: 대사가 끝나고 잠깐 뒤에 나타난다
   const [hankyA] = useState(() => new Animated.Value(0));
+  // 손수건은 드래그로 하랑이에게 준다 (위치 = 손가락이 움직인 만큼)
+  const [hankyPos] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
+  // 카드 1~4는 하나씩 순서대로 나타난다
+  const [cardVals] = useState(() => [0, 1, 2, 3].map(() => new Animated.Value(0)));
+  // 마지막 대사 뒤 검게 사라지는 중인지 (중복 실행 방지)
+  const [ending, setEnding] = useState(false);
+  // 흰 반짝임 6개: 장부가 열릴 때 하나씩 번쩍인다
+  const [whiteVals] = useState(() => WHITE_SPARKS.map(() => new Animated.Value(0)));
   // 손수건을 이미 준 뒤에는 다시 눌려도 한 번만 처리한다
   const [hankyTaken, setHankyTaken] = useState(false);
   // 장부가 열릴 때 반짝임 (0→1 한 번)
-  const [sparkA] = useState(() => new Animated.Value(0));
   // 하랑이 등장 때 걷는 프레임 (옆모습, 오른쪽을 보고 있어서 왼쪽으로 올 때 뒤집는다)
   const [walking, setWalking] = useState(false);
   const [walkFrame, setWalkFrame] = useState(0);
@@ -182,6 +228,14 @@ export function FirstMeetTutorial({
     }, TYPE_MS);
     return () => clearInterval(id);
   }, [text, hold]);
+
+  // 길 안내 카드: 설명 대사에 맞춰 한 장씩 페이드인 (routeCount가 바뀔 때 새로 나온 카드만 움직인다)
+  useEffect(() => {
+    const n = overlay.routeCount;
+    if (!n) return;
+    cardVals[n - 1].setValue(0);
+    Animated.timing(cardVals[n - 1], { toValue: 1, duration: 700, useNativeDriver: true }).start();
+  }, [overlay.routeCount, cardVals]);
 
   // 카드가 뜰 때 페이드인
   useEffect(() => {
@@ -274,16 +328,9 @@ export function FirstMeetTutorial({
   const keyH = KEY_W * TALL;
   const ledgerDx = W / 2 - LEDGER_W / 2 - LEDGER_L;
   const ledgerDy = -(OPEN_B - LEDGER_B);
-  const keyDx = W / 2 - (KEY_L + KEY_W / 2);
-  const keyDy = -((OPEN_B + LEDGER_W / 2) - (KEY_B + keyH / 2));
-  // 반짝임이 퍼질 위치 (장부 중심 기준 px)
-  const SPARKS: { dx: number; dy: number; size: number }[] = [
-    { dx: -0.38, dy: 0.32, size: 18 },
-    { dx: 0.36, dy: 0.36, size: 14 },
-    { dx: -0.3, dy: -0.34, size: 12 },
-    { dx: 0.32, dy: -0.3, size: 20 },
-  ];
-
+  // 열쇠가 장부 가운데 구멍 위에 겹치는 위치 (지금 장부 위치 기준)
+  const keyOverDx = LEDGER_L + LEDGER_W / 2 - (KEY_L + KEY_W / 2);
+  const keyOverDy = -((LEDGER_B + LEDGER_W / 2) - (KEY_B + keyH / 2));
   // 열쇠를 드래그해서 장부 위에 놓으면 장부 구멍에 넣는다. 빗나가면 제자리로 돌아온다.
   const keyPan = PanResponder.create({
     onStartShouldSetPanResponder: () => waitKind === 'key',
@@ -307,17 +354,51 @@ export function FirstMeetTutorial({
     },
   });
 
+  // 손수건을 드래그해서 하랑이 위에 놓으면 준다. 빗나가면 제자리로 돌아온다.
+  const HANKY_W = W * 0.22;
+  const HANKY_H = HANKY_W * TALL;
+  const HANKY_L = W * 0.66;
+  const HANKY_B = H * 0.17;
+  const hankyPan = PanResponder.create({
+    onStartShouldSetPanResponder: () => waitKind === 'hanky' && !hankyTaken,
+    onMoveShouldSetPanResponder: () => waitKind === 'hanky' && !hankyTaken,
+    onPanResponderMove: Animated.event([null, { dx: hankyPos.x, dy: hankyPos.y }], { useNativeDriver: false }),
+    onPanResponderRelease: (_, gs) => {
+      const cx = HANKY_L + HANKY_W / 2 + gs.dx;
+      const cyB = HANKY_B + HANKY_H / 2 - gs.dy;
+      // 하랑이 그림 위에 놓였는지 (그림 둘레 16px까지 넉넉히 본다)
+      const hit =
+        cx >= (W - stage) / 2 - 16 && cx <= (W + stage) / 2 + 16 && cyB >= spriteBottom - 16 && cyB <= spriteBottom + stage + 16;
+      if (hit) {
+        setHankyTaken(true);
+        // 하랑이에게 건네듯 천천히 사라진 뒤 다음 줄로 넘어간다
+        Animated.timing(hankyA, { toValue: 0, duration: 450, useNativeDriver: true }).start(() => {
+          setHankyOn(false);
+          setTimeout(() => complete('hanky'), 900);
+        });
+      } else {
+        Animated.spring(hankyPos, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
+      }
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(hankyPos, { toValue: { x: 0, y: 0 }, useNativeDriver: true }).start();
+    },
+  });
+
   // 열쇠를 장부 구멍에 넣는다: 열쇠가 장부로 들어가고, 장부는 가운데로 옮겨 흔들린 뒤 반짝이며 열린다
+  // 먼저 열쇠를 장부 구멍 위에 겹쳐 놓고, 장부와 열쇠가 겹친 채로 함께 가운데로 옮겨 간다
   const runKeyInsert = (done: () => void) => {
     const rot = (v: number) => Animated.timing(ledgerRot, { toValue: v, duration: 160, useNativeDriver: true });
+    const moveTiming = { duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: true };
     Animated.sequence([
+      // 1) 열쇠를 장부 위로 옮긴다 (장부는 제자리)
+      Animated.timing(keyPos, { toValue: { x: keyOverDx, y: keyOverDy }, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      // 2) 장부와 열쇠가 같은 거리만큼 동시에 가운데로 간다. 열쇠는 장부 안으로 줄어든다
       Animated.parallel([
-        Animated.timing(keyPos, { toValue: { x: keyDx, y: keyDy }, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(keyS, { toValue: 0.3, duration: 900, useNativeDriver: true }),
-      ]),
-      Animated.parallel([
-        Animated.timing(ledgerX, { toValue: ledgerDx, duration: 500, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(ledgerY, { toValue: ledgerDy, duration: 500, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(keyPos, { toValue: { x: keyOverDx + ledgerDx, y: keyOverDy + ledgerDy }, ...moveTiming }),
+        Animated.timing(keyS, { toValue: 0.3, ...moveTiming }),
+        Animated.timing(ledgerX, { toValue: ledgerDx, ...moveTiming }),
+        Animated.timing(ledgerY, { toValue: ledgerDy, ...moveTiming }),
       ]),
       // 천천히, 크게 흔들린다
       Animated.sequence([rot(1), rot(-1), rot(0.8), rot(-0.8), rot(0.5), rot(-0.5), rot(0)]),
@@ -325,21 +406,35 @@ export function FirstMeetTutorial({
     ]).start(() => {
       setKeyOn(false);
       setLedger('open');
-      sparkA.setValue(0);
+      // 장부가 커지는 동안, 흰 반짝임이 모두 지나갈 때까지 기다린 뒤 다음으로 넘어간다
       Animated.parallel([
         Animated.timing(ledgerS, { toValue: OPEN_SCALE, duration: 600, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }),
-        Animated.timing(sparkA, { toValue: 1, duration: 1100, useNativeDriver: true }),
+        Animated.delay(SPARKLE_MS),
       ]).start(done);
+      // 흰 반짝임을 하나씩 두 번 번쩍이게 한다
+      whiteVals.forEach((v) => v.setValue(0));
+      Animated.stagger(
+        130,
+        whiteVals.map((v) =>
+          Animated.sequence([
+            Animated.timing(v, { toValue: 1, duration: 260, useNativeDriver: true }),
+            Animated.timing(v, { toValue: 0.45, duration: 380, useNativeDriver: true }),
+            Animated.timing(v, { toValue: 1, duration: 220, useNativeDriver: true }),
+            Animated.timing(v, { toValue: 0, duration: 600, useNativeDriver: true }),
+          ])
+        )
+      ).start();
     });
   };
 
   // 장면 전환: 검게 됐다가 중간에 내용을 바꾸고 다시 밝아진다
   const runBlack = (mid: () => void) => {
-    Animated.timing(blackA, { toValue: 1, duration: 500, useNativeDriver: true }).start(() => {
+    // 페이드 아웃·인을 천천히 (이전 500/600ms → 900/1100ms)
+    Animated.timing(blackA, { toValue: 1, duration: 900, useNativeDriver: true }).start(() => {
       mid();
       Animated.sequence([
-        Animated.delay(250),
-        Animated.timing(blackA, { toValue: 0, duration: 600, useNativeDriver: true }),
+        Animated.delay(400),
+        Animated.timing(blackA, { toValue: 0, duration: 1100, useNativeDriver: true }),
       ]).start();
     });
   };
@@ -377,6 +472,7 @@ export function FirstMeetTutorial({
       if (a === 'hanky-in') {
         setHankyOn(true);
         setHankyTaken(false);
+        hankyPos.setValue({ x: 0, y: 0 });
       }
       if (a === 'key-fade') {
         setKeyOn(true);
@@ -396,12 +492,12 @@ export function FirstMeetTutorial({
         setLedger('closed');
       }
       if (a === 'card') setOverlay((o) => ({ ...o, card: true }));
-      if (a === 'input') setOverlay((o) => ({ ...o, input: true }));
+      if (a === 'input' && !isReplay) setOverlay((o) => ({ ...o, input: true }));
       if (a === 'preview') setOverlay((o) => ({ ...o, preview: true }));
-      if (a === 'cards3') setOverlay((o) => ({ ...o, cards3: true }));
-      if (a === 'home-note') setOverlay((o) => ({ ...o, homeNote: true }));
+      if (a.startsWith('route-')) setOverlay((o) => ({ ...o, routeCount: Number(a.slice(6)) }));
     });
-    setWait(cur.w ?? null);
+    // 다시 보기에서는 이름 입력을 기다리지 않는다
+    setWait(isReplay && cur.w === 'input' ? null : (cur.w ?? null));
     setSi(nsi);
     setLi(nli);
   };
@@ -411,7 +507,12 @@ export function FirstMeetTutorial({
     if (cur.a?.includes('fade-black')) {
       // 장부는 검은 막이 올라오기 전에 바로 내린다
       setLedger('none');
-      runBlack(() => applyLine(nsi, nli));
+      // 검은 막이 올라간 뒤 바로 대사를 띄우지 않는다. 화면이 밝아질 때까지 잠깐 기다렸다가 보여 준다
+      runBlack(() => {
+        applyLine(nsi, nli);
+        setHold(true);
+        setTimeout(() => setHold(false), BLACK_TO_DIALOG_MS);
+      });
     } else {
       applyLine(nsi, nli);
     }
@@ -443,13 +544,20 @@ export function FirstMeetTutorial({
 
   // 능금이 다 굴러온 뒤에 대사창을 띄우고 첫 대사를 보여 준다
   useEffect(() => {
-    runApple();
+    // 능금은 시작하고 조금 있다가 굴러 들어온다 (APPLE_START_MS)
+    const start = setTimeout(() => {
+      setAppleOn(true);
+      runApple();
+    }, APPLE_START_MS);
     const t = setTimeout(() => {
       setHold(false);
       setDialogOn(true);
       runDialogPop();
-    }, APPLE_MS);
-    return () => clearTimeout(t);
+    }, APPLE_START_MS + APPLE_MS);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(t);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -469,9 +577,11 @@ export function FirstMeetTutorial({
       setTyping({ key: text, n: text.length });
       return;
     }
-    if (waitKind) return;
+    if (waitKind || ending) return;
     if (isFinal) {
-      onFinish();
+      // 끝도 바로 끊지 않고 검게 사라진 뒤 나간다
+      setEnding(true);
+      Animated.timing(blackA, { toValue: 1, duration: 900, useNativeDriver: true }).start(() => onFinish());
       return;
     }
     advance();
@@ -539,12 +649,6 @@ export function FirstMeetTutorial({
         />
       )}
 
-      {overlay.homeNote && (
-        <View style={[styles.homeNote, { top: insets.top + 8 }]}>
-          <Text style={styles.homeNoteText}>하랑이의 머무르는 곳</Text>
-        </View>
-      )}
-
       {/* 하랑이: 포즈가 바뀌어도 같은 정사각 상자, 아래 가운데에 맞춘다 (발 기준 정렬은 pose 그림에 이미 들어 있다) */}
       {spriteOn && (
         <Animated.Image
@@ -590,25 +694,19 @@ export function FirstMeetTutorial({
       )}
 
       {hankyOn && done && (
-        <Pressable
-          onPress={() => {
-            if (hankyTaken) return;
-            setHankyTaken(true);
-            // 손수건을 주면 천천히 사라진 뒤 다음 줄로 넘어간다
-            Animated.timing(hankyA, { toValue: 0, duration: 450, useNativeDriver: true }).start(() => {
-              setHankyOn(false);
-              // 손수건이 사라진 뒤 잠깐 쉬었다가 하랑이 대사가 나온다
-              setTimeout(() => complete('hanky'), 900);
-            });
-          }}
-          style={[styles.item, { left: W * 0.66, bottom: H * 0.17, width: W * 0.22, height: W * 0.22 * TALL }]}
+        <Animated.View
+          {...hankyPan.panHandlers}
+          style={[
+            styles.item,
+            { left: HANKY_L, bottom: HANKY_B, width: HANKY_W, height: HANKY_H, zIndex: 5, transform: hankyPos.getTranslateTransform() },
+          ]}
         >
           <Animated.Image
             source={ITEM_HANKY}
-            style={{ width: W * 0.22, height: W * 0.22 * TALL, opacity: hankyA }}
+            style={{ width: HANKY_W, height: HANKY_H, opacity: hankyA }}
             resizeMode="contain"
           />
-        </Pressable>
+        </Animated.View>
       )}
 
       {keyOn && (
@@ -662,30 +760,35 @@ export function FirstMeetTutorial({
         </Animated.View>
       )}
 
-      {/* 장부가 열릴 때 반짝임 */}
+      {/* 장부가 열릴 때 흰 픽셀 반짝임 (노란 반짝임은 쓰지 않는다) */}
       {ledger === 'open' &&
-        SPARKS.map((s, i) => (
-          <Animated.Text
-            key={i}
-            style={{
-              position: 'absolute',
-              left: W / 2 + s.dx * LEDGER_W * OPEN_SCALE - s.size / 2,
-              bottom: OPEN_B + LEDGER_W / 2 + s.dy * LEDGER_W * OPEN_SCALE - s.size / 2,
-              fontSize: s.size,
-              color: '#ffd76a',
-              opacity: sparkA.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 0] }),
-              transform: [{ scale: sparkA.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.4, 1.3, 0.4] }) }],
-            }}
-            pointerEvents="none"
-          >
-            ✦
-          </Animated.Text>
-        ))}
+        WHITE_SPARKS.map((sp, i) => {
+          const w = sp.grid[0].length * sp.cell;
+          const h = sp.grid.length * sp.cell;
+          return (
+            <Animated.View
+              key={`w${i}`}
+              style={{
+                position: 'absolute',
+                left: W / 2 + sp.dx * SPARKLE_SPREAD * LEDGER_W * OPEN_SCALE - w / 2,
+                bottom: OPEN_B + LEDGER_W / 2 + sp.dy * SPARKLE_SPREAD * LEDGER_W * OPEN_SCALE - h / 2,
+                opacity: whiteVals[i],
+                transform: [{ scale: whiteVals[i].interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.15] }) }],
+              }}
+              pointerEvents="none"
+            >
+              <PixelSprite grid={sp.grid} cell={sp.cell} tint="#ffffff" />
+            </Animated.View>
+          );
+        })}
 
       {overlay.card && (
         <Animated.View style={[styles.overlayTop, { top: insets.top + 60, opacity: cardA }]}>
           <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>오늘의 날씨</Text>
+            <View style={styles.weatherRow}>
+              <PixelIcon name="heat" color={COLOR.red} cell={2} />
+              <Text style={styles.cardTitle}>오늘의 날씨 · 폭염</Text>
+            </View>
             <Text style={styles.cardBody}>그늘에서 쉬어 가요</Text>
           </View>
         </Animated.View>
@@ -700,20 +803,18 @@ export function FirstMeetTutorial({
         </Animated.View>
       )}
 
-      {overlay.cards3 && (
-        <View style={[styles.overlayTop, { top: insets.top + 60, gap: 8 }]}>
-          <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>길 고르기</Text>
-            <Text style={styles.cardBody}>날씨에 맞는 길을 골라요.</Text>
-          </View>
-          <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>같이 걷기</Text>
-            <Text style={styles.cardBody}>장소에 도착하면 인증하고, 장부에 한 칸을 채워요.</Text>
-          </View>
-          <View style={[styles.card, pxBox(COLOR.cream, COLOR.shade)]}>
-            <Text style={styles.cardTitle}>하루 끝</Text>
-            <Text style={styles.cardBody}>오늘 걸은 길이 장부에 남으면 하루가 끝나요.</Text>
-          </View>
+      {!!overlay.routeCount && (
+        <View style={[styles.routeWrap, { top: insets.top + H * 0.15, left: W * 0.2, width: W * 0.6 }]}>
+          {CARD_TITLES.slice(0, overlay.routeCount).map((title, i) => (
+            <Animated.View key={title} style={{ opacity: cardVals[i] }}>
+              <View style={[styles.routeCard, pxBox(COLOR.paper, COLOR.shade)]}>
+                <View style={styles.routeNum}>
+                  <Text style={styles.routeNumText}>{i + 1}</Text>
+                </View>
+                <Text style={styles.routeTitle}>{title}</Text>
+              </View>
+            </Animated.View>
+          ))}
         </View>
       )}
 
@@ -780,7 +881,7 @@ export function FirstMeetTutorial({
           <Text style={styles.text}>{hold ? '' : text.slice(0, typed)}</Text>
           {showGo ? (
             <View style={styles.goRow}>
-              <PxButton label="같이 갈래요" onPress={advance} />
+              <PxButton label="같이 가자" onPress={advance} />
             </View>
           ) : waitKind ? (
             done && (
@@ -826,13 +927,19 @@ export function FirstMeetTutorial({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#222', overflow: 'hidden' },
   item: { position: 'absolute' },
-  homeNote: { position: 'absolute', left: 0, right: 0, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.45)' },
-  homeNoteText: { color: '#fff', fontSize: 12, textAlign: 'center' },
   overlayTop: { position: 'absolute', left: 20, right: 20 },
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
   inputCard: { width: '100%' },
   card: { padding: 14, gap: 4 },
   cardTitle: { fontSize: 14, fontWeight: '800', color: COLOR.ink, marginBottom: 4 },
+  weatherRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  // 길 안내 카드: 화면 위쪽 가로 폭을 채우고, 카드 사이 간격은 10
+  // 가운데 정렬: 폭은 화면의 60% (위치는 JSX에서 W로 잡는다)
+  routeWrap: { position: 'absolute', gap: 10 },
+  routeCard: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13, paddingHorizontal: 10 },
+  routeNum: { width: 26, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: COLOR.ink, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  routeNumText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  routeTitle: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
   cardBody: { fontSize: 13, color: COLOR.ink, lineHeight: 19 },
   label: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
   note: { fontSize: 12.5, color: COLOR.muted, lineHeight: 18 },
@@ -851,6 +958,6 @@ const styles = StyleSheet.create({
   // 다음 아이콘은 대사창 안쪽 우측 하단에 붙는다 (테두리에 걸리지 않게)
   nextRow: { position: 'absolute', right: 12, bottom: 10, width: 40, height: 40 },
   nextIcon: { width: 40, height: 40 },
-  // 같이 갈래요 버튼은 대사창 안쪽 아래에 가로로 채운다
+  // 같이 가자 버튼은 대사창 안쪽 아래에 가로로 채운다
   goRow: { position: 'absolute', right: 12, bottom: 10, width: 170 },
 });

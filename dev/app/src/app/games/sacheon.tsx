@@ -1,0 +1,152 @@
+/*
+ * [games/sacheon.tsx] 하랑이 사천성 (주소: /games/sacheon, 장소 배경은 ?place=장소id, 장소 이름은 ?name=이름)
+ *
+ * 들어오는 곳: 게임 모음(/games)의 사천성 칸. 뒤로 가면 게임 모음으로 돌아간다.
+ *
+ * 흐름
+ *  1) 단계를 고른다: 쉬움 6×6(9종) 또는 보통 6×8(12종). 그림마다 4장씩.
+ *  2) 같은 그림 두 개를 누른다. 꺾임 2번 이하로 이어지면 선을 잠깐 보여 주고 지운다(하랑이가 웃는다).
+ *     지울 짝이 없으면 남은 타일을 자동으로 다시 섞는다. 힌트 버튼은 지울 수 있는 짝 하나를 파랗게 보여 준다.
+ *  3) 다 지우면 걸린 시간과 힌트 수를 보여 주고(GameCover), 다시 하기를 누르면 같은 단계로 새 판을 연다.
+ *  - 다른 화면으로 가면 멈춘다 (useFocusEffect). 웹에서는 H 힌트, P 멈춤.
+ *
+ * 코드 위치: 규칙·그리기·조작·시간 흐름은 src/games/sacheon/, 게임 공통 부품은 src/games/shared/
+ * 장소마다 다른 것은 배경뿐이다 (shared/place_backgrounds.ts). 사진이 없으면 단색 바탕.
+ * 시간·힌트 수는 보여 주기만 하고 저장하지 않는다 (dev/CLAUDE.md 절대 규칙 3). 보상과 연결할지는 [결정 필요].
+ * [창작] 이름 후보 ① 하랑이 사천성 ② 길 잇는 하랑이 — 팀 결정 전이라 ①로 둔다. 문구는 모두 [임시 문구].
+ */
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo } from 'react';
+import { ImageBackground, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { CONTENT, CONTENT_MAX_WIDTH } from '../../components/phone_column';
+import { ScreenHead } from '../../components/screen_head';
+import { stations } from '../../data/courseA';
+import { SacheonBoard } from '../../games/sacheon/board';
+import { SacheonButtons, sacheonKeys } from '../../games/sacheon/controls';
+import { Level, LEVELS, tilesLeft } from '../../games/sacheon/engine';
+import { useSacheon } from '../../games/sacheon/use_sacheon';
+import { GameCover } from '../../games/shared/game_cover';
+import { HaraFace } from '../../games/shared/hara_face';
+import { placeBackground } from '../../games/shared/place_backgrounds';
+import { ScoreBox } from '../../games/shared/score_bar';
+import { useGameKeys } from '../../games/shared/use_game_keys';
+import { COLOR, pxBox } from '../../lib/theme';
+
+const SACHEON_TITLE = '하랑이 사천성'; // [창작] 팀 결정 전
+const HEAD_H = 100; // ScreenHead 높이
+const BAR_H = 64; // 남은 타일·시간·힌트·하랑이 줄
+const CONTROLS_H = 60; // 아래 버튼 줄
+const PAD = 12;
+
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
+
+function timeText(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}분 ${s}초` : `${s}초`;
+}
+
+export default function SacheonScreen() {
+  const { place, name } = useLocalSearchParams<{ place?: string; name?: string }>();
+  const placeName = name ?? (place ? stations[place]?.name : undefined);
+  const bg = placeBackground(place);
+
+  const { game, status, seconds, link, laughing, start, tap, hint, togglePause, pause, chooseAgain } = useSacheon();
+  const controls = useMemo(() => ({ hint, togglePause, chooseAgain }), [hint, togglePause, chooseAgain]);
+  const keys = useMemo(() => sacheonKeys(controls), [controls]);
+  useGameKeys(keys, status === 'playing' || status === 'paused', false);
+  // 다른 화면으로 가면 멈춘다
+  useFocusEffect(useCallback(() => pause, [pause]));
+
+  // 타일 크기: 판(여백 반 칸씩 포함)이 앱 폭과 남은 높이 안에 들어가는 가장 큰 값
+  const { width, height } = useWindowDimensions();
+  let tile = 0;
+  if (game) {
+    const availW = Math.min(width, CONTENT_MAX_WIDTH) - PAD * 2;
+    const availH = height - HEAD_H - BAR_H - CONTROLS_H - PAD * 2;
+    tile = Math.floor(Math.min(availW / (game.cols + 1), availH / (game.rows + 1)));
+  }
+
+  const body = (
+    <View style={[styles.body, CONTENT]}>
+      {!game ? (
+        // 1) 단계 고르기 (버튼이 두 개라 GameCover 대신 같은 모양의 상자를 쓴다)
+        <View style={[pxBox(), styles.panel]}>
+          <View style={{ alignSelf: 'center' }}>
+            <HaraFace size={56} mood="normal" />
+          </View>
+          <Text style={styles.panelTitle}>단계를 골라요</Text>
+          <Text style={styles.panelSub}>같은 그림 두 개를 이어서 지워요. 길은 두 번까지 꺾을 수 있어요.</Text>
+          {(Object.keys(LEVELS) as Level[]).map((key) => (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              onPress={() => start(key)}
+              style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.btnText}>{LEVELS[key].label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <>
+          {/* 2) 남은 타일 · 시간 · 힌트 · 하랑이 얼굴 */}
+          <View style={styles.bar}>
+            <ScoreBox label="남은 타일" value={tilesLeft(game)} />
+            <ScoreBox label="시간(초)" value={seconds} />
+            <ScoreBox label="힌트" value={game.hints} />
+            <View style={styles.face}>
+              <HaraFace size={40} mood={laughing ? 'laugh' : 'normal'} />
+            </View>
+          </View>
+
+          <View style={styles.boardWrap}>
+            <SacheonBoard game={game} tile={tile} link={link} onTap={tap} />
+            {status === 'paused' && <GameCover title="잠깐 쉬어요" button="계속하기" onPress={togglePause} />}
+            {/* 3) 다 지웠을 때 */}
+            {status === 'done' && (
+              <GameCover
+                title="다 지웠어요!"
+                sub={`${timeText(seconds)} 걸렸어요. 힌트는 ${game.hints}번 썼어요.`}
+                button="다시 하기"
+                onPress={() => start(game.level)}
+              />
+            )}
+          </View>
+
+          <View style={styles.controls}>
+            <SacheonButtons c={controls} paused={status === 'paused'} disabled={status === 'done'} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+
+  return (
+    <View style={styles.safe}>
+      <ScreenHead title={SACHEON_TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      {bg ? (
+        <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
+          {body}
+        </ImageBackground>
+      ) : (
+        <View style={[styles.bg, { backgroundColor: COLOR.cream2 }]}>{body}</View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLOR.cream },
+  bg: { flex: 1 },
+  body: { flex: 1, padding: PAD, alignItems: 'center' },
+  panel: { width: '100%', maxWidth: 320, padding: 18, gap: 12, alignItems: 'stretch' },
+  panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
+  panelSub: { fontSize: 13, lineHeight: 19, color: COLOR.muted, textAlign: 'center' },
+  btn: { paddingVertical: 12, alignItems: 'center' },
+  btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
+  bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
+  face: { width: 52, marginLeft: 'auto', borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  boardWrap: { borderRadius: 6 },
+  controls: { alignSelf: 'stretch', marginTop: 12 },
+});
