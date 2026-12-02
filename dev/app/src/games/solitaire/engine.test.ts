@@ -82,22 +82,44 @@ function klondikeFixture(): Game {
 
 test('클론다이크: 색 번갈아 놓기, 뒷면 뒤집기, 두 번 눌러 기초 더미로', () => {
   let g = klondikeFixture();
-  // 빨강 7 → 빨강 8 은 안 된다
-  g = tapGame(tapGame(g, 7, 1), 8, 0);
+  // 고르기만 하고(auto 끔) 놓을 곳을 누른다. 빨강 7 → 빨강 8 은 안 된다
+  g = tapGame(tapGame(g, 7, 1, false), 8, 0, false);
   assert.equal(g.piles[8].cards.length, 1);
   // 빨강 7 → 검정 8 은 된다. 드러난 클럽 5는 앞면이 된다
-  g = tapGame(tapGame(g, 7, 1), 6, 0);
+  g = tapGame(tapGame(g, 7, 1, false), 6, 0, false);
   assert.equal(g.piles[6].cards.length, 2);
   assert.equal(g.piles[7].cards[0].up, true);
   assert.equal(g.moves, 1);
-  // 하트 A를 두 번 누르면 기초 더미로
+  // 하트 A를 고른 뒤 다시 누르면 기초 더미로
   const good = g.good;
-  g = tapGame(tapGame(g, K_WASTE, 0), K_WASTE, 0);
+  g = tapGame(tapGame(g, K_WASTE, 0, false), K_WASTE, 0, false);
   assert.equal(g.piles[2].cards[0].rank, 1);
   assert.equal(g.good, good + 1);
   // 빈 열에는 K만
-  g = tapGame(tapGame(g, 7, 0), 9, -1);
+  g = tapGame(tapGame(g, 7, 0, false), 9, -1, false);
   assert.equal(g.piles[9].cards.length, 0);
+});
+
+test('한 번 눌러 옮기기: 놓을 곳이 있으면 바로 옮기고, 없으면 고르기만 한다', () => {
+  let g = klondikeFixture();
+  // 하트 A는 한 번만 눌러도 기초 더미로
+  g = tapGame(g, K_WASTE, 0);
+  assert.equal(g.piles[2].cards[0].rank, 1);
+  assert.equal(g.selected, null);
+  // 빨강 7은 한 번만 눌러도 검정 8 위로 (빨강 8 위로는 가지 않는다)
+  g = tapGame(g, 7, 1);
+  assert.equal(g.piles[6].cards.length, 2);
+  assert.equal(g.piles[8].cards.length, 1);
+  assert.equal(g.moves, 2);
+  // 갈 곳이 없는 클럽 5는 고르기만 한다
+  const before = g.moves;
+  g = tapGame(g, 7, 0);
+  assert.equal(g.moves, before);
+  assert.deepEqual(g.selected, { pile: 7, index: 0 });
+  // 끌어서 놓기는 사람이 정한 곳으로만 간다 (빨강 8 위 검정 7 같은 다른 자리로 새지 않는다)
+  const dragged = dropGame(klondikeFixture(), { pile: 7, index: 1 }, 8);
+  assert.equal(dragged.piles[8].cards.length, 1);
+  assert.equal(dragged.piles[6].cards.length, 1);
 });
 
 test('스파이더: 깔기 · 빈 열이면 나눠 받기 막힘 · 다 이으면 치우기', () => {
@@ -144,7 +166,7 @@ test('피라미드: K 혼자 지우기 · 합 13 · 다시 채우기 2번까지'
   g = tapGame(g, 21, 0); // K
   assert.equal(g.piles[21].cards.length, 0);
   g = tapGame(g, P_STOCK, -1); // 다이아 7을 뒤집는다
-  g = tapGame(tapGame(g, 22, 0), P_WASTE, 0); // 6 + 7 = 13
+  g = tapGame(g, 22, 0); // 짝(7)이 하나뿐이라 한 번만 눌러도 6 + 7 = 13으로 지운다
   assert.equal(g.piles[22].cards.length, 0);
   assert.equal(g.piles[P_FOUND].cards.length, 3);
   for (let i = 0; i < 10; i++) g = tapGame(g, P_STOCK, -1);

@@ -78,8 +78,8 @@ const rules             = {
   },
 };
 
-export function freecellTap(g      , pile        , index        )       {
-  return stackTap(g, pile, index, rules);
+export function freecellTap(g      , pile        , index        , auto = true)       {
+  return stackTap(g, pile, index, rules, auto);
 }
 
 export function freecellHint(g      )       {
