@@ -9,7 +9,7 @@
  * GAMES는 주머니 칸의 개수 안내(pouch.tsx)도 함께 쓴다. 게임을 열면 ready만 바꾸면 된다.
  * [창작] 계단 게임 이름 후보 2개: ① 하랑이 계단 오르기 ② 한 칸 더 하랑이 — 팀 결정 전이라 지금은 "계단 오르기"로 둔다.
  * [창작] 두더지잡기 이름 후보 2개: ① 쏙쏙 하랑이 ② 하랑이 두더지잡기 — 팀 결정 전이라 지금은 "쏙쏙 하랑이"로 둔다.
- * [확인 필요] "사천왕"이 짝 맞추기 타일 게임(사천성)을 말하는지 확인 필요.
+ * 사천성: 2026-12-02 사용자 요청으로 "사천왕" 자리를 짝 잇기 타일 게임(사천성)으로 만들었다.
  */
 import { Href, router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -24,7 +24,8 @@ export const GAMES: GameItem[] = [
   { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true },
   { id: 'stairs', name: '계단 오르기', desc: '다음 계단 쪽을 눌러 하랑이와 올라요', ready: true },
   { id: 'mole', name: '쏙쏙 하랑이', desc: '구멍에서 나온 하랑이를 눌러요', ready: true },
-  { id: 'sacheon', name: '사천왕', desc: '준비 중', ready: false },
+  // [창작] 이름 후보 ① 하랑이 사천성 ② 길 잇는 하랑이, 설명 후보 ① 같은 그림을 두 번까지 꺾어 이어요 ② 길이 닿는 같은 그림을 찾아 지워요 — 팀 결정 전이라 ①로 둔다
+  { id: 'sacheon', name: '하랑이 사천성', desc: '같은 그림을 두 번까지 꺾어 이어요', ready: true },
   // [창작] 이름 후보 ① 카드 뒤집기 ② 하랑이 짝맞추기, 설명 후보 ① 같은 그림 두 장을 찾아요 ② 하랑이 카드를 뒤집어 짝을 맞춰요 — 팀 결정 전이라 ①로 둔다
   { id: 'card_flip', name: '카드 뒤집기', desc: '같은 그림 두 장을 찾아요', ready: true },
 ];
