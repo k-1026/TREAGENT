@@ -103,26 +103,29 @@ export default function SolitaireScreen() {
               <Text style={[styles.btnText, { color: COLOR.ink }]}>순위 보기</Text>
             </Pressable>
           </View>
-          {MODES.map((m) => (
-            <View key={m.mode} style={[pxBox(), styles.mode]}>
-              <Text style={styles.modeName}>{m.name}</Text>
-              <Text style={styles.modeRule}>{m.rule}</Text>
-              <View style={styles.optionRow}>
-                {m.options.map((o) => (
-                  <Pressable
-                    key={o.value}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${m.name} ${o.label}`}
-                    onPress={() => void begin(m.mode, o.value)}
-                    disabled={busy}
-                    style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
-                  >
-                    <Text style={styles.btnText}>{o.label}</Text>
-                  </Pressable>
-                ))}
+          {/* 판 카드: 게임 주머니 목록처럼 정사각형 2열 */}
+          <View style={styles.modeGrid}>
+            {MODES.map((m) => (
+              <View key={m.mode} style={[pxBox(), styles.mode]}>
+                <Text style={styles.modeName}>{m.name}</Text>
+                <Text style={styles.modeRule} numberOfLines={4}>{m.rule}</Text>
+                <View style={styles.optionCol}>
+                  {m.options.map((o) => (
+                    <Pressable
+                      key={o.value}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${m.name} ${o.label}`}
+                      onPress={() => void begin(m.mode, o.value)}
+                      disabled={busy}
+                      style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
+                    >
+                      <Text style={styles.btnText}>{o.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </ScrollView>
       ) : (
         <>
@@ -190,11 +193,12 @@ const styles = StyleSheet.create({
   chooseList: { gap: 10, paddingBottom: 16 },
   panel: { padding: 16, gap: 8 },
   panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  mode: { padding: 12, gap: 6 },
-  modeName: { fontSize: 16, fontWeight: '700', color: COLOR.ink },
-  modeRule: { fontSize: 12, lineHeight: 17, color: COLOR.muted },
-  optionRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  btn: { flex: 1, paddingVertical: 10, alignItems: 'center' },
+  modeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  mode: { width: '48%', aspectRatio: 1, padding: 10, gap: 4 },
+  modeName: { fontSize: 15, fontWeight: '700', color: COLOR.ink },
+  modeRule: { flex: 1, fontSize: 11, lineHeight: 15, color: COLOR.muted },
+  optionCol: { gap: 6 },
+  btn: { paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center' },
   btnText: { fontSize: 14, fontWeight: '700', color: COLOR.paper },
   bar: { height: 52, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
   face: { width: 52, marginLeft: 'auto', borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
