@@ -5,7 +5,7 @@
  * 모드마다 다른 규칙은 klondike.ts · spider.ts · freecell.ts · pyramid.ts · tripeaks.ts가 맡는다.
  * 문구는 [임시 문구] (팀 확인 전).
  */
-import { clearMarks, Game, Mode, Rand, Sel } from './engine';
+import { clearMarks, commit, fitsFoundation, Game, Mode, pilesOf, Pile, Rand, Sel, setPile } from './engine';
 import { dealFreecell, freecellHint, freecellTap, freecellWon } from './freecell';
 import { dealKlondike, klondikeHint, klondikeTap, klondikeWon } from './klondike';
 import { dealPyramid, pyramidHint, pyramidStuck, pyramidTap, pyramidWon } from './pyramid';
@@ -98,4 +98,42 @@ export function isStuck(g: Game): boolean {
   if (g.mode === 'pyramid') return pyramidStuck(g);
   if (g.mode === 'tripeaks') return tripeaksStuck(g);
   return false;
+}
+
+// 자동 채우기 (클론다이크 · 프리셀): 뒷면 카드가 없고 뽑을 더미가 비었으면, 기초 더미로 올릴 수 있는 카드를 끝까지 올린다.
+// 스파이더는 K→A 줄로 치우는 규칙이라 여기서 다루지 않는다.
+export function canAutoFinish(g: Game): boolean {
+  if (g.mode !== 'klondike' && g.mode !== 'freecell') return false;
+  if (isWon(g) || isStuck(g)) return false;
+  const stockLeft = pilesOf(g, 'stock').some((i) => g.piles[i].cards.length > 0);
+  const hidden = g.piles.some((p) => p.kind === 'tableau' && p.cards.some((c) => !c.up));
+  return !stockLeft && !hidden;
+}
+
+// 기초 더미로 올릴 수 있는 카드 한 장을 옮긴 새 더미 배열. 없으면 null
+function oneFoundationMove(piles: Pile[]): Pile[] | null {
+  for (let i = 0; i < piles.length; i++) {
+    const p = piles[i];
+    if (p.kind !== 'tableau' && p.kind !== 'cell' && p.kind !== 'waste') continue;
+    const c = p.cards[p.cards.length - 1];
+    if (!c) continue;
+    for (let f = 0; f < piles.length; f++) {
+      if (piles[f].kind !== 'foundation' || !fitsFoundation(piles[f], c)) continue;
+      return setPile(setPile(piles, i, p.cards.slice(0, -1)), f, [...piles[f].cards, c]);
+    }
+  }
+  return null;
+}
+
+export function autoFinishGame(g: Game): Game {
+  if (!canAutoFinish(g)) return g;
+  let piles = g.piles;
+  let good = 0;
+  for (let guard = 0; guard < 52; guard++) {
+    const next = oneFoundationMove(piles);
+    if (!next) break;
+    piles = next;
+    good++;
+  }
+  return good ? commit(g, piles, good) : g;
 }

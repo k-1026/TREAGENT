@@ -27,7 +27,7 @@ export const HaraFace = memo(function HaraFace({ size, mood }: { size: number; m
   const w = size / CROP_W; // 시트 전체를 이 크기로 그리면 얼굴 부분이 size x size가 된다
   const h = size / CROP_H;
   return (
-    <View style={{ width: size, height: size, overflow: 'hidden' }} pointerEvents="none">
+    <View style={{ width: size, height: size, overflow: 'hidden', zIndex: 0 }} pointerEvents="none">
       <Image source={SHEET} resizeMode="stretch" style={{ position: 'absolute', width: w, height: h, left: -c.x * w, top: -c.y * h }} />
     </View>
   );
@@ -41,7 +41,7 @@ export const HaraBust = memo(function HaraBust({ width, mood }: { width: number;
   const w = width / CROP_W;
   const h = w / SHEET_RATIO;
   return (
-    <View style={{ width, height: width * BUST_RATIO, overflow: 'hidden' }} pointerEvents="none">
+    <View style={{ width, height: width * BUST_RATIO, overflow: 'hidden', zIndex: 0 }} pointerEvents="none">
       <Image source={SHEET} resizeMode="stretch" style={{ position: 'absolute', width: w, height: h, left: -c.x * w, top: -c.y * h }} />
     </View>
   );
