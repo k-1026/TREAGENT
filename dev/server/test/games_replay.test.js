@@ -161,3 +161,22 @@ test('서버의 게임 규칙 파일이 앱 규칙과 같다 (앱만 고치고 �
   const { expected } = await import('../scripts/copy_game_engines.mjs');
   for (const { out, body } of expected()) assert.equal(readFileSync(out, 'utf8'), body, `${out}: node scripts/copy_game_engines.mjs 를 다시 실행하세요`);
 });
+
+test('게임 시간 없이 동작만 잔뜩 적은 기록은 TOO_FAST', () => {
+  // 계단: 시간 칸 없이 오르기만
+  const stairsLog = Array.from({ length: 2000 }, (_, i) => (i % 2 ? CODES.stairs.left : CODES.stairs.right));
+  assert.deepEqual(replay({ game: 'stairs', mode: 'default', seed: 1, log: stairsLog }), { ok: false, code: 'TOO_FAST' });
+  // 테트리스: 중력 없이 바로 떨어뜨리기만 (판이 끝나기 전까지)
+  const rand = seededRand(1);
+  let g = tetris.newGame(rand);
+  const tetrisLog = [];
+  while (!g.over && tetrisLog.length < 500) {
+    if (g.clearing) { g = tetris.finishClear(g, rand); tetrisLog.push(CODES.tetris.finishClear); continue; }
+    g = tetris.hardDrop(g, rand); tetrisLog.push(CODES.tetris.hard);
+    for (let i = 0; i < 4 && !g.over && !g.clearing; i++) { g = tetris.move(g, i % 2 ? 1 : -1); tetrisLog.push(i % 2 ? CODES.tetris.right : CODES.tetris.left); }
+  }
+  assert.deepEqual(replay({ game: 'tetris', mode: 'default', seed: 1, log: tetrisLog }), { ok: false, code: 'TOO_FAST' });
+  // 시간 게임: 동작 100번을 0.1초 안에
+  const times = Array.from({ length: 100 }, (_, i) => i);
+  assert.deepEqual(replay({ game: 'solitaire', mode: 'freecell', seed: 1, log: Array(100).fill(-1), times }), { ok: false, code: 'TOO_FAST' });
+});
