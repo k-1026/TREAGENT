@@ -3,7 +3,8 @@
 //
 // 사용 (dev/server에서):
 //   node --env-file=.env scripts/e2e_full_flow.mjs --base http://localhost:3000 --sets 10
-//   선택: --label lite  --out e2e_results  --photo 사진.jpg  --receipt 영수증.jpg  --timeout 90000
+//   선택: --label lite  --out e2e_results  --photo 사진.jpg  --timeout 90000
+//   사진이 없으면 포즈 촬영 미션은 시뮬레이션 사진(sim)으로 낸다. 서버를 MISSION_SIM_ALLOWED=1로 켜야 AI 판정 없이 통과한다.
 //
 // 지키는 것
 //   - 로컬 Supabase(localhost·127.0.0.1)에서만 돈다. 배포된 DB에 테스트 계정을 만들지 않는다.
@@ -23,7 +24,6 @@ const { values: args } = parseArgs({
     label: { type: 'string', default: '' },
     out: { type: 'string', default: process.env.E2E_RESULTS_DIR || 'e2e_results' },
     photo: { type: 'string', default: process.env.E2E_PHOTO_PATH || '' },
-    receipt: { type: 'string', default: process.env.E2E_RECEIPT_PATH || '' },
     timeout: { type: 'string', default: '90000' },
   },
 });
@@ -143,6 +143,21 @@ const skip = (rec, id, because) => {
   console.log(`  ${id.padEnd(16)}      -   건너뜀 (${because} 실패)`);
 };
 // 응답 상태가 200인지 보고, 아니면 그 오류 코드를 막힌 이유로 쓴다
+// 퀴즈를 낼 수 있는 장소 (운영 중이고 좌표와 여는·닫는 시각이 있는 곳). 로컬 Supabase에서 한 번만 읽어 둔다.
+//   퀴즈 후보는 mission/rules.js quizCandidates가 정한다: 여는·닫는 시각(1~23시) 또는 휴무 요일 하나.
+//   여기서는 좌표가 있고 여는·닫는 시각 중 하나라도 있는 곳을 최대 5곳 시도한다. 좌표는 미션 시작 요청에만 쓰고 기록하지 않는다.
+let quizPlaceCache = null;
+async function quizPlaces() {
+  if (quizPlaceCache) return quizPlaceCache;
+  const r = await http(`${SB}/rest/v1/places?select=id,lat,lng&status=eq.open&lat=not.is.null&lng=not.is.null&or=(open_hour.not.is.null,close_hour.not.is.null)&order=id&limit=5`, { headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` } });
+  quizPlaceCache = r.status === 200 && Array.isArray(r.json)
+    ? r.json.map((p) => ({ id: p.id, position: { latitude: Number(p.lat), longitude: Number(p.lng) } })).filter((p) => Number.isFinite(p.position.latitude) && Number.isFinite(p.position.longitude))
+    : [];
+  return quizPlaceCache;
+}
+
+// 1×1 회색 JPEG (위치 정보 없음). 사진 파일이 없을 때 시뮬레이션 제출에만 쓴다.
+const SIM_JPEG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
 const need200 = (r, extra = {}) => (r.status === 200 ? { ok: true, ...extra } : { ok: false, reason: errOf(r) ? `${errOf(r)}` : `HTTP_${r.status}`, detail: { status: r.status } });
 
 async function readFixture(path) {
@@ -230,39 +245,63 @@ async function runSet(setNo, fixtures) {
       })
     : (skip(rec, 'walk_route', 'course_ai'), { ok: false });
 
-  // 8 미션 3종: 각 장소에 도착했다고 보고 시작 → 제출
+  // 8 미션 3종 (퀴즈·포즈 촬영·게임): 장소에 도착했다고 보고 시작 → 제출
+  //   퀴즈는 운영 시간·휴무일 값이 있는 장소에서만 나온다 (mission/rules.js kindsFor). 그래서 코스 장소를 차례로 시도해
+  //   그 종류를 받을 수 있는 곳을 고른다. 코스 장소가 모두 NO_KIND면 퀴즈만 코스 밖의 운영 시각이 있는 장소(quizPlaces)로
+  //   한 번 더 시도한다 (detail.outsideCourse=true). 그래도 없으면 막힘으로 남긴다.
+  //   포즈 촬영: --photo 사진이 있으면 그 사진을 내고, 없으면 시뮬레이션 사진(sim)으로 낸다.
+  //     sim은 서버가 MISSION_SIM_ALLOWED=1일 때만 AI 판정 없이 통과된다 (로컬 점검용. 배포 서버에는 넣지 않는다).
+  //   게임: 실제로 게임을 깨지는 않으므로 판정은 "아직 안 깸"이 정상이다. 시작 → 제출 흐름이 끝까지 도는지만 본다.
   const stamped = [];
-  const missionAt = (i) => placeIds[i % Math.max(1, placeIds.length)];
-  for (const [i, kind] of ['quiz', 'photo', 'receipt'].entries()) {
+  const visitOrder = (i) => placeIds.map((_, k) => placeIds[(i + k) % placeIds.length]);
+  for (const [i, kind] of ['quiz', 'photo', 'game'].entries()) {
     const id = `mission_${kind}`;
     if (!walk.ok) { skip(rec, id, course.ok ? 'walk_route' : 'course_ai'); continue; }
     await step(rec, id, async ({ timed }) => {
-      const placeId = missionAt(i);
+      let st = null;
+      let placeId = null;
+      const noKind = [];
+      // 코스 장소 먼저, 퀴즈는 코스 밖 퀴즈 가능 장소를 뒤에 붙인다
+      const extra = kind === 'quiz' ? (await quizPlaces()).filter((p) => !placeIds.includes(p.id)) : [];
+      for (const p of extra) coords.set(p.id, p.position);
+      const outside = new Set(extra.map((p) => p.id));
+      for (const candidate of [...visitOrder(i), ...outside]) {
+        const position = coords.get(candidate);
+        if (!position) continue;
+        st = await timed('POST /agents/mission/start', api('/agents/mission/start', { placeId: candidate, position, allowedKinds: [kind] }));
+        if (st.status === 503 && st.json?.error === 'NO_KIND') { noKind.push(candidate); continue; }
+        placeId = candidate;
+        break;
+      }
+      if (!st) return { ok: false, reason: 'NO_COORD' };
+      if (!placeId) return { ok: false, reason: 'NO_KIND', detail: { tried: noKind.length, outsideTried: extra.length } };
+      if (st.status !== 200) return need200(st, { detail: { placeId, outsideCourse: outside.has(placeId) } });
       const position = coords.get(placeId);
-      if (!position) return { ok: false, reason: 'NO_COORD' };
-      const image = kind === 'photo' ? fixtures.photo : kind === 'receipt' ? fixtures.receipt : null;
-      if (kind !== 'quiz' && !image) return { ok: false, reason: 'NO_FIXTURE', detail: { hint: `--${kind === 'photo' ? 'photo' : 'receipt'} JPEG 파일이 필요합니다` } };
-      const st = await timed('POST /agents/mission/start', api('/agents/mission/start', { placeId, position, allowedKinds: [kind] }));
-      if (st.status !== 200) return need200(st);
+      const outsideCourse = outside.has(placeId);
       const ticketId = st.json?.mission?.ticketId ?? st.json?.mission?.id;
       const gotKind = st.json?.mission?.kind ?? null;
       if (!ticketId) return { ok: false, reason: 'NO_TICKET_ID', detail: { status: st.json?.status ?? null } };
-      const submission = kind === 'quiz' ? { answer: '잘 모르겠어요' } : { imageBase64: image };
+      const sim = kind === 'photo' && !fixtures.photo;
+      const submission = kind === 'quiz' ? { answer: '잘 모르겠어요' }
+        : kind === 'photo' ? { imageBase64: fixtures.photo ?? SIM_JPEG, ...(sim ? { sim: true } : {}) }
+        : {};
       const sb = await timed('POST /agents/mission/submit', api('/agents/mission/submit', { ticketId, position, ...submission }));
-      if (sb.status !== 200) return need200(sb, { detail: { gotKind, fallback: st.json?.fallback === true } });
+      if (sb.status !== 200) return need200(sb, { detail: { gotKind, fallback: st.json?.fallback === true, sim } });
       if (sb.json?.stamp) stamped.push(placeId);
       // 흐름이 끝까지 돌았으면 통과. 판정 결과(도장 여부)는 detail로 따로 남긴다 (퀴즈는 정답을 모르는 상태로 낸다)
-      return { ok: true, detail: { gotKind, fallback: st.json?.fallback === true, judge: sb.json?.status ?? null, code: sb.json?.code ?? null, stamp: Boolean(sb.json?.stamp) } };
+      return { ok: true, detail: { gotKind, game: st.json?.mission?.game?.id ?? null, skippedNoKind: noKind.length, outsideCourse, sim, fallback: st.json?.fallback === true, judge: sb.json?.status ?? null, code: sb.json?.code ?? null, stamp: Boolean(sb.json?.stamp) } };
     });
   }
 
-  // 9 카드 생성 (도장이 있으면 그 장소, 없으면 첫 장소)
+  // 9 완주 카드 생성: 여행 하나(tripRef)에 코스 장소 목록(최대 7곳)을 보낸다
   if (!course.ok) skip(rec, 'card', 'course_ai');
   else {
     await step(rec, 'card', async ({ timed }) => {
-      const r = await timed('POST /agents/card', api('/agents/card', { courseTheme: theme, date: kstDate(), placeId: stamped[0] ?? placeIds[0] }));
+      const tripRef = `e2e-${setNo}-${Date.now()}`;
+      const body = { tripRef, courseTitle: `점검 코스 ${setNo}`, courseTheme: String(theme ?? '').slice(0, 20), date: kstDate(), placeIds: placeIds.slice(0, 7) };
+      const r = await timed('POST /agents/card', api('/agents/card', body));
       if (r.status !== 200) return need200(r);
-      return { ok: true, detail: { source: r.json?.card?.source ?? null, hasImage: Boolean(r.json?.card?.image), stamped: stamped.length > 0 } };
+      return { ok: true, detail: { source: r.json?.card?.source ?? null, hasImage: Boolean(r.json?.card?.image), places: body.placeIds.length, stamped: stamped.length } };
     });
   }
 
@@ -325,7 +364,7 @@ async function runSet(setNo, fixtures) {
 
 // ---------- 실행 ----------
 async function main() {
-  const fixtures = { photo: await readFixture(args.photo), receipt: await readFixture(args.receipt) };
+  const fixtures = { photo: await readFixture(args.photo) };
   const health = await http(`${args.base}/health`).catch(() => null);
   if (!health || health.status !== 200) {
     console.error(`서버(${args.base})가 응답하지 않습니다. npm start로 먼저 켜 주세요.`);
@@ -338,7 +377,7 @@ async function main() {
   const file = join(args.out, `${runId}.jsonl`);
   live.file = join(args.out, '_live.json');
   console.log(`모델 ${model} · ${SETS}세트 · 키 ${keys?.length ?? '?'}짝 → ${file}`);
-  if (!fixtures.photo || !fixtures.receipt) console.log('사진·영수증 파일이 없으면 그 미션은 NO_FIXTURE로 막힘 처리됩니다.');
+  if (!fixtures.photo) console.log('사진 파일이 없어서 포즈 촬영 미션은 시뮬레이션 사진(sim)으로 냅니다 (서버 MISSION_SIM_ALLOWED=1 필요).');
 
   for (let setNo = 1; setNo <= SETS; setNo += 1) {
     console.log(`세트 ${setNo}/${SETS}`);
