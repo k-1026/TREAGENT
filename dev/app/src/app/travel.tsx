@@ -28,6 +28,7 @@ import { getPlaceStatus, getWalk, getWeatherMode, PlaceStatus, WalkPlace, WalkRe
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import type { MapState } from '../lib/tmap_html';
 import { useToday } from '../lib/today_context';
+import { useKeyboardInset } from '../lib/use_keyboard_inset';
 import { useLiveLocation } from '../lib/use_live_location';
 import { buildTrack, distM, LatLng, nextStep, passedPath, pointAt, project, remainingPath, turnMark } from '../lib/walk_nav';
 
@@ -46,8 +47,6 @@ const WEATHER_CHECK_MS = 5 * 60_000;
 const MODE_RANK: Record<string, number> = { EXPLORE: 0, SHADE: 1, INDOOR: 2, SAFETY: 3, HOLD: 4 };
 const worseMode = (from: string | undefined, to: string) =>
   from !== undefined && MODE_RANK[from] !== undefined && MODE_RANK[to] !== undefined && MODE_RANK[to] > MODE_RANK[from];
-// 경로 변경 화면(/reroute)의 사유: 폭염특보 → heat, 위험(호우 등) → storm, 그 밖의 날씨 변화 → wind
-const rerouteSit = (mode: string) => (mode === 'SAFETY' ? 'heat' : mode === 'HOLD' ? 'storm' : 'wind');
 const STATUS_CHECK_MS = 60_000; // 여행 중 장소 운영 상태를 다시 묻는 간격 (서버도 장소 목록을 최대 5분 기억한다)
 // 다음 장소 이름 옆 표시 (목업 travel_map_mockup_v1.html .tag.run '운영 중', .tag.stop '일시 중단'). 상태를 아직 모르면 표시하지 않는다
 const NEXT_TAG: Record<string, { label: string; tone: 'sage' | 'red' | 'yellow' } | undefined> = {
@@ -71,6 +70,23 @@ let firstCutShown = false;
 const nowMs = () => Date.now(); // 이벤트 처리 안에서만 부른다
 const distText = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${Math.round(m)}m`);
 const minText = (sec: number) => `${Math.max(1, Math.round(sec / 60))}분`;
+
+// 여행 중 생긴 일과 그때 내는 칩 (설계 v3). 첫 칩이 하랑이가 권하는 쪽이다.
+type Notice = 'off' | 'wx' | 'closed';
+const NOTICE_CHOICES: Record<Notice, TalkChoice[]> = {
+  off: [
+    { id: 'off:replan', label: '여기서 다시 길 찾기', match: /다시|새\s*길|찾아/, primary: true },
+    { id: 'off:keep', label: '원래 길로 갈게', match: /원래|그대로/ },
+  ],
+  wx: [
+    { id: 'wx:alt', label: '다른 길 짜 줘', match: /다른\s*길|실내|바꿔/, primary: true },
+    { id: 'wx:keep', label: '그대로 갈게', match: /그대로|괜찮/ },
+  ],
+  closed: [
+    { id: 'closed:alt', label: '빼고 다시 짜 줘', match: /빼고|다른|바꿔/, primary: true },
+    { id: 'closed:keep', label: '그대로 둘게', match: /그대로|괜찮/ },
+  ],
+};
 
 export default function TravelScreen() {
   const today = useToday();
@@ -169,16 +185,11 @@ export default function TravelScreen() {
   );
   const wxWorse = !!wxNow && worseMode(routeMode, wxNow.mode);
   const wxBasis = wxNow ? `${wxNow.hour !== null ? `${wxNow.hour}시 기준 ` : ''}${MODE_LABEL[wxNow.mode] ?? wxNow.mode}` : '';
-  const openWxReroute = () => {
-    setWxPopup(false);
-    if (wxNow) router.push({ pathname: '/reroute', params: { sit: rerouteSit(wxNow.mode) } });
-  };
-  const holdWx = () => {
-    setWxPopup(false);
-    showToast('보류했어요. 다음 재평가 때 다시 알려 드려요.');
-  };
-  // 하랑이 대화 (설계 plan/spec/harangi_talk_today_design_v2.md 5-3): 길마다 메모리에 둔다. 다른 길이면 새로 시작한다.
+  // 하랑이 대화 (설계 plan/spec/harangi_talk_today_design_v2.md 5-3, v3: 이탈·날씨·휴관도 대화 칸에서 묻는다): 길마다 메모리에 둔다. 다른 길이면 새로 시작한다.
   const talk = useTripTalk();
+  // 키보드: 앱은 키보드 높이만큼 올리고, 웹은 가려진 높이만큼 아래 여백을 준다 (lib/use_keyboard_inset.ts)
+  const kb = useKeyboardInset();
+  const [moreChips, setMoreChips] = useState(false); // [＋ 더보기]를 펼쳤는가
   const { ensure: ensureTalk, push: pushTalk, once: talkOnce, setOpen: setTalkOpen, takeOpenRequest } = talk;
   const mission = talk.mission;
   const inMission = !!mission;
@@ -190,6 +201,15 @@ export default function TravelScreen() {
   const askedAt = asked && asked.reached === reached ? asked.at : null;
   const [aiRoute, setAiRoute] = useState<{ mode: string; route: TodayRoute } | null>(null); // 지휘자가 짜 온 새 길
   useEffect(() => { if (routeIds) ensureTalk(routeIds); }, [routeIds, ensureTalk]);
+  // 여행 중 생긴 일 (설계 v3): 지도 위 팝업 대신 대화 칸에 하랑이 말과 칩으로 묻는다. 길은 사용자가 고를 때만 바꾼다.
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const announce = useCallback((kind: Notice, text: string, note?: string) => {
+    pushTalk({ who: 'hara', text, ...(note ? { note } : {}) });
+    setNotice(kind);
+    setMoreChips(false); // 방금 물은 칩이 눈에 띄게 접는다
+    setFull(false);
+    setTalkOpen(true);
+  }, [pushTalk, setTalkOpen]);
 
   // 서버 도장 장부를 읽는다. 앞에서부터 도장이 이어진 만큼은 도착한 것으로도 센다. 서버를 못 읽으면 그대로 둔다.
   const [stampsRead, setStampsRead] = useState(false); // 한 번이라도 읽어 보았는가 (완주 대사는 그 뒤에 말한다)
@@ -314,9 +334,10 @@ export default function TravelScreen() {
     offSince.current = null;
     snoozeUntil.current = nowMs() + SNOOZE_SEC * 1000;
   };
-  const acceptReroute = async () => {
-    if (!all) return;
-    if (!me) { showToast('지금 위치를 못 읽어서 길을 다시 짤 수 없어요'); return; }
+  // 지금 위치에서 남은 장소까지 새 경로를 받는다. 바꿨으면 true
+  const acceptReroute = async (): Promise<boolean> => {
+    if (!all) return false;
+    if (!me) { showToast('지금 위치를 못 읽어서 길을 다시 짤 수 없어요'); return false; }
     setOffRoute(false);
     setRerouting(true);
     // 아직 도착하지 않은 장소들로, 지금 내 위치에서 새 경로를 받는다
@@ -325,13 +346,14 @@ export default function TravelScreen() {
     if (!r.ok) {
       showToast('새 경로를 못 찾았어요. 지금 경로를 유지해요');
       keepRoute();
-      return;
+      return false;
     }
     setPhase({ name: 'ready', all, walk: r.data, offset: reached });
     setFocus((f) => ({ n: (f?.n ?? 0) + 1, index: null })); // 새 경로가 다 보이게 맞춘다
     setSimOff(false);
     setSimAlong(0);
     offSince.current = null;
+    return true;
   };
 
   // 경로 변경 화면에서 [여기서 길 다시 짜기]를 누르고 돌아오면, 경로가 준비된 뒤 한 번 다시 길을 받는다
@@ -344,6 +366,21 @@ export default function TravelScreen() {
     void acceptReroute();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 요청이 들어온 그 렌더의 최신 위치로 한 번만 실행한다
   }, [ready, onScreen]);
+
+  // 이탈·날씨·휴관을 알아채면 대화 칸에 한 번 묻는다. 상황이 풀리면 칩도 거둔다(liveNotice). 미션 중에는 미션이 끝난 뒤에 묻는다.
+  useEffect(() => {
+    if (offRoute && !inMission) announce('off', line('offAsk'));
+  }, [offRoute, inMission, announce]);
+  useEffect(() => {
+    if (!wxPopup || !wxWorse || inMission) return;
+    setWxPopup(false); // 다음 재평가 때 여전히 나쁘면 다시 묻는다
+    announce('wx', line('wxAsk', { content: `날씨가 바뀌었어요 (${wxBasis}).` }), '길은 바꾸기 전까지 그대로예요');
+  }, [wxPopup, wxWorse, inMission, wxBasis, announce]);
+  const pausedName = nextPaused ? route?.places[reached]?.name : undefined;
+  useEffect(() => {
+    if (!nextPaused || inMission || !nextId || !talkOnce(`closed-${nextId}`)) return;
+    announce('closed', line('closedAsk', { place: pausedName ?? '다음 장소' }));
+  }, [nextPaused, nextId, inMission, pausedName, talkOnce, announce]);
 
   // 도착 처리: 진동을 울리고 "도착했어요" 창을 띄운 뒤 다음 장소로 넘어간다. 위치가 다시 흔들려도 되돌리지 않는다.
   const arrive = useCallback((i: number) => {
@@ -539,17 +576,36 @@ export default function TravelScreen() {
 
   // ---- 하랑이 대화 ----
   const talkOpen = (talk.open || inMission) && !full;
+  // 대화 칸에 적는 중(키보드가 올라옴)이면 지도·띠·도착 버튼을 잠깐 접어 대화가 보이게 한다
+  const typing = kb.open && talkOpen;
   const routeIdList = route.places.map((p) => p.id);
   const pending = pendingMissions(routeIdList, reached, stamped);
-  const travelChoices: TalkChoice[] = [
-    ...(denied ? locationChoices(Platform.OS === 'web' ? 'browser' : 'settings') : []),
-    ...pending.map((i) => ({ id: `mission:${i}`, label: `${i + 1}번 미션 하기`, match: new RegExp(`${i + 1}\\s*번.*미션`) })),
+  // 경로로 돌아왔거나 장소가 다시 열리면 그 칩은 거둔다
+  const liveNotice = (notice === 'off' && !offRoute) || (notice === 'closed' && !nextPaused) ? null : notice;
+  // 칩 정리 (설계 v3): 지금 답할 칩(하랑이가 방금 물은 것·완주·새 길)만 보이고, 나머지는 [＋ 더보기]에 접는다.
+  // 적은 말은 접힌 칩까지 모두와 맞춰 본다 (talkChoices).
+  const nowChoices: TalkChoice[] = [
+    ...(liveNotice ? NOTICE_CHOICES[liveNotice] : []),
     ...(reached >= total ? [{ id: 'card', label: '완주 카드', match: /카드|완주/, primary: true }] : []),
     ...(aiRoute ? [{ id: 'newroute', label: '이 길로 바꾸기', match: /바꾸|바꿀/ }] : []),
-    { id: 'arrive', label: '도착', match: /도착|다\s*왔/, hidden: true },
   ];
+  const extraChoices: TalkChoice[] = [
+    ...(denied ? locationChoices(Platform.OS === 'web' ? 'browser' : 'settings') : []),
+    ...pending.map((i) => ({ id: `mission:${i}`, label: `${i + 1}번 미션 하기`, match: new RegExp(`${i + 1}\\s*번.*미션`) })),
+  ];
+  const travelChoices: TalkChoice[] = [...nowChoices, ...extraChoices, { id: 'arrive', label: '도착', match: /도착|다\s*왔/, hidden: true }];
   const travelQuestions: TalkChoice[] = [{ id: 'progress', label: '내 진행 어디까지?' }, { id: 'story', label: '이 장소 이야기 들려줘' }];
   const talkChoices = mission ? missionChoices(mission) : travelChoices;
+  // 화면에 보이는 칩: 미션 중에는 미션 칩 그대로. 아니면 지금 답할 칩 + [＋ 더보기] (펼치면 모두 + [‹ 접기])
+  //   글자를 적는 중(키보드가 올라옴)이면 지금 답할 칩만 남긴다 (더보기·펼친 칩은 숨김)
+  const shownChoices: TalkChoice[] = mission
+    ? talkChoices
+    : typing
+      ? nowChoices
+      : moreChips
+        ? [...travelChoices, { id: 'more:close', label: '‹ 접기' }]
+        : [...nowChoices, { id: 'more:open', label: '＋ 더보기' }];
+  const shownQuestions = !mission && moreChips && !typing ? travelQuestions : [];
   const quizMode = !!mission && mission.status === 'ready' && mission.kind === 'quiz' && !asking;
   const now = travelNow({ loading: phase.name === 'loading', reached, total, mission });
   const lastHara = [...talk.messages].reverse().find((m) => m.who === 'hara' && m.text)?.text;
@@ -611,6 +667,23 @@ export default function TravelScreen() {
       case 'retry': if (mission?.locIssue) retryLocation(); chatMission.retry(); return;
       case 'card': onFinish(); return;
       case 'arrive': onArrive(); return;
+      case 'off:replan':
+        setNotice(null);
+        void acceptReroute().then((ok) => pushTalk({ who: 'hara', text: line(ok ? 'replanOk' : 'replanFail') }));
+        return;
+      case 'off:keep': setNotice(null); keepRoute(); pushTalk({ who: 'hara', text: line('offKeep') }); return;
+      case 'wx:alt':
+        setNotice(null);
+        void ask(`날씨가 바뀌었어요 (${wxBasis}). 남은 장소 중심으로 실내 위주 길을 짜 줘`);
+        return;
+      case 'wx:keep': setNotice(null); pushTalk({ who: 'hara', text: line('wxKeep'), note: '다음 날씨 확인 때 다시 알려 드려요' }); return;
+      case 'closed:alt': {
+        setNotice(null);
+        const name = route.places[reached]?.name ?? '다음 장소';
+        void ask(`${name} 장소가 지금 일시 중단이에요. 이 장소를 빼고 남은 길을 다시 짜 줘`, routeIdList.filter((_, i) => i > reached));
+        return;
+      }
+      case 'closed:keep': setNotice(null); pushTalk({ who: 'hara', text: line('offKeep') }); return;
       case 'loc:allow': retryLocation(); return;
       case 'loc:settings': void Linking.openSettings(); return;
       case 'newroute':
@@ -623,13 +696,16 @@ export default function TravelScreen() {
     }
   };
   const onTalkChoice = (c: TalkChoice) => {
+    if (c.id === 'more:open' || c.id === 'more:close') { setMoreChips(c.id === 'more:open'); return; } // 펼치기·접기는 말로 남기지 않는다
     if (talkBusy) return;
     pushTalk({ who: 'me', text: c.label });
+    setMoreChips(false);
     handleTalk(c.id);
   };
   const onTalkQuestion = (c: TalkChoice) => {
     if (talkBusy) return;
     pushTalk({ who: 'me', text: c.label });
+    setMoreChips(false);
     if (c.id === 'progress') answerProgress(); // 앱이 아는 값으로 답한다 (서버를 부르지 않음)
     else askStory(c.label);
   };
@@ -655,7 +731,7 @@ export default function TravelScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream, paddingBottom: kb.open ? kb.inset : 0 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       {/* 머리글: 다른 화면과 같은 모양 (목업: 뒤로 · 제목+설명 · 홈). 확대 중이면 [‹ 줄이기] */}
       <ScreenHead
         title="여행 지도"
@@ -667,81 +743,34 @@ export default function TravelScreen() {
       {/* 지금 단계 한 줄: 앱이 실제로 아는 상태만 (확대 중에는 숨김) */}
       {!full ? <NowLine stage={now.stage} text={now.text} working={now.working} /> : null}
 
-      {/* 경로 이탈 팝업: 화면 전체의 가운데에 띄운다 (지도 밖). 바깥 칸은 터치를 막지 않아서 뒤의 버튼은 그대로 누를 수 있다. 미션 중에는 멈춘다 */}
-      {offRoute && !inMission ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 10, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 300, minHeight: 300, borderRadius: 28, borderWidth: 4, borderColor: COLOR.redDark, backgroundColor: '#ffe1d6', padding: 20, gap: 6, alignItems: 'center', justifyContent: 'center' }}>
-            {/* 하랑이 얼굴: 팝업 위쪽 */}
-            <Image source={require('../../assets/harangi_face_alert_v1.webp')} style={{ width: 96, height: 96, marginBottom: -8 }} resizeMode="contain" />
-            <Text style={{ color: COLOR.redDark, fontWeight: '800', fontSize: 16, lineHeight: 24, textAlign: 'center' }}>
-              경로에서 벗어났어요.{'\n'}지금 위치에서 대체 길을 볼까요?
-            </Text>
-            <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 10 }}>
-              <Pressable onPress={() => router.push({ pathname: '/reroute', params: { sit: 'off' } })} style={[smallBtn, { alignSelf: 'stretch', alignItems: 'center', backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 10 }]}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>대체 길 보기</Text>
-              </Pressable>
-              <Pressable onPress={keepRoute} style={[smallBtn, { alignSelf: 'stretch', alignItems: 'center', backgroundColor: COLOR.paper, paddingVertical: 10 }]}>
-                <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>그대로 가기</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      ) : null}
-
-      {/* 다음 장소 일시 중단 띠 (목업 travel_map_mockup_v1.html 288행 문구). [대체 길 보기]는 경로 변경 화면(휴관)으로 간다 */}
-      {nextPaused && !full && !inMission ? (
+      {/* 다음 장소 일시 중단 띠 (목업 travel_map_mockup_v1.html 288행 문구). 어떻게 할지는 아래 하랑이 대화에서 고른다 (설계 v3) */}
+      {nextPaused && !full && !inMission && !typing ? (
         <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
-            {`${reached + 1}번 장소는 일시 중단 중이에요. 여행을 이어 가려면 대체 길을 확인해요.`}
+            {`${reached + 1}번 장소는 일시 중단 중이에요. 어떻게 할지 하랑이와 정해요.`}
           </Text>
-          <Pressable onPress={() => router.push({ pathname: '/reroute', params: { sit: 'closed' } })} accessibilityRole="button"
-            style={[smallBtn, { backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 7, paddingHorizontal: 10 }]}>
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>대체 길 보기</Text>
-          </Pressable>
         </View>
       ) : null}
 
-      {/* 날씨 변경 알림창 (목업 "코스 변경 알림창"): 처음 알아챘을 때와 재평가 때 띄운다. 목업의 "하랑이가 대체 길을 준비했어요"는
-          대체 길 서버 기능이 아직 없어서 쓰지 않고, [경로 변경 보기]로 경로 변경 화면(S-07)에 보낸다 [임시 문구] */}
-      {wxPopup && wxWorse && !offRoute && !inMission ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(43,24,20,0.35)' }}>
-          <View style={{ width: 310, ...pxBox(COLOR.paper, COLOR.ink), padding: 18, gap: 8 }}>
-            <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 17 }}>날씨가 바뀌었어요</Text>
-            <Text style={{ color: COLOR.ink, fontSize: 14, lineHeight: 21 }}>날씨가 바뀌어서 길을 다시 고를 수 있어요. 길을 바꾸기 전까지 지금 길은 그대로예요.</Text>
-            <Text style={{ color: COLOR.muted, fontSize: 12 }}>{`사유: 날씨 변경 · ${wxBasis}`}</Text>
-            <View style={{ gap: 8, marginTop: 6 }}>
-              <Pressable onPress={openWxReroute} accessibilityRole="button" style={[smallBtn, { alignItems: 'center', backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 11 }]}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>경로 변경 보기</Text>
-              </Pressable>
-              <Pressable onPress={holdWx} accessibilityRole="button" style={[smallBtn, { alignItems: 'center', paddingVertical: 11 }]}>
-                <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>나중에 하기 (보류)</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      ) : null}
-
-      {/* 날씨 변경 띠 (목업 "날씨 변경 · 경로 변경 알림 띠"): 지금 모드가 길을 받을 때보다 나쁘면 계속 보인다 */}
-      {wxWorse && !full && !inMission ? (
+      {/* 날씨 변경 띠 (목업 "날씨 변경 · 경로 변경 알림 띠"): 지금 모드가 길을 받을 때보다 나쁘면 계속 보인다. 기준 시각을 함께 적는다.
+          길을 바꿀지는 하랑이 대화에서 고른다 (설계 v3) */}
+      {wxWorse && !full && !inMission && !typing ? (
         <View style={{ marginHorizontal: 16, marginTop: 10, ...pxBox('#ffe1d6', COLOR.redDark), paddingVertical: 8, paddingHorizontal: 12, gap: 10, flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ flex: 1, color: COLOR.redDark, fontWeight: '800', fontSize: 13, lineHeight: 18 }}>
-            {`날씨가 바뀌어서 길을 다시 고를 수 있어요. (${wxBasis})`}
+            {`날씨가 바뀌었어요. 길은 바꾸기 전까지 그대로예요. (${wxBasis})`}
           </Text>
-          <Pressable onPress={openWxReroute} accessibilityRole="button"
-            style={[smallBtn, { backgroundColor: COLOR.red, borderColor: COLOR.redDark, paddingVertical: 7, paddingHorizontal: 10 }]}>
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>경로 변경 보기</Text>
-          </Pressable>
         </View>
       ) : null}
 
-      {/* 지도 영역 (확대하면 남는 공간을 모두 쓴다). 화면이 낮으면 줄어든다(최소 150). 미션 중에는 접는다 (지도를 다시 만들지 않게 숨기기만) */}
+      {/* 지도 영역 (확대하면 남는 공간을 모두 쓴다). 화면이 낮거나 대화가 열리면 줄어든다(최소 150). 미션 중에는 접는다 (지도를 다시 만들지 않게 숨기기만) */}
       <View
         style={[
           { overflow: 'hidden', backgroundColor: COLOR.cream2 },
           full
             ? { flex: 1 }
-            : { flexBasis: 270, flexShrink: 1, minHeight: 150, marginHorizontal: 16, marginTop: 10, ...pxBox(COLOR.cream2) },
-          inMission && { display: 'none' },
+            // 대화가 열리면 지도를 낮춰 대화 목록이 보이게 한다 (하랑이가 이탈·날씨·휴관을 물을 때 말이 가려지지 않게)
+            : { flexBasis: talkOpen ? 150 : 270, flexShrink: 1, minHeight: 150, marginHorizontal: 16, marginTop: 10, ...pxBox(COLOR.cream2) },
+          (inMission || typing) && { display: 'none' },
         ]}
       >
         {phase.name === 'loading' ? (
@@ -816,7 +845,7 @@ export default function TravelScreen() {
             {/* 지도 왼쪽 아래 버튼 두 개는 한 칸에 위아래로 쌓는다. 글자를 키워도 버튼끼리 겹치지 않는다 */}
             <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 5, gap: 8, alignItems: 'flex-start' }}>
               <Pressable
-                onPress={acceptReroute}
+                onPress={() => void acceptReroute()}
                 accessibilityLabel="지금 위치에서 다시 길 찾기"
                 style={{ ...pxBox(COLOR.paper), paddingVertical: 5, paddingHorizontal: 8 }}
               >
@@ -846,9 +875,10 @@ export default function TravelScreen() {
         <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 0, gap: 8, overflow: 'hidden' }}>
           {rerouting ? <ActivityIndicator color={COLOR.red} /> : null}
 
-          {ready && !inMission ? (
+          {ready && !inMission && !typing ? (
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              {/* 글자를 키워 한 줄에 안 들어가면 도착 버튼이 다음 줄로 내려간다 (flexWrap) */}
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', color: COLOR.ink }}>이동 방법</Text>
                 {(['walk', 'transit'] as const).map((m) => (
                   <Pressable key={m} onPress={() => switchMode(m)} accessibilityRole="button" accessibilityState={{ selected: mode === m }}
@@ -856,6 +886,18 @@ export default function TravelScreen() {
                     <Text style={{ color: mode === m ? '#fff' : COLOR.ink, fontWeight: '800', fontSize: 13 }}>{m === 'walk' ? '도보' : '대중교통'}</Text>
                   </Pressable>
                 ))}
+                {/* 도착 확인: 아래 큰 버튼 대신 이 줄 오른쪽 끝에 작게 둔다. 도착은 보통 자동으로 잡히고, 이 버튼은 보조다 */}
+                <Pressable
+                  onPress={reached >= total ? onFinish : onArrive}
+                  disabled={nextPaused}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: nextPaused }}
+                  style={[smallBtn, { marginLeft: 'auto', backgroundColor: BTN_RED, borderColor: COLOR.redDark }, nextPaused && { opacity: 0.45 }]}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>
+                    {reached >= total ? '완주 한 장 보기' : `도착 확인 · ${reached + 1}번`}
+                  </Text>
+                </Pressable>
               </View>
             </View>
           ) : null}
@@ -893,10 +935,11 @@ export default function TravelScreen() {
         )
       ) : null}
 
-      {/* 하단 도크: 도착 확인 (기본·확대 공통). 미션 중에는 버튼을 숨기고 대화 칩·입력칸만 둔다 */}
+      {/* 하단 도크: 대화 칩·입력칸 또는 남은 거리 안내. 큰 도착 버튼은 지도를 확대했을 때만 둔다
+          (기본 화면에서는 이동 방법 줄 오른쪽의 작은 버튼을 쓴다. 확대하면 그 줄이 숨는다) */}
       {ready || talkOpen ? (
         <View style={{ backgroundColor: COLOR.cream, paddingHorizontal: talkOpen ? 0 : 14, paddingTop: 8, paddingBottom: talkOpen ? 0 : 10 }}>
-          {ready && !inMission ? (
+          {ready && !inMission && !typing && full ? (
           <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: talkOpen ? 14 : 0, marginBottom: talkOpen ? 6 : 0 }}>
             {/* 큰 버튼: 도착 확인 → (모두 도착하면) 완주 한 장 */}
             <Pressable
@@ -913,8 +956,8 @@ export default function TravelScreen() {
           ) : null}
           {talkOpen ? (
             <TalkControls
-              choices={talkChoices}
-              questions={mission ? [] : travelQuestions}
+              choices={shownChoices}
+              questions={shownQuestions}
               busy={talkBusy || mission?.status === 'checking'}
               mode={quizMode ? 'quiz' : 'free'}
               onChoice={onTalkChoice}

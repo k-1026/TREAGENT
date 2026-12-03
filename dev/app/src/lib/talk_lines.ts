@@ -7,7 +7,8 @@ export type LineKey =
   | 'hello' | 'friends' | 'teamMade' | 'joined' | 'codeAsk' | 'joinedMe' | 'hostPicked' | 'teamChosen'
   | 'teamStart' | 'lobby' | 'notHost' | 'themeAgain' | 'who' | 'search' | 'found' | 'noMore' | 'none' | 'heading'
   | 'prep' | 'stamped' | 'later' | 'progress' | 'done' | 'cardBack' | 'aiRoute'
-  | 'startAsk' | 'startSet' | 'startFail' | 'startOther' | 'cardSay';
+  | 'startAsk' | 'startSet' | 'startFail' | 'startOther' | 'cardSay'
+  | 'placeAsk' | 'placeDone' | 'offAsk' | 'offKeep' | 'wxAsk' | 'wxKeep' | 'closedAsk' | 'replanOk' | 'replanFail';
 
 export type LineVars = { theme?: string; companion?: string; name?: string; count?: number; place?: string; content?: string };
 
@@ -45,6 +46,17 @@ export const LINES: Record<LineKey, (v: LineVars) => readonly [string, string]> 
   startSet: (v) => [`${v.place} 기준으로 볼게요!`, `좋아요, ${v.place}에서 시작해요!`],
   startFail: () => ['위치를 못 읽었어요. 구·군으로 골라도 괜찮아요.', '앗, 위치가 안 잡혀요. 동네를 골라 줄래요?'],
   startOther: () => ['지금은 중구 길만 안내해요. 다른 동네는 준비 중이에요.', '다른 동네 길은 아직 준비 중이에요. 중구에서 걸어 볼까요?'],
+  // v3에서 더함 (창작, 팀 승인 전): 다른 화면에서 시작 위치만 바꾸러 왔을 때 (/today?only=place)
+  placeAsk: (v) => [`지금은 ${v.place} 기준이에요. 어디서 시작할까요?`, `시작 위치가 ${v.place}로 되어 있어요. 바꿀까요?`],
+  placeDone: (v) => [`${v.place}로 정했어요! 돌아갈까요, 바로 길을 볼까요?`, `시작 위치를 ${v.place}로 바꿨어요. 이대로 길도 골라 볼래요?`],
+  // v3에서 더함 (창작, 팀 승인 전): 여행 중 생기는 일을 여행 지도 대화 칸에서 알린다. 길은 사용자가 고를 때만 바꾼다.
+  offAsk: () => ['어, 길에서 조금 벗어난 것 같아요. 여기서 다시 길을 찾아볼까요?', '앗, 원래 길이랑 멀어졌어요. 지금 자리에서 길을 다시 짜 볼까요?'],
+  offKeep: () => ['알았어요, 원래 길로 같이 가요!', '좋아요, 원래 길 그대로 안내할게요.'],
+  wxAsk: (v) => [`${v.content} 다른 길로 바꿔 볼까요?`, `${v.content} 실내 쪽 길도 찾아볼 수 있어요.`],
+  wxKeep: () => ['알았어요, 지금 길 그대로 가요. 무리하지 말고요!', '좋아요, 이대로 가요. 쉬고 싶으면 말해 줘요.'],
+  closedAsk: (v) => [`지금 ${v.place} 문이 닫혀 있대요. 빼고 다시 길을 짜 볼까요?`, `앗, ${v.place} 쪽은 오늘 쉬는 날이래요. 다른 곳으로 바꿔 볼까요?`],
+  replanOk: () => ['새 길을 짰어요! 지도에 바로 그렸어요.', '다시 골랐어요! 이 길로 가 봐요.'],
+  replanFail: () => ['지금은 새 길을 못 짰어요. 원래 길로 갈까요?', '앗, 길을 다시 짜지 못했어요. 조금 뒤에 다시 해 봐요.'],
 };
 
 // 지금 쓰는 문장 (A안 임시값)

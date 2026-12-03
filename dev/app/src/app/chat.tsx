@@ -18,6 +18,7 @@ import { PixelSprite } from '../components/pixel_book';
 import { ScreenHead } from '../components/screen_head';
 import { COLOR } from '../lib/theme';
 import { askHarangi } from '../lib/agents_api';
+import { useKeyboardInset } from '../lib/use_keyboard_inset';
 
 type Message = { id: number; who: 'me' | 'hara'; text: string; source?: string };
 
@@ -54,6 +55,9 @@ export default function ChatScreen() {
     setMessages((m) => [...m, { id: nextId.current++, who: 'hara', text: reply, ...(source ? { source } : {}) }]);
   }
 
+  // 키보드: 앱은 키보드 높이만큼 올리고, 웹은 가려진 높이만큼 아래 여백을 준다 (lib/use_keyboard_inset.ts)
+  const kb = useKeyboardInset();
+
   function send() {
     const t = input.trim();
     if (!t) return;
@@ -62,7 +66,7 @@ export default function ChatScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.safe, { paddingBottom: kb.open ? kb.inset : 0 }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <ScreenHead
         title="하랑이와 대화하기"
         sub="궁금한 걸 물어보세요"

@@ -45,7 +45,7 @@ export default function CourseScreen() {
     setAttempt((a) => a + 1);
   };
 
-  // 위치를 아직 안 정했으면 위치 화면으로 보낸다. 모든 길·오늘의 길과 같은 방식 (#317)
+  // 위치를 아직 안 정했으면 하랑이 대화(/today?only=place)에서 정하게 한다. 모든 길·오늘의 길과 같은 방식 (#317)
   if (!place) {
     return (
       <View style={styles.safe}>
@@ -54,7 +54,7 @@ export default function CourseScreen() {
           <View style={[pxBox(), styles.card]}>
             <Text style={styles.big}>위치를 먼저 정해 주세요</Text>
           </View>
-          <Pressable onPress={() => router.replace('/location')} style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}>
+          <Pressable onPress={() => router.push({ pathname: '/today', params: { only: 'place' } })} style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}>
             <Text style={styles.btnText}>위치 정하러 가기</Text>
           </Pressable>
         </View>
