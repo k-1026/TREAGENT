@@ -13,6 +13,7 @@ import { autoFinishGame, dropGame, hintGame, isStuck, isWon, newGame, tapGame } 
 export type SolitaireState = { game: Game | null; paused: boolean; seconds: number; laugh: boolean; rec: Rec };
 export type SolitairePlayAction =
   | { type: 'start'; mode: Mode; option: number; seed: number }
+  | { type: 'load'; game: Game } // 개발 확인용 (demo_win.ts). 기록하지 않는다
   | { type: 'tap'; pile: number; index: number; t: number }
   | { type: 'drop'; from: Sel; to: number; t: number }
   | { type: 'hint'; t: number }
@@ -45,6 +46,7 @@ export function solitaireReducer(s: SolitaireState, a: SolitairePlayAction): Sol
     return { ...SOLITAIRE_EMPTY, game: value, rec: { rs, log: null } };
   }
   if (a.type === 'choose') return SOLITAIRE_EMPTY;
+  if (a.type === 'load') return { ...SOLITAIRE_EMPTY, game: a.game, rec: newRec(0) };
   if (a.type === 'endLaugh') return s.laugh ? { ...s, laugh: false } : s;
   if (!s.game) return s;
   // 막혔을 때도 되돌리기는 된다
