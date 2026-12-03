@@ -2,6 +2,7 @@
 // 실패하면 오류 종류·HTTP 상태·서버 오류 이름·메시지만 콘솔에 남긴다 (debug_log.ts).
 import { logApiError } from './debug_log';
 import { supabase } from './supabase';
+import type { RoomItem } from '../room3d/protocol';
 
 // EXPO_PUBLIC_ 값은 반드시 이렇게 점(.)으로 직접 읽어야 앱에 들어간다 (공식 문서).
 const SERVER_URL = process.env.EXPO_PUBLIC_SERVER_URL;
@@ -238,6 +239,18 @@ export function getProfile(accessToken: string) {
 // 프로필 저장. 닉네임이 겹치면 NICKNAME_TAKEN, 이미 정한 닉네임을 바꾸려 하면 NICKNAME_LOCKED
 export function saveProfile(accessToken: string, p: { nickname: string | null; ageGroup: AgeGroup }) {
   return request<ProfileData>('/profile', { method: 'PUT', headers: authHeaders(accessToken), body: JSON.stringify(p) });
+}
+
+// ---- 집 3D 방 꾸미기 배치 ----
+// 좌표 x, z는 방 안 좌표(-3~3)이고 사용자의 지리 좌표와 관련 없다. 로그인 세션의 토큰을 자동으로 붙인다.
+// 내 방 배치. 저장한 적 없으면 items가 null (앱은 기본 배치를 쓴다)
+export function getRoom() {
+  return request<{ items: RoomItem[] | null }>('/room');
+}
+
+// 방 배치 저장 (통째로 바꾼다). 규칙에 맞지 않으면 INVALID
+export function saveRoom(items: RoomItem[]) {
+  return request<{ items: RoomItem[] }>('/room', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
 }
 
 // 회원 탈퇴 (POST /account/delete). 지울 계정은 서버가 로그인 토큰에서 정한다.

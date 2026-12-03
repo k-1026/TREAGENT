@@ -12,6 +12,8 @@ import { createPgAccountStore } from './account/account_store.js';
 import { createPasswordLoginFromEnv } from './account/password_login.js';
 import { createPgPartyStore } from './party/party_store.js';
 import { createPgProfileStore } from './profile/profile_store.js';
+import { createRoomRouter } from './routes/room.js';
+import { createPgRoomStore } from './room/room_store.js';
 import { createTokenVerifierFromEnv } from './auth/verify_token.js';
 import { createRequireLogin } from './auth/require_login.js';
 import { createComposeRoute } from './ai/compose_route.js';
@@ -110,6 +112,7 @@ export function createApp({
   harangiLine,
   partyStore,
   profileStore,
+  roomStore,
   accountStore,
   tokenVerifier,
   passwordLogin,
@@ -137,6 +140,7 @@ export function createApp({
   // 일행 저장소와 Supabase 로그인 확인. SUPABASE_URL 등이 .env에 없으면 tokenVerifier가 null이라 일행 API는 503으로 답한다.
   partyStore ??= createPgPartyStore({ query });
   profileStore ??= createPgProfileStore({ query });
+  roomStore ??= createPgRoomStore({ query });
   accountStore ??= createPgAccountStore({ query });
   // 지휘자(tool calling): AGENT_TALK=on일 때만 /agents/talk를 연다 (기본 꺼짐). 키가 없으면 켜도 "꺼짐"으로 답한다.
   const orchestrator =
@@ -175,9 +179,12 @@ export function createApp({
   // 아이디 로그인은 CAPTCHA 값(약 2천 글자)이 함께 올 수 있어서 8KB까지 받는다.
   const smallJson = express.json({ limit: '1kb' });
   const loginJson = express.json({ limit: '8kb' });
+  // 방 꾸미기 배치는 물건 12개면 1KB에 가까워서 /room만 2KB까지 받는다.
+  const roomJson = express.json({ limit: '2kb' });
   app.use((req, res, next) => {
     if (req.path.startsWith('/agents')) return next();
     if (req.path === '/games/finish') return next(); // 한 수 목록이 길어서 라우터 안에서 512KB까지 따로 읽는다
+    if (req.path === '/room') return roomJson(req, res, next);
     return (req.path === '/account/login' ? loginJson : smallJson)(req, res, next);
   });
 
@@ -210,6 +217,7 @@ export function createApp({
     createPartiesRouter({ store: partyStore, verifier: tokenVerifier, weatherService, placeLoader, composeRoute, harangiLine, profileStore, now }),
   );
   app.use('/profile', createProfileRouter({ store: profileStore, verifier: tokenVerifier, now }));
+  app.use('/room', requireLogin, createRoomRouter({ store: roomStore }));
   app.use('/courses', requireLogin, createCoursesRouter({ weatherService, placeLoader, courseLoader, now }));
   // 하루 요청 상한: AGENT_DAILY_MAX를 넣었을 때만 켠다 (기본 상한 없음, 사용자 결정 2026-12-01).
   const dailyMax = dailyMaxFromEnv();
