@@ -19,6 +19,7 @@ import { ScreenHead } from '../components/screen_head';
 import { COLOR } from '../lib/theme';
 import { askHarangi } from '../lib/agents_api';
 import { useKeyboardInset } from '../lib/use_keyboard_inset';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Message = { id: number; who: 'me' | 'hara'; text: string; source?: string };
 
@@ -57,6 +58,7 @@ export default function ChatScreen() {
 
   // 키보드: 앱은 키보드 높이만큼 올리고, 웹은 가려진 높이만큼 아래 여백을 준다 (lib/use_keyboard_inset.ts)
   const kb = useKeyboardInset();
+  const insets = useSafeAreaInsets(); // 폰의 시스템 네비게이션 바 높이 (없는 폰은 0에 가깝다)
 
   function send() {
     const t = input.trim();
@@ -66,7 +68,7 @@ export default function ChatScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={[styles.safe, { paddingBottom: kb.open ? kb.inset : 0 }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+    <KeyboardAvoidingView style={[styles.safe, { paddingBottom: kb.open ? kb.inset : insets.bottom }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHead
         title="하랑이와 대화하기"
         sub="궁금한 걸 물어보세요"

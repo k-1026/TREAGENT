@@ -29,6 +29,7 @@ import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 import type { MapState } from '../lib/tmap_html';
 import { useToday } from '../lib/today_context';
 import { useKeyboardInset } from '../lib/use_keyboard_inset';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveLocation } from '../lib/use_live_location';
 import { buildTrack, distM, LatLng, nextStep, passedPath, pointAt, project, remainingPath, turnMark } from '../lib/walk_nav';
 
@@ -189,6 +190,7 @@ export default function TravelScreen() {
   const talk = useTripTalk();
   // 키보드: 앱은 키보드 높이만큼 올리고, 웹은 가려진 높이만큼 아래 여백을 준다 (lib/use_keyboard_inset.ts)
   const kb = useKeyboardInset();
+  const insets = useSafeAreaInsets(); // 폰의 시스템 네비게이션 바 높이 (없는 폰은 0에 가깝다)
   const [moreChips, setMoreChips] = useState(false); // [＋ 더보기]를 펼쳤는가
   const { ensure: ensureTalk, push: pushTalk, once: talkOnce, setOpen: setTalkOpen, takeOpenRequest } = talk;
   const mission = talk.mission;
@@ -596,16 +598,15 @@ export default function TravelScreen() {
   const travelChoices: TalkChoice[] = [...nowChoices, ...extraChoices, { id: 'arrive', label: '도착', match: /도착|다\s*왔/, hidden: true }];
   const travelQuestions: TalkChoice[] = [{ id: 'progress', label: '내 진행 어디까지?' }, { id: 'story', label: '이 장소 이야기 들려줘' }];
   const talkChoices = mission ? missionChoices(mission) : travelChoices;
-  // 화면에 보이는 칩: 미션 중에는 미션 칩 그대로. 아니면 지금 답할 칩 + [＋ 더보기] (펼치면 모두 + [‹ 접기])
-  //   글자를 적는 중(키보드가 올라옴)이면 지금 답할 칩만 남긴다 (더보기·펼친 칩은 숨김)
+  // 화면에 보이는 칩: 미션 중에는 미션 칩 그대로. 아니면 지금 답할 칩(하랑이가 방금 물은 것 등)만. 없으면 칩 줄 자체가 없다.
+  //   예시 질문과 나머지 칩은 입력칸 왼쪽 [⋯](더보기)을 눌렀을 때만 펼친다 (펼치면 모두 + [‹ 접기]).
+  //   글자를 적으려고 하면(입력칸을 누르거나 글자가 있으면) TalkControls가 칩 줄을 숨긴다.
   const shownChoices: TalkChoice[] = mission
     ? talkChoices
-    : typing
-      ? nowChoices
-      : moreChips
-        ? [...travelChoices, { id: 'more:close', label: '‹ 접기' }]
-        : [...nowChoices, { id: 'more:open', label: '＋ 더보기' }];
-  const shownQuestions = !mission && moreChips && !typing ? travelQuestions : [];
+    : moreChips
+      ? [...travelChoices, { id: 'more:close', label: '‹ 접기' }]
+      : nowChoices;
+  const shownQuestions = !mission && moreChips ? travelQuestions : [];
   const quizMode = !!mission && mission.status === 'ready' && mission.kind === 'quiz' && !asking;
   const now = travelNow({ loading: phase.name === 'loading', reached, total, mission });
   const lastHara = [...talk.messages].reverse().find((m) => m.who === 'hara' && m.text)?.text;
@@ -731,7 +732,7 @@ export default function TravelScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream, paddingBottom: kb.open ? kb.inset : 0 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream, paddingBottom: kb.open ? kb.inset : insets.bottom }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* 머리글: 다른 화면과 같은 모양 (목업: 뒤로 · 제목+설명 · 홈). 확대 중이면 [‹ 줄이기] */}
       <ScreenHead
         title="여행 지도"
@@ -762,6 +763,19 @@ export default function TravelScreen() {
         </View>
       ) : null}
 
+      {/* 대화 중에는 지도를 접고 이 막대만 둔다. 누르면 대화를 닫고 지도·장소 목록으로 돌아간다 (미션 중에는 미션을 끝내야 닫힌다) */}
+      {talkOpen && !inMission ? (
+        <Pressable
+          onPress={() => setTalkOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="지도 보기"
+          style={({ pressed }) => [{ marginHorizontal: 16, marginTop: 8, ...pxBox(COLOR.paper), paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' }, pressed && { opacity: 0.85 }]}
+        >
+          <Text style={{ flex: 1, color: COLOR.ink, fontWeight: '800', fontSize: 13 }}>지도 보기</Text>
+          <Text style={{ color: COLOR.muted, fontWeight: '800', fontSize: 13 }}>▾</Text>
+        </Pressable>
+      ) : null}
+
       {/* 지도 영역 (확대하면 남는 공간을 모두 쓴다). 화면이 낮거나 대화가 열리면 줄어든다(최소 150). 미션 중에는 접는다 (지도를 다시 만들지 않게 숨기기만) */}
       <View
         style={[
@@ -770,7 +784,8 @@ export default function TravelScreen() {
             ? { flex: 1 }
             // 대화가 열리면 지도를 낮춰 대화 목록이 보이게 한다 (하랑이가 이탈·날씨·휴관을 물을 때 말이 가려지지 않게)
             : { flexBasis: talkOpen ? 150 : 270, flexShrink: 1, minHeight: 150, marginHorizontal: 16, marginTop: 10, ...pxBox(COLOR.cream2) },
-          (inMission || typing) && { display: 'none' },
+          // 대화가 열리면(미션 중 포함) 지도를 접고, 위의 [지도 보기] 막대로 다시 연다
+          (inMission || typing || talkOpen) && { display: 'none' },
         ]}
       >
         {phase.name === 'loading' ? (
@@ -926,14 +941,8 @@ export default function TravelScreen() {
         </View>
       ) : null}
 
-      {/* 대화 막대: 닫혀 있으면 하랑이 마지막 말 · 대화 열기, 열려 있으면 장소 목록 보기 (미션 중·확대 중에는 없음) */}
-      {!full && !inMission ? (
-        talkOpen ? (
-          <TalkBar lastText="장소 목록 보기" label="▾" onOpen={() => setTalkOpen(false)} />
-        ) : (
-          <TalkBar lastText={lastHara} onOpen={() => setTalkOpen(true)} />
-        )
-      ) : null}
+      {/* 대화 막대: 닫혀 있을 때만 하랑이 마지막 말 · 대화 열기 (열려 있으면 위의 [지도 보기] 막대가 닫기를 맡는다. 미션 중·확대 중에는 없음) */}
+      {!full && !inMission && !talkOpen ? <TalkBar lastText={lastHara} onOpen={() => setTalkOpen(true)} /> : null}
 
       {/* 하단 도크: 대화 칩·입력칸 또는 남은 거리 안내. 큰 도착 버튼은 지도를 확대했을 때만 둔다
           (기본 화면에서는 이동 방법 줄 오른쪽의 작은 버튼을 쓴다. 확대하면 그 줄이 숨는다) */}
@@ -963,6 +972,7 @@ export default function TravelScreen() {
               onChoice={onTalkChoice}
               onQuestion={onTalkQuestion}
               onSubmit={onTalkSubmit}
+              onMore={mission ? undefined : () => setMoreChips((v) => !v)}
             />
           ) : (
           <Text style={{ fontSize: 12, color: COLOR.muted, marginTop: 6, minHeight: 16 }}>

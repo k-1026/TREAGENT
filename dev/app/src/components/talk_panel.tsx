@@ -162,6 +162,7 @@ export function TalkControls({
   onQuestion,
   onSubmit,
   disabled,
+  onMore,
 }: {
   title?: string;
   choices: readonly TalkChoice[];
@@ -172,8 +173,12 @@ export function TalkControls({
   onQuestion?: (c: TalkChoice) => void;
   onSubmit: (text: string) => void;
   disabled?: boolean; // 칩과 입력을 모두 막는다 (예: 프로필을 읽기 전)
+  onMore?: () => void; // 있으면 입력칸 왼쪽에 [⋯](예시 질문 더보기) 버튼을 둔다
 }) {
   const [input, setInput] = useState('');
+  const [focused, setFocused] = useState(false);
+  // 글자를 적으려고 하면(입력칸을 눌렀거나 글자가 있으면) 칩 줄과 [⋯]을 숨겨 입력에 집중하게 한다
+  const quiet = focused || input.length > 0;
   const locked = busy || !!disabled;
   const shown = choices.filter((c) => !c.hidden);
   const send = () => {
@@ -184,7 +189,7 @@ export function TalkControls({
   };
   return (
     <View>
-      {shown.length > 0 || questions.length > 0 ? (
+      {!quiet && (shown.length > 0 || questions.length > 0) ? (
         <View style={styles.chips}>
           {shown.length > 0 ? (
             <View style={styles.chipRow}>
@@ -220,9 +225,22 @@ export function TalkControls({
         </View>
       ) : null}
       <View style={styles.inputBar}>
+        {onMore && !quiet ? (
+          <Pressable
+            onPress={onMore}
+            disabled={locked}
+            accessibilityRole="button"
+            accessibilityLabel="예시 질문 더보기"
+            style={({ pressed }) => [styles.send, { backgroundColor: COLOR.paper }, locked && { opacity: 0.6 }, pressed && styles.pressed]}
+          >
+            <Text style={{ fontSize: 18, fontWeight: '800', color: COLOR.ink }}>⋯</Text>
+          </Pressable>
+        ) : null}
         <TextInput
           value={input}
           onChangeText={setInput}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onSubmitEditing={send}
           editable={!disabled}
           placeholder={busy ? '하랑이가 생각 중이에요…' : PLACEHOLDER[mode]}
