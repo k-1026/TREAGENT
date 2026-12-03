@@ -256,6 +256,9 @@ export function createApp({
       ruleStatus: createRuleStatus({ weatherService }),
       // 전체 흐름 점검(E2E) 결과 폴더 (scripts/e2e_full_flow.mjs의 --out과 같아야 한다)
       e2eDir: process.env.E2E_RESULTS_DIR || 'e2e_results',
+      // 하네스(전체 점검) 결과 폴더 (scripts/harness.mjs의 --out과 같아야 한다)와 ralph-loop 상태 파일 (저장소 맨 위 .claude/)
+      harnessDir: process.env.HARNESS_RESULTS_DIR || 'harness_results',
+      ralphStateFile: process.env.RALPH_STATE_FILE || '../../.claude/ralph-loop.local.md',
       ai: {
         pool: aiPool,
         placeDb: agents.placeDb,

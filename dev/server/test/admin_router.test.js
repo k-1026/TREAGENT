@@ -16,12 +16,12 @@ import { createPresence } from '../src/admin/presence.js';
 const LIMITS = { maxLlmCalls: 8, deadlineMs: 5000, llmTimeoutMs: 30, maxLoopAttempts: 2, dailyMax: 30 };
 const PRESENCE_CFG = { windowMs: 60_000, recentMs: 600_000, maxUsers: 50 };
 
-async function start({ auth = createAdminAuth({}), guard = createAdminGuard({ auth, devOpen: true }), delayMs = 0, innerStore, e2eDir = null, presence = createPresence({ secret: 'test-secret', config: PRESENCE_CFG }) } = {}) {
+async function start({ auth = createAdminAuth({}), guard = createAdminGuard({ auth, devOpen: true }), delayMs = 0, innerStore, e2eDir = null, harnessDir = null, ralphStateFile = null, presence = createPresence({ secret: 'test-secret', config: PRESENCE_CFG }) } = {}) {
   const inner = innerStore ?? createMemoryRunStore();
   const loggedStore = createLoggedStore(inner);
   const recorder = createRecorder({ store: loggedStore });
   const app = express();
-  app.use('/admin', createAdminRouter({ guard, auth, reader: createMemoryRunReader(inner), recorder, loggedStore, storeKind: 'memory', limits: LIMITS, presence, presenceConfig: PRESENCE_CFG, delayMs, e2eDir }));
+  app.use('/admin', createAdminRouter({ guard, auth, reader: createMemoryRunReader(inner), recorder, loggedStore, storeKind: 'memory', limits: LIMITS, presence, presenceConfig: PRESENCE_CFG, delayMs, e2eDir, harnessDir, ralphStateFile }));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/admin`;
@@ -408,5 +408,31 @@ test('E2E 점검: /api/e2e는 결과 폴더의 세트를 단계별로 모아 돌
     assert.equal((await closed.get('/api/e2e')).status, 503);
   } finally {
     await closed.close();
+  }
+});
+
+test('하네스: /api/harness는 실행 기록과 ralph-loop 상태를 돌려준다 (폴더가 없으면 빈 결과)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'harness-router-'));
+  writeFileSync(join(dir, '2026-12-03T00_x.json'), JSON.stringify({ runId: 'x', startedAt: 'a', endedAt: 'b', ms: 5, allPass: true, checks: [{ id: 'unit', result: 'pass', ms: 5 }] }));
+  const ralph = join(dir, 'ralph.md');
+  writeFileSync(ralph, ['---', 'active: true', 'iteration: 3', 'max_iterations: 5', 'completion_promise: "HARNESS GREEN"', '---', '프롬프트'].join('\n'));
+  const s = await start({ harnessDir: dir, ralphStateFile: ralph });
+  try {
+    const r = await s.get('/api/harness');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.runs.map((x) => x.runId), ['x']);
+    assert.equal(r.body.allPassRuns, 1);
+    assert.equal(r.body.ralph.iteration, 3);
+    assert.equal(r.body.checks.length, 6);
+  } finally {
+    await s.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const empty = await start();
+  try {
+    const r = await empty.get('/api/harness');
+    assert.deepEqual([r.body.total, r.body.ralph, r.body.live], [0, null, null]);
+  } finally {
+    await empty.close();
   }
 });
