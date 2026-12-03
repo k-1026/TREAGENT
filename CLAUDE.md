@@ -144,3 +144,17 @@ Claude Code가 이 저장소에서 작업할 때 따르는 규칙입니다.
 
 - 모든 노트 맨 아래에 `## 출처` 목록을 둡니다. 사실 근거 파일 위치나 URL을 적습니다.
 - 팀 구조 대응: 리서치 노트는 `research/`, 수집물과 메타데이터는 `archive/`(archive 역할), 인벤토리는 `archive/inventory/`, 브랜드는 `brand/`, 스토리보드는 `storyboard/`.
+
+## Agent skills
+
+### Issue tracker
+
+이슈는 GitHub Issues(`k-1026/TREAGENT`)에서 관리합니다. 자동으로 만들지 않고, 사용자가 요청할 때만 만듭니다. `docs/agents/issue-tracker.md`를 따릅니다.
+
+### Triage labels
+
+기본 라벨 5개(`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`)를 씁니다. `docs/agents/triage-labels.md`를 따릅니다.
+
+### Domain docs
+
+single-context 구성입니다 (루트 `GLOSSARY.md`, `docs/adr/`). `docs/agents/domain.md`를 따릅니다.
