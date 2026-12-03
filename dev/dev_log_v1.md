@@ -2,8 +2,8 @@
 
 대프리카 히든 퀘스트(가칭) 저장소에서 한 작업을 날짜순으로 정리한 기록입니다. 개발뿐 아니라 리서치·기획·브랜드·발표 작업도 포함합니다.
 
-- 기간: 2026-11-03 ~ 2026-12-02 (한국 시간)
-- 기준: 2026-12-02 조회, `origin/dev` `9e0ffa5` (이 로그를 올리는 PR은 제외)
+- 기간: 2026-11-03 ~ 2026-12-03 (한국 시간)
+- 기준: 2026-12-03 조회, `origin/dev` `1f31896` (이 로그를 올리는 PR은 제외)
 - PR별 변경 내용: [dev_log_detail_v1.md](dev_log_detail_v1.md)
 - 병합·커밋 기록입니다. 기능이 동작한다는 확인이 아닙니다.
 
@@ -11,17 +11,17 @@
 
 | 항목 | 값 |
 |---|---|
-| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 494 |
-| 커밋 (`origin/dev`) | 420 |
-| PR | 340 (병합 332, 열림 1, 닫힘 7) |
-| 병합 PR 중 자동 승격(`dev → main`) | 12 |
+| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 565 |
+| 커밋 (`origin/dev`) | 478 |
+| PR | 394 (병합 384, 열림 2, 닫힘 8) |
+| 병합 PR 중 자동 승격(`dev → main`) | 14 |
 
 | 담당 | GitHub 계정 | 병합 PR |
 |---|---|---|
-| 소형 | `lovechoi527` | 132 |
-| 소정 | `so-jung0729` | 113 |
-| 민지 | `pmj1124` | 75 |
-| 자동 | `app/github-actions` | 12 |
+| 소형 | `lovechoi527` | 148 |
+| 소정 | `so-jung0729` | 135 |
+| 민지 | `pmj1124` | 87 |
+| 자동 | `app/github-actions` | 14 |
 
 - 담당은 PR을 연 계정 기준입니다. 실제 작업 분담과 다를 수 있습니다.
 - PR 도입(2026-11-12) 전 작업은 커밋 작성자 기준입니다.
@@ -37,7 +37,8 @@
 | 11/25~11/27 | 에이전트·다듬기 | 에이전트 6개와 `/admin`, 앱 연결, 화면 정리, 카드 저장·공유, 11/27 발표 |
 | 11/30 | 보강 | 코스 후보 113개, 도착·미션 흐름 수정, 조사 자료 Supabase 연동, 운영자 장소 상태, 계정 찾기·탈퇴, 홍보 영상 |
 | 12/01 | 대화형 전환 | 에이전트 지휘자·문지기 구조, 하랑이 대화로 오늘의 길·여행·미션 진행, 모델별 반복 시험, E2E 점검, 여행 지도 다듬기(4방향 하랑이·길 다시 짜기·위치 권한 안내), 첫 만남 튜토리얼, 구글·카카오 로그인, `/health` 설정 확인, 캐릭터 소개·광고 스크립트 |
-| 12/02 | 미니 게임 | 웹 홈 3D 방, 하랑이 게임 모음·테트리스·두더지잡기, 첫 만남 다시 보기, 캐릭터 소개 v18~v41 |
+| 12/02 | 미니 게임 | 웹 홈 3D 방, 게임 주머니(테트리스·두더지·카드 뒤집기·계단·사천성·카드 쌓기)와 순위표 서버·화면, 게임 설명 페이지, 하랑이 대화 웹 검색, 첫 만남 튜토리얼 다듬기·스킵, 로그인 화면 편의, 3D 방 데모·하랑이 3D 모형, 캐릭터 소개 v18~v41 |
+| 12/03 | 화면 맞춤 | 글자 크기 설정과 화면 폭 맞춤, 게임 화면 다듬기, 완주 카드 그림·공유 링크 |
 
 ## 날짜별 기록
 
@@ -633,8 +634,19 @@
 - 하랑이 두더지잡기(가칭 "쏙쏙 하랑이", `/games/mole`): 하랑이 10점, 놀란 하랑이 20점, 30초. 이름·보너스는 결정 필요
 - 내 정보에 첫 만남 다시 보기, 내 정보 스크롤바를 앱 색으로
 - 캐릭터 소개 스토리보드 v18~v41, 캐릭터 광고 렌더 스크립트 v18~v41(영상 제외), 하랑이 포즈 look v2, 튜토리얼 프롬프트 기록 추가분
-- 자동 승격 1회([408](https://github.com/k-1026/TREAGENT/pull/408), 한국 시간 07:28)
-- PR [407](https://github.com/k-1026/TREAGENT/pull/407)·[412](https://github.com/k-1026/TREAGENT/pull/412)·[417](https://github.com/k-1026/TREAGENT/pull/417)은 웹 미리보기로만 확인했고, 폰 터치·성능은 미확인입니다.
+- 게임 주머니 게임 추가: 카드 뒤집기(짝맞추기), 계단 오르기, 사천성, 카드 쌓기(솔리테어, 모드 5개). 목록은 게임별 아이콘을 단 정사각형 카드 2열로 바꿈
+- 게임 이름 정리(대프리카 오르기·하랑이 숨바꼭질·대프리카 사천성·대프리카 창고 정리·혼자 카드놀이). 이름은 창작 항목이라 팀 확인 전
+- 미니 게임 순위표: 서버가 "한 수 목록"으로 점수를 다시 계산(`/games/start`·`/games/finish`·`/games/board`). 이번 주·전체, 장소 순위. 게임 시작 전 설명 페이지와 내 순위 공유
+- 게임 화면 다듬기: 테트리스 속도·배경, 계단 오르기 배경(나무 그늘 돌계단 길), 숨바꼭질 풀밭 언덕 배경, 카드 쌓기 자동 채우기·완성 이벤트, 판 고르기 상자 모양, 하랑이 기본 얼굴 단독 그림
+- 하랑이 대화: 웹 검색 도구(Tavily), 답 길이 제한 없앰, 해요체 다듬기, 검색 결과 기억 300개 상한, 잡담에서는 검색하지 않음, "길동무 님" 호칭, 자기소개에 이름 허용
+- 첫 만남 튜토리얼 피드백 1·2차(능금 등장, 손수건 끌기, 길 안내 카드, 장부 반짝임)와 스킵 버튼
+- 로그인·가입 편의(비밀번호 보기, Enter 제출, 구글 로고, 필수 표시, 카카오 버튼 숨김), 아이디 찾기·서버 호출 실패 콘솔 기록, 로그인 열쇠 스프라이트, 프로필 다시 해 보기 시 토큰 갱신
+- 홈: 3D 방 하랑이 잘림 방지와 머리 위 말풍선, 말풍선 후보 2종 무작위, 개발용 자리표시 문구 제거. 오늘의 길 동행에 "연인과" 추가
+- 집 3D 방 데모(`dev/room_demo/`, 떠 있는 섬 방·날씨 7가지)와 하랑이 3D 모형 v1~v6(`brand/character/model/`), 에이전트 구조 설계 v3 문서
+- 계단 오르기 배경에 3·1운동길 관련으로 보이는 태극기·안내 깃발이 들어 있음 (PR [439](https://github.com/k-1026/TREAGENT/pull/439) `주의`, 게임 배경 사용 여부 팀 확인 필요)
+- 계단 오르기·숨바꼭질 배경 그림은 사용자 시안을 잘라 쓴 것으로, 원 출처와 사용 허가는 `[확인 필요]`
+- 자동 승격 3회([408](https://github.com/k-1026/TREAGENT/pull/408) 07:28, [434](https://github.com/k-1026/TREAGENT/pull/434) 15:59, [436](https://github.com/k-1026/TREAGENT/pull/436) 16:16, 한국 시간), 사람이 연 `dev → main` 2회([441](https://github.com/k-1026/TREAGENT/pull/441), [447](https://github.com/k-1026/TREAGENT/pull/447)). [446](https://github.com/k-1026/TREAGENT/pull/446)은 병합하지 않고 닫음
+- 이날 게임·화면 PR 대부분은 웹 미리보기로만 확인했고, 폰 터치·성능은 미확인입니다 (각 PR 본문 기준).
 
 | PR | 담당 | 대상 | 제목 |
 |---|---|---|---|
@@ -646,15 +658,77 @@
 | [413](https://github.com/k-1026/TREAGENT/pull/413) | 소형 | `dev` | docs/브랜드: 튜토리얼 프롬프트 기록 업데이트 (병합 이후 추가분) |
 | [414](https://github.com/k-1026/TREAGENT/pull/414) | 소형 | `dev` | feat/개발부분: 내 정보에 첫 만남 다시 보기 추가 |
 | [415](https://github.com/k-1026/TREAGENT/pull/415) | 소형 | `dev` | fix/개발부분: 내 정보 스크롤바를 앱 톤으로 맞춤 |
+| [416](https://github.com/k-1026/TREAGENT/pull/416) | 소정 | `dev` | feat/개발부분: 하랑이 카드 뒤집기 게임 추가 (게임 모음·도착 창에서 진입) |
 | [417](https://github.com/k-1026/TREAGENT/pull/417) | 소정 | `dev` | feat/개발부분: 하랑이 두더지잡기(쏙쏙 하랑이) 게임 추가 |
+| [418](https://github.com/k-1026/TREAGENT/pull/418) | 소정 | `dev` | docs/개발부분: 개발 로그에 12/01 나머지와 12/02 작업 덧붙이기 (#392~#417) |
+| [419](https://github.com/k-1026/TREAGENT/pull/419) | 소형 | `dev` | fix/개발부분: 로그인 열쇠 연출을 로즈골드 열쇠 스프라이트로 변경 |
+| [420](https://github.com/k-1026/TREAGENT/pull/420) | 소정 | `dev` | feat/개발부분: 하랑이 계단 오르기 게임 추가 (게임 모음에서 진입) |
+| [421](https://github.com/k-1026/TREAGENT/pull/421) | 소정 | `dev` | fix/개발부분: 게임 모음 이름을 게임 주머니로 바꾸고 주머니 칸 개수 안내를 게임 목록에서 세도록 수정 |
+| [422](https://github.com/k-1026/TREAGENT/pull/422) | 소정 | `dev` | feat/개발부분: 로그인·가입 화면 입력 편의 개선 (비밀번호 보기, Enter 제출, 구글 로고, 필수 표시) |
+| [423](https://github.com/k-1026/TREAGENT/pull/423) | 소정 | `dev` | fix/개발부분: 아이디 찾기와 서버 호출 실패 시 콘솔에 오류 코드 출력 |
+| [424](https://github.com/k-1026/TREAGENT/pull/424) | 소형 | `dev` | fix/개발부분: 첫 만남 튜토리얼 피드백 반영 (능금 등장·장부 이동·문구·홈 연결) |
+| [425](https://github.com/k-1026/TREAGENT/pull/425) | 소정 | `dev` | docs/기획: 에이전트 구조 설계 v3 (현재 서버 구현 기준) 문서와 구조도 추가 |
+| [426](https://github.com/k-1026/TREAGENT/pull/426) | 소형 | `dev` | fix/앱: 프로필 다시 해 보기 시 로그인 토큰을 먼저 갱신 |
+| [427](https://github.com/k-1026/TREAGENT/pull/427) | 소정 | `dev` | feat/개발부분: 하랑이 사천성 게임 추가 (게임 주머니에서 진입) |
+| [428](https://github.com/k-1026/TREAGENT/pull/428) | 소형 | `dev` | fix/개발부분: 첫 만남 튜토리얼 2차 피드백 반영 (손수건 드래그·길 안내 카드·장부 반짝임) |
+| [429](https://github.com/k-1026/TREAGENT/pull/429) | 민지 | `dev` | feat/개발부분: 게임 주머니 목록에 게임별 아이콘 추가 |
+| [430](https://github.com/k-1026/TREAGENT/pull/430) | 소형 | `dev` | fix/개발부분: 3D 방 하랑이 잘림 방지와 머리 위 말풍선 (5초 후 사라짐) |
+| [431](https://github.com/k-1026/TREAGENT/pull/431) | 소정 | `dev` | feat/개발부분: 하랑이 카드 쌓기(솔리테어) 게임 추가 (모드 5개) |
+| [432](https://github.com/k-1026/TREAGENT/pull/432) | 민지 | `dev` | feat/개발부분: 게임 주머니 목록을 정사각형 카드 2열로 바꿈 |
+| [433](https://github.com/k-1026/TREAGENT/pull/433) | 민지 | `dev` | feat/개발부분: 하랑이 카드 쌓기 게임 아이콘 추가 |
+| [435](https://github.com/k-1026/TREAGENT/pull/435) | 소형 | `dev` | feat/개발부분: 카드 쌓기에 자동 채우기와 완성 이벤트 추가, 그림 안 보이던 문제 수정 |
+| [437](https://github.com/k-1026/TREAGENT/pull/437) | 민지 | `dev` | fix/개발부분: 카드 쌓기 조작법을 판 고르기 화면에서 게임 화면 안내 줄로 옮김 |
+| [438](https://github.com/k-1026/TREAGENT/pull/438) | 민지 | `dev` | feat/개발부분: 하랑이 테트리스 기본 배경을 바랜 노랑으로, 밝은 판과 아이콘도 맞춤 |
+| [439](https://github.com/k-1026/TREAGENT/pull/439) | 민지 | `dev` | feat/개발부분: 계단 오르기 배경을 나무 그늘 돌계단 길로, 나무 판자 계단·하랑이 크기·아이콘도 바꿈 |
+| [440](https://github.com/k-1026/TREAGENT/pull/440) | 소형 | `dev` | fix/개발부분: 지휘자 말투와 룸 말풍선 후보 2종 무작위 출력 |
+| [441](https://github.com/k-1026/TREAGENT/pull/441) | 소형 | `main` | dev → main: 지휘자 말투·룸 말풍선·테트리스 배경 반영 |
+| [442](https://github.com/k-1026/TREAGENT/pull/442) | 소정 | `dev` | feat/개발부분: 하랑이 대화에 웹 검색 추가, 답 길이 제한 없앰, 해요체 다듬기 |
+| [443](https://github.com/k-1026/TREAGENT/pull/443) | 소정 | `dev` | feat/개발부분: 오늘의 길 동행에 "연인과" 추가 |
+| [444](https://github.com/k-1026/TREAGENT/pull/444) | 소형 | `dev` | fix/개발부분: 홈 말풍선에서 승인 대사 대기와 빈 장소 안내 문구 제거 |
+| [445](https://github.com/k-1026/TREAGENT/pull/445) | 소정 | `dev` | fix/개발부분: 웹 검색 결과 기억 저장소에 개수 상한(300개) 추가 |
+| [447](https://github.com/k-1026/TREAGENT/pull/447) | 소형 | `main` | dev → main: 홈 말풍선 승인 문구 제거 외 미반영 커밋 |
+| [448](https://github.com/k-1026/TREAGENT/pull/448) | 소형 | `dev` | fix/개발부분: 지휘자 잡담에서 웹 검색 끄고 말투를 밝게, 여러분 대신 길동무 님 |
+| [449](https://github.com/k-1026/TREAGENT/pull/449) | 민지 | `dev` | fix/개발부분: 하랑이 테트리스 떨어지는 속도를 빠르게 (1레벨 520ms, 레벨당 50ms 감소) |
+| [450](https://github.com/k-1026/TREAGENT/pull/450) | 소형 | `dev` | fix/개발부분: 자기소개 문장에서는 하랑이 이름을 허용 |
+| [451](https://github.com/k-1026/TREAGENT/pull/451) | 소형 | `dev` | feat/개발부분: 첫 만남 튜토리얼에 스킵 버튼 추가 |
+| [452](https://github.com/k-1026/TREAGENT/pull/452) | 소정 | `dev` | feat/개발부분: 미니 게임 순위표 서버 (한 수 목록 재계산, 이번 주·전체, 장소 순위) |
+| [453](https://github.com/k-1026/TREAGENT/pull/453) | 소정 | `dev` | feat/개발부분: 미니 게임 기록 보내기와 순위표 화면 (게임 주머니·장소 순위) |
+| [454](https://github.com/k-1026/TREAGENT/pull/454) | 민지 | `dev` | feat/개발부분: 게임 주머니 목록에서 계단 오르기를 맨 앞으로 (테트리스와 순서 바꿈) |
+| [455](https://github.com/k-1026/TREAGENT/pull/455) | 민지 | `dev` | feat/개발부분: 쏙쏙 하랑이 기본 화면을 하늘·풀밭 언덕 그림으로, 하랑이가 그림 속 구멍에서 나오게 |
+| [456](https://github.com/k-1026/TREAGENT/pull/456) | 민지 | `dev` | fix/개발부분: 카드 뒤집기·사천성 판 고르기를 순위 보기 위로, 네모 상자 두 개로, 가운데 정렬 |
+| [457](https://github.com/k-1026/TREAGENT/pull/457) | 민지 | `dev` | fix/개발부분: 카드 쌓기 판 고르기를 정사각형 카드 2열로 |
+| [458](https://github.com/k-1026/TREAGENT/pull/458) | 민지 | `dev` | fix/개발부분: 하랑이 테트리스 레벨이 오를 때마다 20%씩 빨라지게 (바닥 50ms) |
+| [459](https://github.com/k-1026/TREAGENT/pull/459) | 소정 | `dev` | feat/개발부분: 집 3D 방 데모 추가 (떠 있는 섬 방, 날씨 7가지, 3D 하랑이) |
+| [460](https://github.com/k-1026/TREAGENT/pull/460) | 소형 | `dev` | fix/개발부분: 게임 이름 정리와 창고 정리 시작 시 카드 미리 보기 |
+| [461](https://github.com/k-1026/TREAGENT/pull/461) | 소형 | `dev` | fix/개발부분: 하랑이 기본 얼굴을 단독 그림으로, 판 고르기 얼굴 84px |
+| [462](https://github.com/k-1026/TREAGENT/pull/462) | 소형 | `dev` | fix/개발부분: 혼자 카드놀이 아이콘 뒷면 얼굴을 단독 그림으로 |
+| [463](https://github.com/k-1026/TREAGENT/pull/463) | 소정 | `dev` | feat/개발부분: 게임 시작 전 설명 페이지, 게임별 순위표, 내 순위 공유하기 |
+| [464](https://github.com/k-1026/TREAGENT/pull/464) | 소정 | `dev` | feat/브랜드: 하랑이 3D 모형 v1~v6 Blender 원본·만들기 스크립트·glb 추가 |
+| [465](https://github.com/k-1026/TREAGENT/pull/465) | 소정 | `dev` | feat/개발부분: 방 데모 하랑이를 v6 모형(목 둘레 깃 없음)으로 교체 |
 
-## 아직 병합되지 않은 작업 (2026-12-02 조회)
+### 2026-12-03 (목)
+
+- 글자 크기 설정(내 정보, 작게~아주 크게)과 앱 전체 `Text` 교체, 폰은 화면 폭에 맞추고 웹은 430 고정, 그림 위 글자 크기 고정(`FontScaleCap`)
+- 게임 화면: 테트리스 판 10×16과 "한 줄!" 효과, 창고 정리 미리 보기 1.5초, 카드놀이 한 번 눌러 옮기기, 게임 화면 아래 네비게이션 자리
+- 완주 카드: 미리 만든 하랑이 그림 16장 중 하나, 하랑이 한마디 후보(창작, 임시), [링크 복사], 공유 링크(`/trip_card?shared=1`)는 로그인 없이 열림 (사용자 결정, 팀 확인 전)
+- 카드놀이 화면에 빠진 import 추가 (`dev`에서 타입 검사 오류)
+- 폰 실기기 확인은 미확인입니다 (각 PR 본문 기준).
+
+| PR | 담당 | 대상 | 제목 |
+|---|---|---|---|
+| [466](https://github.com/k-1026/TREAGENT/pull/466) | 소정 | `dev` | fix/개발부분: 테트리스 16줄·한 줄 효과, 카드놀이 한 번 눌러 옮기기, 게임 화면 아래 네비게이션 자리 |
+| [467](https://github.com/k-1026/TREAGENT/pull/467) | 소정 | `dev` | feat/개발부분: 글자 크기 설정과 화면 폭 맞춤, 글자·그림 겹침 수정 |
+| [468](https://github.com/k-1026/TREAGENT/pull/468) | 소정 | `dev` | feat/개발부분: 완주 카드 미리 만든 그림·하랑이 한마디·공유(링크 복사) 연결 |
+| [470](https://github.com/k-1026/TREAGENT/pull/470) | 소정 | `dev` | fix/개발부분: 카드놀이 화면에 빠진 useNavSpace import 추가 |
+
+## 아직 병합되지 않은 작업 (2026-12-03 조회)
 
 ### 열린 PR
 
 | PR | 담당 | 대상 | 제목 |
 |---|---|---|---|
-| [416](https://github.com/k-1026/TREAGENT/pull/416) | 소정 | `dev` | feat/개발부분: 하랑이 카드 뒤집기 게임 추가 (게임 모음·도착 창에서 진입) |
+| [469](https://github.com/k-1026/TREAGENT/pull/469) | 소정 | `dev` | feat/개발부분: 위치 바꾸기·여행 중 알림을 하랑이 대화로, 키보드 대응과 칩 정리 |
+| [471](https://github.com/k-1026/TREAGENT/pull/471) | 소정 | `dev` | feat/개발부분: 홈 화면을 3D 섬 방으로 (꾸미기·계정 저장 포함) |
 
 - 이 로그를 올리는 PR은 제외했습니다.
 
@@ -669,6 +743,7 @@
 | [275](https://github.com/k-1026/TREAGENT/pull/275) | `dev` | fix/스토리보드: 빈 상태 목업을 브랜치 최신본으로 맞추고 일러스트 경로 갱신 |
 | [278](https://github.com/k-1026/TREAGENT/pull/278) | `presentation` | docs/발표: 11/27 발표 HTML 초안 추가 |
 | [346](https://github.com/k-1026/TREAGENT/pull/346) | `main` | docs/기획: 역사 소재 규칙을 스토리 진행으로 한정 |
+| [446](https://github.com/k-1026/TREAGENT/pull/446) | `main` | dev → main: 홈 말풍선 승인 문구 제거 외 미반영 커밋 |
 
 - 닫은 이유는 확인하지 않았습니다. 같은 내용이 다른 PR로 반영됐을 수 있습니다 `[확인 필요]`.
 
@@ -701,7 +776,7 @@
 
 ## 출처
 
-- `git log --remotes`, `git rev-list --count` (2026-12-02 조회)
-- GitHub PR 목록과 본문: `gh pr list --state all` (2026-12-02 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
+- `git log --remotes`, `git rev-list --count` (2026-12-03 조회)
+- GitHub PR 목록과 본문: `gh pr list --state all` (2026-12-03 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
 - 담당 이름과 역할: `README.md` "누가 무엇을", `plan/team_roles_v1.md`
 - 날짜별 요약은 커밋·PR 제목을 줄여 쓴 것입니다.
