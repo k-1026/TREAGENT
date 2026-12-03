@@ -15,7 +15,7 @@
  *    판이 모든 손가락을 먼저 받고(Capture), 누르기인지 끌기인지 판이 정한다. 손가락 위치는 판 기준 좌표로 바꿔 쓴다.
  *  - 고른 카드(그 위 카드들까지)·끄는 카드는 노란 바탕 + 빨간 테두리, 힌트는 파란색.
  */
-import { ComponentRef, useRef, useState } from 'react';
+import { ComponentRef, ReactNode, useRef, useState } from 'react';
 import { GestureResponderEvent, StyleSheet, View } from 'react-native';
 import { Card, Game, Sel, top } from './engine';
 import { CardView } from './card';
@@ -37,6 +37,8 @@ interface Item {
   x: number;
   y: number;
 }
+
+export type { Item as BoardItem };
 
 export interface BoardLayout {
   w: number;
@@ -206,12 +208,16 @@ export function SolitaireBoard({
   availH,
   onTap,
   onDrop,
+  hidden,
+  overlay,
 }: {
   game: Game;
   availW: number;
   availH: number;
   onTap: (pile: number, index: number) => void;
   onDrop: (from: Sel, to: number) => void;
+  hidden?: Set<string>; // "더미:번호"로 적은, 지금 그리지 않을 카드 (자동 채우기로 날아가는 카드의 원래 자리)
+  overlay?: ReactNode; // 판 위에 겹쳐 그릴 연출 (카드가 날아가기, 완성 이벤트). 판 좌표를 쓴다
 }) {
   const { w, h, width, height, items } = layoutBoard(game, availW, availH);
   const sel = game.selected;
@@ -276,7 +282,8 @@ export function SolitaireBoard({
   };
 
   // 끄는 카드는 맨 나중에 그려 다른 카드 위에 보이게 한다
-  const ordered = drag ? [...items.filter((it) => !isDragged(it)), ...items.filter(isDragged)] : items;
+  const shown = hidden ? items.filter((it) => !(it.card && hidden.has(`${it.pile}:${it.index}`))) : items;
+  const ordered = drag ? [...shown.filter((it) => !isDragged(it)), ...shown.filter(isDragged)] : shown;
 
   return (
     <View
@@ -312,6 +319,7 @@ export function SolitaireBoard({
           />
         );
       })}
+      {overlay}
     </View>
   );
 }
