@@ -16,6 +16,7 @@ import { autoFinishGame, dropGame, hintGame, isStuck, isWon, newGame, tapGame } 
                                                                                                                
                                  
                                                                
+                                                                  
                                                            
                                                       
                                
@@ -48,6 +49,7 @@ export function solitaireReducer(s                , a                     )     
     return { ...SOLITAIRE_EMPTY, game: value, rec: { rs, log: null } };
   }
   if (a.type === 'choose') return SOLITAIRE_EMPTY;
+  if (a.type === 'load') return { ...SOLITAIRE_EMPTY, game: a.game, rec: newRec(0) };
   if (a.type === 'endLaugh') return s.laugh ? { ...s, laugh: false } : s;
   if (!s.game) return s;
   // 막혔을 때도 되돌리기는 된다

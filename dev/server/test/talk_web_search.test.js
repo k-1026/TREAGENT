@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { AIMessage } from '@langchain/core/messages';
 import { createTopicWebSearch, scrubQuery } from '../src/search/tavily.js';
 import { createRunners } from '../src/agents/orchestrator/runners.js';
-import { createOrchestrator, unwrapParens, isFormal, toHaeyo } from '../src/agents/orchestrator/agent.js';
+import { createOrchestrator, unwrapParens, isFormal, toHaeyo, isChitChat } from '../src/agents/orchestrator/agent.js';
 import { withProgress, cleanDetail } from '../src/agents/common/progress.js';
 import { createMemoryGameStores } from '../src/agents/stores/game_stores.js';
 
@@ -166,6 +166,15 @@ test('지휘자: AI가 도구를 고르지 않으면 그 답을 버리고 이용
   assert.deepEqual(asked, ['이상화가 누구야']);
   assert.deepEqual(r.toolsCalled, ['web_search']);
   assert.equal(r.reply, '찾아보니 이상화는 시인이에요.');
+});
+
+test('잡담 판정: 인물을 묻는 "누구야"는 검색하고, 하랑이에게 묻는 "너 누구야"는 잡담', () => {
+  assert.equal(isChitChat('이상화가 누구야'), false);
+  assert.equal(isChitChat('서상돈은 누구'), false);
+  assert.equal(isChitChat('너 누구야'), true);
+  assert.equal(isChitChat('넌 누구니'), true);
+  assert.equal(isChitChat('하랑이는 누구야'), true);
+  assert.equal(isChitChat('안녕'), true);
 });
 
 test('지휘자: 검색 실행기가 없으면 예전처럼 도구 없이 답한다', async () => {

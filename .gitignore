@@ -12,3 +12,4 @@ node_modules/
 
 # 전체 흐름 점검(E2E) 결과 (로컬 기록, 올리지 않음)
 dev/server/e2e_results/
+dev/server/harness_results/

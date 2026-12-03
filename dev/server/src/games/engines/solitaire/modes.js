@@ -114,8 +114,16 @@ export function canAutoFinish(g      )          {
   return !stockLeft && !hidden;
 }
 
-// 기초 더미로 올릴 수 있는 카드 한 장을 옮긴 새 더미 배열. 없으면 null
-function oneFoundationMove(piles        )                {
+// 자동 채우기 한 수: 어느 카드를 어느 더미에서 기초 더미(to)로 올리는지
+                           
+             
+               
+                    
+             
+ 
+
+// 기초 더미로 올릴 수 있는 카드 한 장을 옮긴 새 더미 배열과 그 한 수. 없으면 null
+function oneFoundationStep(piles        )                                           {
   for (let i = 0; i < piles.length; i++) {
     const p = piles[i];
     if (p.kind !== 'tableau' && p.kind !== 'cell' && p.kind !== 'waste') continue;
@@ -123,10 +131,25 @@ function oneFoundationMove(piles        )                {
     if (!c) continue;
     for (let f = 0; f < piles.length; f++) {
       if (piles[f].kind !== 'foundation' || !fitsFoundation(piles[f], c)) continue;
-      return setPile(setPile(piles, i, p.cards.slice(0, -1)), f, [...piles[f].cards, c]);
+      const next = setPile(setPile(piles, i, p.cards.slice(0, -1)), f, [...piles[f].cards, c]);
+      return { piles: next, step: { card: c, from: i, fromIndex: p.cards.length - 1, to: f } };
     }
   }
   return null;
+}
+
+// 자동 채우기가 할 수들의 목록 (화면이 카드가 날아가는 모습을 먼저 그릴 때 쓴다). 판은 바꾸지 않는다
+export function autoFinishPlan(g      )             {
+  if (!canAutoFinish(g)) return [];
+  let piles = g.piles;
+  const steps             = [];
+  for (let guard = 0; guard < 52; guard++) {
+    const next = oneFoundationStep(piles);
+    if (!next) break;
+    piles = next.piles;
+    steps.push(next.step);
+  }
+  return steps;
 }
 
 export function autoFinishGame(g      )       {
@@ -134,9 +157,9 @@ export function autoFinishGame(g      )       {
   let piles = g.piles;
   let good = 0;
   for (let guard = 0; guard < 52; guard++) {
-    const next = oneFoundationMove(piles);
+    const next = oneFoundationStep(piles);
     if (!next) break;
-    piles = next;
+    piles = next.piles;
     good++;
   }
   return good ? commit(g, piles, good) : g;

@@ -18,14 +18,57 @@ const state = {
   ruleStatus: null, // 규칙 상태 (읽기 전용, F-19)
   toolEval: null, evalRound: null, // tool calling 정확도 회차와 골라 본 회차 번호
   e2e: null, e2ePick: null, e2eAt: 0, // 전체 흐름 점검 결과와 고른 칸 { setKey, step }, 마지막으로 읽은 시각
+  harness: null, harnessAt: 0, // 하네스(전체 점검) 결과와 ralph-loop 상태, 마지막으로 읽은 시각
+  introHidden: readIntroHidden(), // 탭 설명 상자를 닫은 탭 목록 (이 브라우저에만 저장)
 };
 let lastSig = '';
+
+// ---------- 탭 설명 상자 ----------
+// 탭마다 맨 위에 "이 화면은 무엇을 하는 곳인지"를 짧게 적는다. ✕로 닫으면 이 브라우저(localStorage)에 기억하고, "ⓘ 이 화면 설명"으로 다시 연다.
+const TAB_INTRO = {
+  dashboard: ['대시보드', ['서비스가 잘 돌고 있는지 한눈에 보는 곳입니다.', '실행 수, 통과율(끝난 실행 중 AI 답이 검사를 그대로 통과한 비율), 폴백, 걸린 시간, AI 호출, 막힌 이유를 보여 줍니다.', '위의 기간 버튼(오늘·7일·30일)으로 범위를 바꿉니다.']],
+  agents: ['에이전트', ['지금 접속한 사람과 에이전트별 실행을 보는 곳입니다.', '에이전트 카드를 누르면 구조도와 단계(노드)별 결과가 나옵니다.']],
+  db: ['DB·승인', ['AI가 찾은 장소 후보를 사람이 승인하는 곳입니다.', 'AI는 장소 표에 직접 쓰지 못합니다. 코드 검사를 거친 뒤 여기서 승인한 것만 반영됩니다.']],
+  status: ['장소 상태', ['장소별 운영·중단을 바꾸는 곳입니다. 운영 중인 장소만 추천에 나옵니다.', '바꾼 이력은 지우지 않고 추가만 합니다. 아래 규칙 상태(날씨 모드)는 읽기 전용입니다.']],
+  ai: ['AI·골든셋', ['AI 키·모델 짝의 상태를 보고, 에이전트를 시험 실행하는 곳입니다.', '골든셋(정답이 정해진 예제)으로 채점하고, 모델별 사용량을 봅니다.']],
+  test: ['테스트', ['모델별 반복 시험 결과를 비교하고, 정해 둔 시나리오를 실행하는 곳입니다.', 'tool calling(도구 고르기) 정확도도 여기서 봅니다.']],
+  e2e: ['E2E 점검', ['회원가입부터 탈퇴까지 앱이 부르는 순서대로 실제 서버를 돌린 결과입니다.', '로컬 Supabase에서만 돌립니다. 단계별 통과·막힘·시간과 막힌 이유를 봅니다.']],
+  harness: ['하네스', ['단위 테스트, 앱 타입 검사, DB 구조, API 경로, E2E, 그 밖의 기능을 한 번에 돌린 결과입니다.', 'ralph-loop로 "고치고 다시 돌리기"를 반복하면 몇 번째 반복인지도 함께 보입니다. 로컬에서만 돌립니다.']],
+};
+function readIntroHidden() {
+  try {
+    const v = JSON.parse(localStorage.getItem('admin.introHidden') ?? '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function setIntroHidden(page, hidden) {
+  state.introHidden = hidden ? [...new Set([...state.introHidden, page])] : state.introHidden.filter((p) => p !== page);
+  try {
+    localStorage.setItem('admin.introHidden', JSON.stringify(state.introHidden));
+  } catch { /* 저장이 막힌 브라우저면 이번 화면에서만 기억한다 */ }
+  render(true);
+}
+function introBox(page) {
+  const info = TAB_INTRO[page];
+  if (!info) return null;
+  if (state.introHidden.includes(page)) {
+    return h('div', { class: 'intro-reopen' }, h('button', { type: 'button', class: 'intro-open', onclick: () => setIntroHidden(page, false) }, 'ⓘ 이 화면 설명'));
+  }
+  const [title, lines] = info;
+  return h('section', { class: 'intro', 'aria-label': `${title} 설명` },
+    h('div', { class: 'intro-body' }, h('strong', {}, `${title} · 이 화면은 이런 곳이에요`), lines.map((l) => h('p', {}, l))),
+    h('button', { type: 'button', class: 'intro-close', 'aria-label': '설명 닫기', title: '닫기', onclick: () => setIntroHidden(page, true) }, '✕'));
+}
 
 // ---------- 작은 도우미 ----------
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') el.className = v;
+    // style 속성(setAttribute)은 CSP(style-src 'self')가 막는다. el.style로 넣으면 막지 않는다.
+    else if (k === 'style') el.style.cssText = String(v);
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (v === true) el.setAttribute(k, '');
     else if (v !== false && v != null) el.setAttribute(k, String(v));
@@ -377,14 +420,17 @@ function table(head, rows, empty) {
 function pageDashboard() {
   const st = state.stats;
   const t = st?.totals;
-  const c = state.presence?.counts;
   const ap = state.approvals;
+  const hl = state.health;
+  // 저장 상태는 문제가 있을 때만 보인다 (메모리 저장소이거나 기록 실패가 있을 때)
+  const storeIssue = hl && (hl.store !== 'db' || hl.recorderFailures > 0);
   const rangeBtns = h('div', { class: 'seg' }, Object.entries(RANGE_LABEL).map(([k, label]) => h('button', { type: 'button', class: state.range === k ? 'primary' : '', onclick: () => { state.range = k; loadStats(true); } }, label)));
   const b = st?.budget;
   return h('div', {}, h('div', { class: 'card-head' }, h('h2', {}, '대시보드'), rangeBtns),
     !st ? h('p', { class: 'muted' }, '통계를 불러오는 중…') : [
       st.store === 'memory' ? h('p', { class: 'notice' }, '저장소가 서버 메모리라서 서버를 다시 켜면 통계가 사라집니다 (DB 아님).') : null,
       st.capped ? h('p', { class: 'muted' }, '실행이 1000건을 넘어서 가장 최근 1000건만 계산했습니다.') : null,
+      storeIssue ? h('div', { class: 'notice' }, h('strong', {}, '저장 상태 확인 필요 '), healthLine()) : null,
       h('div', { class: 'kpis' },
         kpi('실행', num(t.runs), `끝남 ${num(t.ended)} · 진행 중 ${num(t.running)} · 중단됨 ${num(t.stale)}`),
         kpi('통과율 (정상)', pct(t.passRate), `대체 코스 ${pct(t.substituteRate)}`, t.passRate != null && t.passRate < 0.5 ? 'bad' : ''),
@@ -396,11 +442,8 @@ function pageDashboard() {
         h('div', { class: 'card' }, h('h3', {}, '호출 예산·비용 한도'),
           b ? h('div', {}, h('p', {}, `실행당 평균 호출 ${b.avgCallsPerRun ?? '-'}회 · 가장 많이 쓴 실행 ${b.maxCallsInRun ?? '-'}회 / 상한 ${b.maxLlmCallsPerRun ?? '-'}회`),
             h('p', {}, `상한의 절반을 넘긴 실행 ${b.runsOverHalfBudget ?? '-'}건`), h('p', { class: 'muted' }, `이용자 1명의 하루 요청 상한 ${b.dailyMax ?? '-'}건 (임시값, 팀 결정 전)`)) : null),
-        h('div', { class: 'card' }, h('h3', {}, '접속 현황'), c ? h('p', {}, `접속 ${c.connected}명 · 사용 중 ${c.using}명 · 최근 사용 ${c.recent}명 · 미사용 ${c.idle}명`) : h('p', { class: 'muted' }, '-'), h('p', { class: 'muted' }, '사람별 보기는 [에이전트] 페이지에 있습니다.'),
-          h('h3', {}, '저장 상태'), healthLine() ?? h('p', { class: 'muted' }, '-')),
         h('div', { class: 'card' }, h('h3', {}, '승인 대기'),
-          ap ? h('div', {}, h('p', {}, `장소 DB 갱신 후보 ${ap.placeCandidates.pending}건 (주의 소재 ${ap.placeCandidates.caution}건) `, h('a', { href: '#/db' }, '검수하러 가기')),
-            h('p', { class: 'muted' }, '미션 출제 검수, 주의 장소 설명 검수는 아직 없습니다 (새 장소 미션 처리는 팀 결정 전).')) : h('p', { class: 'muted' }, '-'))),
+          ap ? h('p', {}, `장소 DB 갱신 후보 ${ap.placeCandidates.pending}건 (주의 소재 ${ap.placeCandidates.caution}건) `, h('a', { href: '#/db' }, '검수하러 가기')) : h('p', { class: 'muted' }, '-'))),
       h('h3', { class: 'section' }, '에이전트별'),
       table(['에이전트', '실행', '정상', '대체', '폴백', '통과율', '폴백 비율', '평균 소요', 'LLM 호출', '토큰'],
         st.byAgent.map((a) => [titleOf(a.agent), num(a.runs), num(a.normal), num(a.substitute), num(a.fallback), rateChip(a.passRate), rateChip(a.fallbackRate, false), fmtMs(a.avgDurationMs), num(a.llmCalls), num(a.totalTokens)]), '이 기간에 실행이 없습니다.'),
@@ -409,8 +452,6 @@ function pageDashboard() {
           table(['에이전트', '노드', '사유 코드', '횟수'], st.topReasons.map((r) => [titleOf(r.agent), r.node, r.reasonCode, num(r.count)]), '막힌 기록이 없습니다.')),
         h('div', { class: 'card' }, h('h3', {}, '폴백·대체 사유'),
           table(['결과', '사유', '횟수'], st.fallbackReasons.map((r) => [r.outcome === 'fallback' ? '폴백' : '대체', r.reason, num(r.count)]), '폴백·대체가 없습니다.'))),
-      h('h3', { class: 'section' }, '모델별'),
-      table(['모델', 'LLM 호출', '오류', '토큰', '평균 소요'], st.byModel.map((m) => [m.model, num(m.calls), num(m.errors), num(m.totalTokens), fmtMs(m.avgMs)]), 'LLM 호출 기록이 없습니다.'),
     ]);
 }
 
@@ -640,6 +681,10 @@ function pageAi() {
             h('td', {}, h('span', { class: `chip ${e.state === 'ready' ? 'ok' : 'warn'}` }, e.state === 'ready' ? '정상' : `쉬는 중 ${Math.ceil(e.coolingMs / 1000)}초`)),
             h('td', {}, String(e.successes)), h('td', {}, String(e.failures)), h('td', {}, e.lastCode ?? '-')))))),
       a ? h('p', { class: 'muted' }, `에이전트: ${Object.entries(a.agentsOn).map(([k, v]) => `${k} ${v ? '켜짐' : '꺼짐'}`).join(' · ')} · 저장소: ${a.storeKind === 'db' ? 'DB' : '메모리 (DB 아님)'}`) : null),
+    // 모델별 사용량 (대시보드에서 옮겨 왔다. 기간은 대시보드에서 고른 기간을 따른다)
+    h('div', { class: 'card' }, h('h3', {}, `모델별 사용량 (${RANGE_LABEL[state.range] ?? ''})`),
+      !state.stats ? h('p', { class: 'muted' }, '불러오는 중…')
+        : table(['모델', 'LLM 호출', '오류', '토큰', '평균 소요'], state.stats.byModel.map((m) => [m.model, num(m.calls), num(m.errors), num(m.totalTokens), fmtMs(m.avgMs)]), 'LLM 호출 기록이 없습니다.')),
     h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', {}, '에이전트 시험 실행')),
       h('p', { class: 'muted' }, '실제 장소 자료로 샘플 입력을 만들어 에이전트를 한 번 돌리고 결과를 바로 봅니다. 진짜 LLM을 부르므로 호출 비용이 듭니다. 실행 기록은 시연 유저(demo:admin)로 남아 [에이전트] 페이지와 대시보드에 나옵니다.'),
       h('div', { class: 'seg' }, [['course', '코스 설계'], ['chat', '이야기하기'], ['mission', '미션 시작'], ['diary', '기록 정리'], ['card', '하랑이 카드']].map(([k, label]) =>
@@ -846,7 +891,7 @@ function pageE2e() {
   const head = h('div', {}, h('div', { class: 'card-head' }, h('h2', {}, '전체 흐름 점검 (E2E)'), h('button', { type: 'button', onclick: refreshPage }, '새로 읽기')),
     h('p', { class: 'muted' }, '이 화면은 3초마다 새로 읽습니다. 회원가입 → 첫만남 → 첫설정 → 길찾기 → 이야기 → 테마·동행자 코스 → 길찾기 → 미션 3종 → 카드 → 비밀번호 변경 → 아이디 찾기 → 비밀번호 찾기 → 탈퇴를 실제 서버로 돌린 결과입니다. 실행: dev/server에서 node --env-file=.env scripts/e2e_full_flow.mjs --sets 10 (로컬 Supabase 전용). 시각은 한국 시간입니다.'));
   if (!e) return h('div', {}, head, h('p', { class: 'muted' }, '불러오는 중…'));
-  if (e.sets.length === 0) return h('div', {}, head, e2eLiveCard(e), h('p', { class: 'notice' }, '아직 끝난 세트가 없습니다. 실행기를 돌리면 E2E_RESULTS_DIR(기본 dev/server/e2e_results)에 기록이 쌓입니다.'));
+  if (e.sets.length === 0) return h('div', {}, head, e2eLiveCard(e), h('p', { class: 'notice' }, '아직 끝난 세트가 없습니다. 실행기를 돌리면 E2E_RESULTS_DIR(기본 dev/server/e2e_results)에 기록이 쌓이고, --upload를 붙이면 공유 DB에도 올라가 배포된 관리자 화면에서 보입니다.'));
   const t = e.totals;
   const notes = [...new Set(e.sets.map((s) => s.note).filter(Boolean))];
   return h('div', {}, head,
@@ -854,7 +899,7 @@ function pageE2e() {
     e.badLines ? h('p', { class: 'notice' }, `읽지 못한 기록 ${e.badLines}줄이 있습니다.`) : null,
     e2eLiveCard(e),
     h('div', { class: 'kpis' },
-      kpi('세트', num(t.sets), `${e.files.length}개 파일`),
+      kpi('세트', num(t.sets), `파일 ${e.files.length}개${e.dbSets ? ` · 공유 DB ${e.dbSets}세트` : ''}`),
       kpi('끝까지 통과', `${t.fullPass}/${t.sets}`, pct(t.sets ? t.fullPass / t.sets : null), t.fullPass < t.sets ? 'bad' : ''),
       kpi('세트 평균 시간', fmtMs(t.setTime.avg), `중앙값 ${fmtMs(t.setTime.median)} · p95 ${fmtMs(t.setTime.p95)} · 최대 ${fmtMs(t.setTime.max)}`),
       kpi('처음 막힌 단계', t.firstBlock[0] ? stepLabel(t.firstBlock[0].step) : '없음', t.firstBlock.map((f) => `${stepLabel(f.step)} ${f.count}세트`).join(' · ') || '모든 세트 통과', t.firstBlock.length ? 'bad' : '')),
@@ -876,16 +921,82 @@ function pageE2e() {
       table(['세트', '단계', '시각', '키·모델', '실패', '성공', '오류'], e.keyEvents.map((k) => [`#${k.setNo}`, stepLabel(k.step), fmtKst(k.at), k.label, String(k.failures), String(k.successes), k.lastCode ?? '-']), '키 실패가 없었습니다.')));
 }
 
+// ---------- 하네스 ----------
+const HARNESS_RESULT = { pass: ['ok', '통과'], fail: ['fail', '실패'], skipped: ['', '건너뜀'] };
+const RALPH_CMD = '/ralph-loop:ralph-loop "dev/server에서 node --env-file=.env.e2e scripts/harness.mjs를 돌리고, 실패한 점검이 있으면 원인을 고친 뒤 다시 돌린다. 6개가 모두 통과하면 <promise>HARNESS GREEN</promise>을 출력한다." --completion-promise "HARNESS GREEN" --max-iterations 5';
+const harnessChip = (result) => h('span', { class: `chip ${HARNESS_RESULT[result]?.[0] ?? ''}` }, HARNESS_RESULT[result]?.[1] ?? result);
+
+function ralphCard(rl) {
+  if (!rl) {
+    return h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', {}, 'ralph-loop'), h('span', { class: 'chip' }, '돌고 있지 않음')),
+      h('p', { class: 'muted' }, 'Claude Code에서 아래 명령을 넣으면, Claude가 하네스를 돌리고 실패를 고친 뒤 다시 돌리기를 반복합니다. 반복 횟수와 상태는 그 컴퓨터의 관리자 화면(로컬)에서만 보입니다.'),
+      h('pre', {}, RALPH_CMD));
+  }
+  return h('div', { class: `card${rl.active ? ' live-card' : ''}` },
+    h('div', { class: 'card-head' }, h('h3', {}, rl.active ? h('span', { class: 'dot' }) : null, 'ralph-loop'),
+      h('span', { class: `chip ${rl.active ? 'running' : ''}` }, rl.active ? '반복 중' : '멈춤'),
+      h('span', { class: 'chip' }, `반복 ${rl.iteration ?? '-'}${rl.maxIterations ? ` / ${rl.maxIterations}` : ' (상한 없음)'}`),
+      rl.completionPromise ? h('span', { class: 'chip' }, `끝 신호: ${rl.completionPromise}`) : null),
+    h('p', { class: 'muted' }, `시작 ${fmtKst(rl.startedAt)}`),
+    rl.prompt ? h('details', {}, h('summary', {}, '반복하는 지시문'), h('pre', {}, rl.prompt)) : null);
+}
+
+function harnessLiveCard(hn) {
+  const lv = hn.live;
+  if (!lv || lv.done) return null;
+  return h('div', { class: 'card live-card' },
+    h('div', { class: 'card-head' }, h('h3', {}, h('span', { class: 'dot' }), `진행 중 · ${lv.runId}`),
+      lv.stale ? h('span', { class: 'chip warn' }, '10분 넘게 변화 없음 (실행기가 멈췄을 수 있음)') : h('span', { class: 'muted' }, `갱신 ${fmtKst(lv.updatedAt)}`)),
+    h('div', { class: 'live-steps' }, hn.checks.map((c, i) => {
+      const row = (lv.checks ?? []).find((x) => x.id === c.id);
+      const running = lv.current === c.id;
+      const cls = running ? 'running' : row ? (row.result === 'fail' ? 'blocked' : row.result) : 'pending';
+      const text = running ? '도는 중' : row ? (row.result === 'skipped' ? '–' : fmtMs(row.ms)) : '·';
+      return h('div', { class: `live-step ${cls}`, title: `${c.label}${row?.reason ? ` · ${row.reason}` : ''}` }, h('div', { class: 'live-no' }, `${i + 1}. ${c.label}`), h('div', {}, text));
+    })));
+}
+
+function pageHarness() {
+  const hn = state.harness;
+  const head = h('div', {}, h('div', { class: 'card-head' }, h('h2', {}, '하네스 (전체 점검)'), h('button', { type: 'button', onclick: refreshPage }, '새로 읽기')),
+    h('p', { class: 'muted' }, '이 화면은 3초마다 새로 읽습니다. 실행: 서버를 node --env-file=.env.e2e src/index.js로 켠 뒤, dev/server에서 node --env-file=.env.e2e scripts/harness.mjs --base http://127.0.0.1:3010 --upload (로컬 Supabase 전용, --upload를 붙이면 결과 요약이 공유 DB에 올라가 배포된 관리자 화면에서도 보입니다). 시각은 한국 시간입니다.'));
+  if (!hn) return h('div', {}, head, h('p', { class: 'muted' }, '불러오는 중…'));
+  const last = hn.runs[0];
+  const tried = last ? last.checks.filter((c) => c.result !== 'skipped') : [];
+  return h('div', {}, head,
+    hn.badFiles ? h('p', { class: 'notice' }, `읽지 못한 기록 ${hn.badFiles}개가 있습니다.`) : null,
+    ralphCard(hn.ralph),
+    harnessLiveCard(hn),
+    !last ? h('p', { class: 'notice' }, '아직 끝난 실행이 없습니다. 로컬에서 실행기를 돌리면 HARNESS_RESULTS_DIR(기본 dev/server/harness_results)에 기록이 쌓이고, --upload를 붙이면 공유 DB에도 올라갑니다.') : h('div', {},
+      h('div', { class: 'kpis' },
+        kpi('마지막 결과', last.allPass ? '전체 통과' : '실패 있음', fmtKst(last.endedAt), last.allPass ? '' : 'bad'),
+        kpi('통과한 점검', `${tried.filter((c) => c.result === 'pass').length}/${tried.length}`, last.checks.length > tried.length ? `건너뜀 ${last.checks.length - tried.length}` : '건너뜀 없음'),
+        kpi('걸린 시간', fmtMs(last.ms), `${last.label ?? last.runId} · ${last.source === 'db' ? '공유 DB' : '로컬'}`),
+        kpi('최근 실행', `${hn.allPassRuns}/${hn.total}`, '전체 통과한 실행 수', hn.allPassRuns < hn.total ? 'bad' : '')),
+      h('div', { class: 'card' }, h('h3', {}, '마지막 실행의 점검별 결과'),
+        table(['점검', '무엇을 보나', '결과', '시간', '이유', '자세히'], last.checks.map((c) => {
+          const meta = hn.checks.find((x) => x.id === c.id) ?? { label: c.id, what: '' };
+          return [meta.label, meta.what, harnessChip(c.result), fmtMs(c.ms), c.reason ?? '-', c.detail ? textDetails(c.detail, true) : '-'];
+        }), '점검 기록이 없습니다.')),
+      h('div', { class: 'card' }, h('h3', {}, '점검별 최근 기록'),
+        table(['점검', '통과', '마지막 실패 이유'], hn.byCheck.map((b) => [b.label, b.runs ? `${b.pass}/${b.runs}` : '-', b.lastFailReason ?? '-']), '기록이 없습니다.')),
+      h('div', { class: 'card' }, h('h3', {}, '최근 실행'),
+        table(['시각', '이름', '출처', ...hn.checks.map((c) => c.label), '시간'], hn.runs.map((r) => [fmtKst(r.startedAt), r.label ?? '-', r.source === 'db' ? '공유 DB' : '로컬', ...hn.checks.map((c) => {
+          const row = r.checks.find((x) => x.id === c.id);
+          return row ? harnessChip(row.result) : '-';
+        }), fmtMs(r.ms)]), '기록이 없습니다.'))));
+}
+
 function route() {
   const [page, key] = location.hash.replace(/^#\/?/, '').split('/');
-  const known = ['dashboard', 'agents', 'db', 'status', 'ai', 'test', 'e2e'].includes(page) ? page : 'agents';
+  const known = ['dashboard', 'agents', 'db', 'status', 'ai', 'test', 'e2e', 'harness'].includes(page) ? page : 'agents';
   return { page: known, key: known === 'agents' && key && state.graphs?.[key] ? key : null };
 }
 
 function render(force = false) {
   const { page, key } = route();
   const tick = page === 'agents' && !key ? Math.floor(Date.now() / 5000) : 0; // "n분 전" 글자를 가끔 새로 그린다
-  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.agentEval, state.evalMode, state.evalCell, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.e2e, state.e2ePick, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
+  const sig = JSON.stringify([page, key, tick, state.runs, state.health, state.presence, state.detail, state.check, state.error, state.runId, state.busy, state.tryOut, state.tryBusy, state.stats, state.range, state.approvals, state.ai, state.golden, state.toolEval, state.evalRound, state.agentEval, state.evalMode, state.evalCell, state.places, state.status, state.statusHistory, state.statusDraft, state.ruleStatus, state.e2e, state.e2ePick, state.harness, state.introHidden, state.note, state.userId, state.auth, state.loginError, state.loginBusy]);
   if (!force && sig === lastSig) return;
   lastSig = sig;
   for (const a of document.querySelectorAll('#nav a')) a.classList.toggle('active', a.dataset.page === page);
@@ -896,7 +1007,7 @@ function render(force = false) {
   else if (state.auth === 'closed') content = pageClosed();
   else if (state.error) content = h('p', { class: 'notice' }, state.error);
   else if (!state.graphs) content = h('p', { class: 'muted' }, '불러오는 중…');
-  else content = page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, status: pageStatus, ai: pageAi, test: pageTest, e2e: pageE2e }[page]();
+  else content = h('div', {}, introBox(page), page === 'agents' ? (key ? pageAgentDetail(key) : pageAgents()) : { dashboard: pageDashboard, db: pageDb, status: pageStatus, ai: pageAi, test: pageTest, e2e: pageE2e, harness: pageHarness }[page]());
   main.replaceChildren(content);
 }
 
@@ -927,6 +1038,17 @@ async function loadE2e() {
   }
 }
 
+// 하네스도 실행기가 도는 동안 바뀌므로 3초마다 다시 읽는다 (화면이 하네스 페이지일 때만)
+async function loadHarness() {
+  if (Date.now() - state.harnessAt < 3000) return;
+  state.harnessAt = Date.now();
+  try {
+    state.harness = await api('harness');
+  } catch (err) {
+    if (!needLogin(err)) state.note = explain(err);
+  }
+}
+
 // ---------- AI·승인 동작 ----------
 async function refreshPage() {
   const { page } = route();
@@ -938,8 +1060,9 @@ async function refreshPage() {
       [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
       state.ruleStatus = await api('rule-status').catch(() => ({ error: true })); // 날씨를 못 읽어도 장소 상태 화면은 보인다
     }
-    if (page === 'dashboard') await loadStats(true);
+    if (page === 'dashboard' || page === 'ai') await loadStats(true);
     if (page === 'e2e') state.e2e = await api('e2e');
+    if (page === 'harness') state.harness = await api('harness');
   } catch (err) {
     if (!needLogin(err)) state.note = explain(err);
   }
@@ -1037,12 +1160,13 @@ async function poll() {
     state.health = health;
     state.presence = presence;
     if (state.userId && !presence.users.some((u) => u.id === state.userId)) state.userId = null; // 접속 목록에서 사라진 사람은 선택을 푼다
-    if (route().page === 'dashboard') loadStats();
+    if (['dashboard', 'ai'].includes(route().page)) loadStats();
     if (route().page === 'test' && Date.now() - (state.agentEvalAt ?? 0) >= 5000) { // 에이전트 반복 시험 표는 5초마다
       state.agentEvalAt = Date.now();
       state.agentEval = await api('agent-eval/live').catch(() => state.agentEval);
     }
     if (route().page === 'e2e') loadE2e();
+    if (route().page === 'harness') loadHarness();
     if (state.runId) state.detail = (await api(`runs/${state.runId}`).catch(() => null))?.run ?? null;
     if (state.error && state.error.startsWith('서버')) state.error = null;
   } catch (err) {

@@ -148,3 +148,13 @@ svg.graph .arrow-fill { fill: var(--line); }
 .live-step.pass { color: var(--ok); border-color: var(--ok); }
 .live-step.blocked { color: #fff; background: var(--fail); border-color: var(--fail); }
 .live-step.running { color: var(--accent); border-color: var(--accent); animation: live 1s ease-in-out infinite; }
+
+/* 탭 설명 상자: 맨 위에 이 화면이 무엇을 하는 곳인지 적는다. ✕로 닫고 "ⓘ 이 화면 설명"으로 다시 연다 */
+.intro { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; margin-bottom: 12px; border: 1px solid var(--accent); border-radius: 10px; background: var(--llm); }
+.intro-body { flex: 1; }
+.intro-body p { margin: 4px 0 0; }
+.intro-close { flex: none; width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; }
+.intro-close:hover { color: var(--text); border-color: var(--accent); }
+.intro-reopen { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.intro-open { padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel); color: var(--accent); cursor: pointer; font-size: 12px; }
+.live-step.fail { color: var(--fail); border-color: var(--fail); }
