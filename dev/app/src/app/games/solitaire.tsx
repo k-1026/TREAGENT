@@ -18,7 +18,7 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ImageBackground, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ImageBackground, LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, TextStyle, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
@@ -43,6 +43,8 @@ import { useNavSpace } from '../../games/shared/nav_space';
 
 const SOLITAIRE_TITLE = '혼자 카드놀이'; // [창작] 팀 결정 전
 const PAD = 12;
+// 웹에서 한글 줄을 낱말 사이에서만 바꾸는 CSS (react-native 스타일 타입에는 없어 웹에서만 넣는다)
+const KEEP_WORDS = (Platform.OS === 'web' ? { wordBreak: 'keep-all' } : {}) as TextStyle;
 const WAVE = require('../../../assets/harangi_sticker_01_wave.png');
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
@@ -160,26 +162,33 @@ export default function SolitaireScreen() {
               <Text style={[styles.btnText, { color: COLOR.ink }]}>순위 보기</Text>
             </Pressable>
           </View>
-          {/* 판 카드: 게임 주머니 목록처럼 정사각형 2열 */}
+          {/* 판 카드 2열: 두 개씩 한 줄. 같은 줄 상자는 높이를 맞추고, 작은 쪽은 내용을 상자 세로 가운데에 둔다
+              (위아래로 살짝씩 늘어나 틈이 한쪽에 몰리지 않음). 홀수 개면 마지막 상자는 가운데 (2026-12-03 사용자 요청) */}
           <View style={styles.modeGrid}>
-            {MODES.map((m) => (
-              <View key={m.mode} style={[pxBox(), styles.mode]}>
-                <Text style={styles.modeName}>{m.name}</Text>
-                <Text style={styles.modeRule}>{m.rule}</Text>
-                <View style={styles.optionCol}>
-                  {m.options.map((o) => (
-                    <Pressable
-                      key={o.value}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${m.name} ${o.label}`}
-                      onPress={() => void begin(m.mode, o.value)}
-                      disabled={busy}
-                      style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
-                    >
-                      <Text style={styles.btnText}>{o.label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
+            {[0, 2, 4].map((r) => (
+              <View key={r} style={styles.modeRow}>
+                {MODES.slice(r, r + 2).map((m, _i, row) => (
+                  <View key={m.mode} style={[pxBox(), styles.mode, row.length === 1 && styles.modeSingle]}>
+                    <Text style={styles.modeName}>{m.name}</Text>
+                    <Text style={styles.modeRule} lineBreakStrategyIOS="hangul-word">
+                      {m.rule}
+                    </Text>
+                    <View style={styles.optionCol}>
+                      {m.options.map((o) => (
+                        <Pressable
+                          key={o.value}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${m.name} ${o.label}`}
+                          onPress={() => void begin(m.mode, o.value)}
+                          disabled={busy}
+                          style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
+                        >
+                          <Text style={styles.btnText}>{o.label}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                ))}
               </View>
             ))}
           </View>
@@ -256,14 +265,19 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
   bg: { flex: 1 },
   body: { flex: 1, padding: PAD, alignItems: 'center' },
-  chooseList: { gap: 10, paddingBottom: 16 },
+  // 판 고르기 화면 전체를 세로 가운데에 (화면보다 길면 위부터 채우고 스크롤, 2026-12-03 사용자 요청)
+  chooseList: { gap: 10, paddingBottom: 16, flexGrow: 1, justifyContent: 'center' },
   panel: { padding: 16, gap: 8 },
   panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  modeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
-  mode: { width: '48%', minHeight: 150, padding: 10, gap: 4 },
-  modeName: { fontSize: 15, fontWeight: '700', color: COLOR.ink },
-  // 규칙 설명: 11px 옅은 갈색은 작고 흐려 읽기 어려워서 13px 진한 밤색으로 (2026-12-03 사용자 요청)
-  modeRule: { flex: 1, fontSize: 13, lineHeight: 19, color: COLOR.ink },
+  modeGrid: { gap: 10 },
+  modeRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', gap: 8 },
+  // 상자는 내용만큼만 높이를 갖는다 (최소 높이 없음, 2026-12-03 사용자 요청)
+  mode: { flex: 1, padding: 10, gap: 6, justifyContent: 'center' },
+  modeSingle: { flexGrow: 0, flexBasis: '49%' }, // 혼자 남은 상자는 반 폭으로 가운데
+  modeName: { fontSize: 16, fontWeight: '800', color: COLOR.ink, textAlign: 'center' },
+  // 규칙 설명 (2026-12-03 사용자 요청): 11px 옅은 갈색은 작고 흐려서 14px·굵기 500으로, 판 이름보다는 연한 색.
+  // 가운데 정렬, 줄은 낱말 사이에서만 바꾼다 (웹 wordBreak, iOS lineBreakStrategyIOS)
+  modeRule: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: '#6b4034', textAlign: 'center', ...KEEP_WORDS },
   optionCol: { gap: 6 },
   btn: { paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center' },
   btnText: { fontSize: 14, fontWeight: '700', color: COLOR.paper },
