@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TREAGENT 기획서 요약 v2 (3년 손익 시뮬레이션)</title>
+<meta name="description" content="TREAGENT 기획서 요약 v2: 지자체·여행사·개인 시장 규모, 3명 인건비와 토큰·T맵·서버 비용을 넣은 3년 손익 시뮬레이션과 직접 바꿔 보는 계산기. 팀 확인 전 초안.">
+<style>
+  :root { --bg:#fbfaf7; --card:#ffffff; --ink:#2c2c2a; --muted:#5f5e5a; --line:#d3d1c7; --accent:#0f6e56; --warn:#993c1d; --pos:#0f6e56; --neg:#b3412a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1f1f1d; --card:#2a2a28; --ink:#eceae2; --muted:#b4b2a9; --line:#444441; --accent:#5dcaa5; --warn:#f0997b; --pos:#5dcaa5; --neg:#f0997b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif; line-height:1.65; }
+  main { max-width:880px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:26px; margin:8px 0 4px; }
+  h2 { font-size:20px; margin:36px 0 10px; padding-top:12px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:16px 0 6px; }
+  p, li { font-size:15px; }
+  .sub { color:var(--muted); font-size:14px; }
+  .note { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--warn); border-radius:8px; padding:10px 14px; margin:14px 0; font-size:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .card b { color:var(--accent); }
+  table { width:100%; border-collapse:collapse; font-size:14px; background:var(--card); }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  th { background:rgba(15,110,86,.10); }
+  figure { margin:12px 0; text-align:center; }
+  figure img { max-width:100%; height:auto; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  figcaption { color:var(--muted); font-size:13px; margin-top:4px; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted); }
+  .bad { color:var(--warn); font-weight:700; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  a { color:var(--accent); }
+  .sim { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin:12px 0; }
+  .sim fieldset { border:1px solid var(--line); border-radius:8px; margin:0 0 10px; padding:8px 10px; }
+  .sim legend { font-size:13px; color:var(--muted); padding:0 4px; }
+  .sim label { display:inline-flex; flex-direction:column; font-size:13px; color:var(--muted); margin:4px 10px 4px 0; }
+  .sim input[type=number] { width:118px; padding:4px 6px; font-size:14px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font-variant-numeric:tabular-nums; }
+  .sim input.s { width:64px; }
+  .sim .row { display:flex; flex-wrap:wrap; align-items:flex-end; }
+  .sim button { font:inherit; font-size:13px; padding:4px 12px; margin:0 6px 6px 0; border:1px solid var(--line); border-radius:16px; background:var(--bg); color:var(--ink); cursor:pointer; }
+  .sim button:hover { border-color:var(--accent); }
+  .sim .total { font-size:18px; margin:8px 0 4px; }
+  .sim svg text { fill:var(--muted); font-size:11px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TREAGENT 기획서 요약 v2</h1>
+  <p class="sub">2026-12-03 · 팀 확인 전 초안 · 이전 버전: <a href="treagent_planning_summary_v1.html">요약 v1</a> · 본문: <a href="treagent_planning_doc_v1.md">treagent_planning_doc_v1.md</a></p>
+  <div class="note">v2에서 바뀐 곳: <b>5장 시장 규모</b>(지자체·여행사 단계 추가), <b>7장 손익 구조</b>(3명 인건비 + 토큰·T맵·서버), <b>8장 사업 시뮬레이션</b>(3년 손익 다시 계산, 직접 바꿔 보는 계산기). 나머지 장은 v1과 같습니다. 수치는 근거 문서의 값이고, <b>가정</b> 표시 값은 확정이 아니며 목표 수치는 쓰지 않았습니다.</div>
+
+  <h2>1. 한눈에 보기</h2>
+  <div class="grid">
+    <div class="card"><b>무엇을</b><br>대구 중구에서 날씨·시간·장소 운영 상태에 맞춰 길(코스)을 바꿔 안내하고, 하랑이가 안내와 기록을 맡는 서비스</div>
+    <div class="card"><b>왜</b><br>방문 전 정보가 현장과 달라 헛걸음하거나, 더위·혼잡에 막힘. 행사 운영 쪽은 변경 안내와 결과 보고가 부담</div>
+    <div class="card"><b>누가 돈을 내나</b><br>지자체 관광부서·관광기관의 코스 제작·운영 계약, 행사 대행사 경유, <b>여행사</b>의 상품용 이용료(검토 중). 민간 팀권은 보류</div>
+    <div class="card"><b>얼마가 드나</b><br>3명 인건비가 연 약 7,765만원(최저임금 하한)으로 대부분. 체험 1회 변동비는 약 149원(글 AI 7.5 + 카드 그림 97 + T맵 44)</div>
+  </div>
+
+  <h2>2. VOC와 페인포인트</h2>
+  <p>지도 리뷰 43건과 블로그 9건에서 불만·요청 <b>52건</b>을 분류했습니다. 전체 관광객의 불편률로 바꿔 말할 수 없는 분류표입니다.</p>
+  <table>
+    <tr><th>페인포인트 후보</th><th>VOC 건수</th><th>핵심</th></tr>
+    <tr><td>대기·혼잡</td><td>13건 (강도 합 21)</td><td>줄이 길거나 자리가 없음. 축제 글이 섞여 과대일 수 있음</td></tr>
+    <tr><td>휴관·공사·운영 변경</td><td>10건 (강도 합 20)</td><td>운영 정보가 현장과 달라 <b>헛걸음</b> (알아보기 단계 8건, 강도 3은 3건)</td></tr>
+    <tr><td>날씨·온도</td><td>4건 (강도 합 5)</td><td>더위·바람·냉기로 오래 머물기 어려움</td></tr>
+  </table>
+  <p class="sub">첫 파일럿은 “운영 변경 → 대체 장소 선택 → 진행 복구”에 집중합니다.</p>
+
+  <h2>3. 페르소나</h2>
+  <div class="grid">
+    <div class="card"><b>이용자 · 1박 2일 대구 혼행객</b><br>귀가 일정 사이 여유 시간에 중구에서 짧게 둘러봄. 휴대폰으로 운영시간과 길을 확인. 20~30대는 모집 가설 <span class="tag">가설</span></div>
+    <div class="card"><b>구매·운영 · 행사 대행사 PM</b><br>여러 장소 담당자와 일정을 맞추고 당일 변경에 대응, 종료 후 발주처에 보고 <span class="tag">인터뷰 전</span></div>
+  </div>
+
+  <h2>4. 유저 플로우</h2>
+  <figure>
+    <img src="spec/agent_architecture_v1_images/user_flow.svg" alt="이용자 유저 플로우: 앱 실행부터 장부까지, 에이전트가 들어가는 지점">
+    <figcaption>실선은 코드에 있는 화면, 점선은 아직 없는 화면</figcaption>
+  </figure>
+  <figure>
+    <img src="spec/agent_architecture_v1_images/operator_flow.svg" alt="운영자(공급자) 플로우">
+    <figcaption>운영자 화면은 모두 아직 없음 (목업만 있음)</figcaption>
+  </figure>
+
+  <h2>5. 시장 규모 (TAM · SAM · SOM)</h2>
+  <h3>지자체와 여행사 (돈을 내는 쪽)</h3>
+  <table>
+    <tr><th>단계</th><th class="n">지자체 수</th><th class="n">지자체 시장 (연 1건 × 1,080만~2,071만원)</th><th class="n">여행사 수</th><th class="n">여행사 시장 (연 1회 × 30만~200만원)</th></tr>
+    <tr><td>TAM 전국</td><td class="n">245</td><td class="n">약 26.5억~50.7억원</td><td class="n">23,141</td><td class="n">약 69.4억~462.8억원</td></tr>
+    <tr><td>SAM 대구·경북</td><td class="n">33</td><td class="n">약 3.6억~6.8억원</td><td class="n">1,559</td><td class="n">약 4.7억~31.2억원</td></tr>
+    <tr><td>SOM 대구 시내</td><td class="n">10</td><td class="n">약 1.1억~2.1억원</td><td class="n">810</td><td class="n">약 2.4억~16.2억원</td></tr>
+  </table>
+  <p class="sub">모든 곳이 1년에 1번 산다는 상한입니다. 지자체 수는 행안부 누리집 목록, 여행사 수는 전국 2025-09-30·대구경북 2026-06-30 기준. 대행사는 지자체 예산을 쓰므로 금액을 따로 더하지 않았습니다. 근거: <a href="../research/bm/market_size_pnl_v1.md">market_size_pnl_v1.md</a> 2장</p>
+  <p class="sub">2027 관광 예산안(의결 전): 문체부 관광 1조 7,581억원, 대구시 문화·관광 약 3,530억원(매체마다 3,508억원으로도 보도). 대구 시내 SOM은 대구시 문화·관광 예산의 약 0.03~0.06%입니다.</p>
+  <h3>개인 (이용자 규모)</h3>
+  <figure>
+    <img src="treagent_planning_doc_v1_images/market_funnel.svg" alt="개인 이용자 시장 규모 TAM SAM SOM">
+    <figcaption>2025년 여름 4개월, 중구 외지인 방문 연인원 기준. 참여율과 구·군 7곳은 가정. 민간 팀권은 보류라 매출에 더하지 않음</figcaption>
+  </figure>
+
+  <h2>6. 비즈니스 모델 캔버스</h2>
+  <figure>
+    <img src="treagent_planning_doc_v1_images/bm_canvas.svg" alt="비즈니스 모델 캔버스 12블록">
+    <figcaption>레드팀 검증 반영(제안, 팀 확인 전). 지불자 구매 근거 없음, 가격 근거는 범위가 다른 비교 기준</figcaption>
+  </figure>
+  <p class="sub">레드팀 검증 결과(지적 21건, 11개 묶음)는 <a href="treagent_planning_summary_v1.html">요약 v1</a> 6장과 <a href="../research/bm/redteam_log_v1.md">redteam_log_v1.md</a>에 있습니다. 그중 <b>R6 비용</b>(Railway·AI 호출비 누락, 인건비 근거 약함)은 이번 7·8장에서 반영했습니다.</p>
+  <h2>6-1. 고객 여정 지도</h2>
+  <figure>
+    <img src="treagent_planning_doc_v1_images/journey_map_v2.svg" alt="고객 여정 지도 5층">
+    <figcaption>VOC 52건 기준. 알아보기 9건 모두 불만, 8건이 운영 정보 문제</figcaption>
+  </figure>
+
+  <h2>7. 손익 구조</h2>
+  <h3>고정비 (연)</h3>
+  <table>
+    <tr><th>항목</th><th class="n">금액</th><th>근거</th></tr>
+    <tr><td>인건비 3명</td><td class="n">77,650,560원</td><td>2026 최저임금 10,320원 × 월 209시간 × 3명 × 12개월. 4대보험·퇴직금 제외라 <b>하한</b></td></tr>
+    <tr><td>서버 (1년차 / 2·3년차)</td><td class="n">87,000원 / 1,305,000원</td><td>Railway·Supabase·Vercel 요금표. 1년차 최소($5/월), 이후 운영($75/월). 환율 1,450원 가정</td></tr>
+    <tr><td><b>합계 (1년차 / 2·3년차)</b></td><td class="n"><b>77,734,680원 / 78,952,680원</b></td><td></td></tr>
+  </table>
+  <h3>변동비 (체험 1회)</h3>
+  <table>
+    <tr><th>항목</th><th class="n">1회</th><th>근거</th></tr>
+    <tr><td>글 AI (길 생성 + 대화 10 + 일기 + 사진 미션 3)</td><td class="n">약 7.5원</td><td>Gemini 3.5 Flash-Lite. 길 생성은 실제 실행 21회 평균(입력 2,513 / 출력 195토큰)</td></tr>
+    <tr><td>카드 그림 1장</td><td class="n">약 97원</td><td>gemini-3.1-flash-image 1K $0.067</td></tr>
+    <tr><td>T맵 (장소 3곳: 순서 3건 + 길 안내 1건)</td><td class="n">약 44원</td><td>보행자 경로 11원/건. <b>하루 1,000건까지 무료</b>(체험 약 250회/일)</td></tr>
+    <tr><td><b>합계</b></td><td class="n"><b>약 149원</b></td><td>T맵이 무료 한도 안이면 약 105원</td></tr>
+  </table>
+  <p class="sub">지자체 계약 1건(참가 1,000명 가정)의 변동비는 약 10만~15만원이라 손익에 작습니다. 비용 대부분은 인건비입니다. 근거: <a href="../research/bm/market_size_pnl_v1.md">market_size_pnl_v1.md</a> 4·5장</p>
+
+  <h2>8. 시뮬레이션</h2>
+  <h3>사업 시뮬레이션 v2 (3년 손익)</h3>
+  <p class="sub">v1은 "계약이 있을 때만 건당 인·월만큼 인건비가 든다"고 봤습니다. v2는 <b>3명이 1년 내내 일한다</b>고 보고 인건비를 고정비로, AI·T맵을 변동비로 넣었습니다. 매출에는 여행사 이용료를 더했습니다. 전문: <a href="../research/bm/jung_summer_simulation_v2.md">jung_summer_simulation_v2.md</a></p>
+
+  <p><b>① v1의 계약 수를 그대로 넣으면 (원)</b></p>
+  <table>
+    <tr><th></th><th class="n">보수</th><th class="n">기준</th><th class="n">낙관</th></tr>
+    <tr><td>단가 · 지자체 계약 수 (1/2/3년차)</td><td class="n">1,080만 · 1/2/3</td><td class="n">1,080만 · 1/3/5</td><td class="n">2,071만 · 1/3/5</td></tr>
+    <tr><td>1년차</td><td class="n neg">-67,039,310</td><td class="n neg">-67,039,310</td><td class="n neg">-57,129,310</td></tr>
+    <tr><td>2년차</td><td class="n neg">-57,561,940</td><td class="n neg">-46,866,570</td><td class="n neg">-17,136,570</td></tr>
+    <tr><td>3년차</td><td class="n neg">-46,866,570</td><td class="n neg">-25,475,830</td><td class="n pos">+24,074,170</td></tr>
+    <tr><td><b>3년 누적</b></td><td class="n neg"><b>-171,467,820</b></td><td class="n neg"><b>-139,381,710</b></td><td class="n neg"><b>-50,191,710</b></td></tr>
+  </table>
+  <p class="sub">v1에서는 세 시나리오 모두 3년 누적 흑자(+1,764만~+1억 3,813만원)였습니다. 3명 상시 인건비가 들어가면 모두 적자로 바뀝니다.</p>
+
+  <p><b>② 손익분기 (연, 2·3년차 비용 기준)</b></p>
+  <table>
+    <tr><th>판매</th><th class="n">단가 낮음</th><th class="n">단가 높음</th></tr>
+    <tr><td>지자체 계약만</td><td class="n">1,080만원 → <b>8건</b></td><td class="n">2,071만원 → <b>4건</b></td></tr>
+    <tr><td>여행사 이용료만</td><td class="n">30만원 → <b>268곳</b></td><td class="n">200만원 → <b>40곳</b></td></tr>
+  </table>
+  <p class="sub">대구 시내 지자체는 10곳, 여행사는 810곳입니다. 매년 같은 건수라면 3년 누적이 0을 넘는 것도 8건(1,080만원) / 4건(2,071만원)부터입니다.</p>
+
+  <p><b>③ 지자체 건수 × 여행사 곳수 (연 손익, 2년차, 만원, 지자체 1,080만원)</b></p>
+  <table>
+    <tr><th>지자체 \ 여행사(200만원)</th><th class="n">0곳</th><th class="n">20곳</th><th class="n">40곳</th><th class="n">80곳</th></tr>
+    <tr><td>0건</td><td class="n neg">-7,895</td><td class="n neg">-3,902</td><td class="n pos">+92</td><td class="n pos">+8,080</td></tr>
+    <tr><td>2건</td><td class="n neg">-5,756</td><td class="n neg">-1,762</td><td class="n pos">+2,231</td><td class="n pos">+10,219</td></tr>
+    <tr><td>4건</td><td class="n neg">-3,617</td><td class="n pos">+377</td><td class="n pos">+4,370</td><td class="n pos">+12,358</td></tr>
+    <tr><td>8건</td><td class="n pos">+661</td><td class="n pos">+4,655</td><td class="n pos">+8,648</td><td class="n pos">+16,636</td></tr>
+  </table>
+  <p class="sub">여행사 단가가 30만원이면 80곳을 더해도 연 손익이 약 2,400만원만 좋아집니다(전문 5장). 칸의 값은 "그만큼 얻었다면"의 결과이며 목표가 아닙니다.</p>
+
+  <p><b>④ 무엇이 결과를 가장 크게 흔드나 (기준 시나리오 3년 누적, ±20%)</b></p>
+  <table>
+    <tr><th>가정</th><th class="n">변화 폭</th></tr>
+    <tr><td><b>인건비 단가</b></td><td class="n"><b>93,177,216원</b></td></tr>
+    <tr><td>계약 단가</td><td class="n">38,880,000원</td></tr>
+    <tr><td>계약 수</td><td class="n">38,503,332원</td></tr>
+  </table>
+  <ul>
+    <li>v1에서 가장 컸던 단가·계약 수보다 <b>인건비가 2배 이상 큽니다</b>. 인원을 바꾸면 기준 시나리오 3년 누적이 1명 +1,591만원, 2명 -6,173만원, 3명 -1억 3,938만원입니다.</li>
+    <li>카드 그림을 빼도 3년 누적은 약 87만원만 좋아집니다. 지자체 계약 규모에서는 AI·T맵 비용이 작습니다.</li>
+    <li class="bad">계약 수·여행사 곳수는 모두 가정이고 구매 신호가 없습니다 (레드팀 R2·R7). 인건비는 최저임금 하한이라 실제로는 더 큽니다.</li>
+  </ul>
+
+  <h3>직접 바꿔 보기</h3>
+  <div class="sim" id="sim">
+    <div><button type="button" data-preset="cons">보수</button><button type="button" data-preset="base">기준</button><button type="button" data-preset="opt">낙관</button><button type="button" data-preset="mix">기준 + 여행사 40곳(200만원)</button></div>
+    <fieldset><legend>비용</legend><div class="row">
+      <label>인원 (명)<input type="number" id="people" min="0" step="1"></label>
+      <label>월 인건비 (원/인)<input type="number" id="wage" min="0" step="10000"></label>
+      <label>카드 그림 생성 (1=켬, 0=끔)<input type="number" class="s" id="img" min="0" max="1" step="1"></label>
+    </div></fieldset>
+    <fieldset><legend>지자체 계약</legend><div class="row">
+      <label>단가 (원)<input type="number" id="cPrice" min="0" step="100000"></label>
+      <label>대행사 마진 (%)<input type="number" class="s" id="margin" min="0" max="100" step="1"></label>
+      <label>1년차 건수<input type="number" class="s" id="c1" min="0" step="1"></label>
+      <label>2년차<input type="number" class="s" id="c2" min="0" step="1"></label>
+      <label>3년차<input type="number" class="s" id="c3" min="0" step="1"></label>
+      <label>1건 참가 (명)<input type="number" id="perC" min="0" step="100"></label>
+    </div></fieldset>
+    <fieldset><legend>여행사 이용료</legend><div class="row">
+      <label>단가 (원)<input type="number" id="aPrice" min="0" step="10000"></label>
+      <label>1년차 곳수<input type="number" class="s" id="a1" min="0" step="1"></label>
+      <label>2년차<input type="number" class="s" id="a2" min="0" step="1"></label>
+      <label>3년차<input type="number" class="s" id="a3" min="0" step="1"></label>
+      <label>1곳 이용 (명)<input type="number" id="perA" min="0" step="10"></label>
+    </div></fieldset>
+    <div class="total" id="total"></div>
+    <svg id="chart" viewBox="0 0 600 200" width="100%" role="img" aria-label="연도별 손익 막대 그래프"></svg>
+    <table id="out"></table>
+    <p class="sub">식: 매출 − (인원 × 월 인건비 × 12 + 서버) − 이용 횟수 × (글 AI 7.5원 + 그림 97원) − T맵(연 이용 91,250회 초과 시 이용 횟수 × 44원). 서버는 1년차 월 7,250원, 2·3년차 월 108,750원. 세금·4대보험·영업비 제외.</p>
+  </div>
+
+  <h3>서비스 시뮬레이션</h3>
+  <figure>
+    <img src="treagent_planning_doc_v1_images/service_matrix.svg" alt="날씨 6가지와 시각 5가지의 모드와 코스 결과">
+    <figcaption>실제 서버 규칙 코드를 가짜 날씨·시각으로 실행한 결과 (AI 미사용)</figcaption>
+  </figure>
+  <ul>
+    <li>모드 판정은 의도대로 동작합니다 (20℃ 탐험, 30℃ 그늘, 35℃ 실내).</li>
+    <li class="bad">월요일 폭염에는 실내 코스의 3곳이 모두 월요일 휴관이라 갈 곳이 없고, 저녁에도 3곳이 닫힙니다.</li>
+    <li>영업시간을 아는 방문 장소는 48곳 중 17곳(35%)뿐이라 나머지는 열린 것으로 보고 추천합니다.</li>
+  </ul>
+  <h3>페르소나 이용 시뮬레이션</h3>
+  <table>
+    <tr><th>페인포인트</th><th>판정</th></tr>
+    <tr><td>휴관·공사·운영 변경</td><td>일부 (영업시간을 아는 장소만 걸러짐)</td></tr>
+    <tr><td>대기·혼잡</td><td>미해소 (혼잡 데이터 없음)</td></tr>
+    <tr><td>날씨·온도</td><td>일부, 새 위험 (폭염에 야외 유형 장소가 코스에 들어감)</td></tr>
+  </table>
+  <p class="sub">실제 사용자 관찰이 아닌 논리적 점검입니다.</p>
+
+  <h2>9. 결정이 필요한 것</h2>
+  <ul>
+    <li><b>인원과 인건비 기준</b> (3명 최저임금 하한 / 시장 임금 / 일부만 상시) — 3년 손익을 가장 크게 흔듭니다</li>
+    <li>판매 방식 1순위(지자체 직접 / 대행사 경유 / <b>여행사</b>)와 여행사 단가·판매 방식</li>
+    <li>지자체·여행사 연 건수 가정의 근거 (구매 신호 인터뷰 전)</li>
+    <li>T맵 요금제와 대중교통 API 신청, 카드 그림을 체험마다 만들지</li>
+    <li>레드팀 결과: AI 오류 책임 소재(후보 A/B), 가치 제안 범위를 "운영 정보"로 좁힐지</li>
+    <li>운영자 웹의 형태, 폭염 모드에서 야외 유형 장소를 코스에 넣을지</li>
+  </ul>
+  <p class="sub">근거 문서: <a href="../research/bm/market_size_pnl_v1.md">시장 규모와 길 생성 손익 v1</a> · <a href="../research/bm/jung_summer_simulation_v2.md">사업 시뮬레이션 v2</a> · 전체 결정 목록은 본문 14·15장</p>
+</main>
+<script>
+(() => {
+  const LLM = 7.48, IMG = 97.15, TMAP = 44, FREE_USES = 1000 * 365 / 4;
+  const SRV = [7250, 108750, 108750];
+  const P = {
+    cons: { people: 3, wage: 2156880, img: 1, cPrice: 10800000, margin: 0, c1: 1, c2: 2, c3: 3, perC: 1000, aPrice: 2000000, a1: 0, a2: 0, a3: 0, perA: 30 },
+    base: { people: 3, wage: 2156880, img: 1, cPrice: 10800000, margin: 0, c1: 1, c2: 3, c3: 5, perC: 1000, aPrice: 2000000, a1: 0, a2: 0, a3: 0, perA: 30 },
+    opt:  { people: 3, wage: 2156880, img: 1, cPrice: 20710000, margin: 0, c1: 1, c2: 3, c3: 5, perC: 1000, aPrice: 2000000, a1: 0, a2: 0, a3: 0, perA: 30 },
+    mix:  { people: 3, wage: 2156880, img: 1, cPrice: 10800000, margin: 0, c1: 1, c2: 3, c3: 5, perC: 1000, aPrice: 2000000, a1: 40, a2: 40, a3: 40, perA: 30 },
+  };
+  const ids = Object.keys(P.base);
+  const $ = (id) => document.getElementById(id);
+  const num = (id) => { const v = Number($(id).value); return Number.isFinite(v) && v >= 0 ? v : 0; };
+  const won = (v) => (v > 0 ? '+' : '') + Math.round(v).toLocaleString('ko-KR');
+  function calc() {
+    const v = Object.fromEntries(ids.map((k) => [k, num(k)]));
+    const years = [0, 1, 2].map((i) => {
+      const c = v['c' + (i + 1)], a = v['a' + (i + 1)];
+      const rev = c * v.cPrice * (1 - Math.min(v.margin, 100) / 100) + a * v.aPrice;
+      const fixed = v.people * v.wage * 12 + SRV[i] * 12;
+      const uses = c * v.perC + a * v.perA;
+      const tmap = uses > FREE_USES ? uses * TMAP : 0;
+      const variable = uses * (LLM + (v.img ? IMG : 0)) + tmap;
+      return { rev, fixed, variable, uses, profit: rev - fixed - variable };
+    });
+    return years;
+  }
+  function render() {
+    const ys = calc();
+    const total = ys.reduce((s, y) => s + y.profit, 0);
+    $('total').innerHTML = '3년 누적: <b class="' + (total >= 0 ? 'pos' : 'neg') + '">' + won(total) + '원</b>';
+    const rows = [['', '1년차', '2년차', '3년차'],
+      ['매출', ...ys.map((y) => won(y.rev))],
+      ['고정비 (인건비 + 서버)', ...ys.map((y) => won(-y.fixed))],
+      ['변동비 (AI + T맵)', ...ys.map((y) => won(-y.variable))],
+      ['이용 횟수', ...ys.map((y) => Math.round(y.uses).toLocaleString('ko-KR') + '회')],
+      ['손익', ...ys.map((y) => won(y.profit))]];
+    $('out').innerHTML = rows.map((r, i) => '<tr>' + r.map((c, j) => {
+      const tag = i === 0 ? 'th' : 'td';
+      const cls = j === 0 ? '' : ' class="n' + (i === 5 ? (ys[j - 1].profit >= 0 ? ' pos' : ' neg') : '') + '"';
+      return '<' + tag + cls + '>' + (i === 5 && j > 0 ? '<b>' + c + '</b>' : c) + '</' + tag + '>';
+    }).join('') + '</tr>').join('');
+    const max = Math.max(1, ...ys.map((y) => Math.abs(y.profit)));
+    const mid = 85, h = 70;
+    let s = '<line x1="40" y1="' + mid + '" x2="590" y2="' + mid + '" stroke="currentColor" stroke-opacity=".3"/>';
+    ys.forEach((y, i) => {
+      const bh = Math.abs(y.profit) / max * h, x = 90 + i * 170, top = y.profit >= 0 ? mid - bh : mid;
+      const col = y.profit >= 0 ? 'var(--pos)' : 'var(--neg)';
+      s += '<rect x="' + x + '" y="' + top + '" width="90" height="' + Math.max(1, bh) + '" fill="' + col + '" rx="3"/>';
+      s += '<text x="' + (x + 45) + '" y="' + (y.profit >= 0 ? top - 4 : top + bh + 12) + '" text-anchor="middle">' + won(y.profit / 1e4) + '만</text>';
+      s += '<text x="' + (x + 45) + '" y="194" text-anchor="middle">' + (i + 1) + '년차</text>';
+    });
+    $('chart').innerHTML = s;
+  }
+  function load(name) { ids.forEach((k) => { $(k).value = P[name][k]; }); render(); }
+  document.querySelectorAll('#sim [data-preset]').forEach((b) => b.addEventListener('click', () => load(b.dataset.preset)));
+  ids.forEach((k) => $(k).addEventListener('input', render));
+  load('base');
+})();
+</script>
+</body>
+</html>

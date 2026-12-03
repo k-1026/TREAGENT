@@ -84,7 +84,7 @@
 | 지금 어디까지 했고 무엇이 남았는지 | 위 "현황 보드" |
 | html 자료를 바로 열어 보기 (발표, 고객 전략, 리서치 등) | 배포 사이트 [k-1026.github.io/TREAGENT](https://k-1026.github.io/TREAGENT/) 의 목차 (`main`에 병합되면 자동 갱신) |
 | 5분 안에 전체 흐름 | 발표 최종본 [`presentation/20261113/20261112_plan_pitch_v10.html`](presentation/20261113/20261112_plan_pitch_v10.html) (PDF도 같은 폴더), 11/18 발표는 [`presentation/README.md`](presentation/README.md) |
-| 왜 하는지, 사업 검증 | [고객 전략](plan/treagent_customer_strategy_v1.md), [시각화 html](plan/treagent_customer_strategy_visualization_v1.html), 시장 근거 `research/bm/` |
+| 왜 하는지, 사업 검증 | [고객 전략](plan/treagent_customer_strategy_v1.md), [시각화 html](plan/treagent_customer_strategy_visualization_v1.html), 시장 근거 `research/bm/`, [여행사 납품 방식 v1](plan/spec/travel_agency_supply_v1.md) |
 | 서비스 컨셉, 길, 트랙 | [게임·서비스 컨셉](brand/game_concept.md), [기획안](plan/daeprica_hidden_quest_plan.md)의 "방향 변경"과 0장 |
 | 세계관, 하랑이 | [세계관](brand/worldview.md), [하랑이 설정](brand/character/profile/harangi_character.md), 이미지는 `brand/images/characters/` |
 | 앱 화면 설계 (스토리보드·목업) | [앱 화면 스토리보드](storyboard/app_screen_storyboard_v1.md), 목업 [홈](storyboard/app_home_mockup_v1.html)·[로그인·지역](storyboard/app_login_region_mockup_v1.html) |
