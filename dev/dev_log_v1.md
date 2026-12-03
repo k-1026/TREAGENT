@@ -13,7 +13,7 @@
 |---|---|
 | 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 576 |
 | 커밋 (`origin/dev`) | 492 |
-| PR | 402 (병합 392, 열림 2, 닫힘 8) |
+| PR | 403 (병합 392, 열림 3, 닫힘 8) |
 | 병합 PR 중 자동 승격(`dev → main`) | 14 |
 
 | 담당 | GitHub 계정 | 병합 PR |
@@ -743,6 +743,7 @@
 |---|---|---|---|
 | [478](https://github.com/k-1026/TREAGENT/pull/478) | 소정 | `dev` | fix/개발부분: 폰 홈 3D 방이 안 뜨던 문제 수정 (WebView 파일 열기, GL WebGL2 판정) |
 | [479](https://github.com/k-1026/TREAGENT/pull/479) | 소정 | `dev` | docs/기획: 시장 규모·손익 v1, 3년 손익 시뮬레이션 v2, 요약 v2, 여행사 납품 방식 v1 추가 |
+| [480](https://github.com/k-1026/TREAGENT/pull/480) | 소정 | `dev` | chore/개발부분: 안드로이드 APK 빌드 설정 추가 (EAS) |
 
 - 이 로그를 올리는 PR은 제외했습니다.
 
