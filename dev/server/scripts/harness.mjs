@@ -4,6 +4,8 @@
 // 사용 (dev/server에서, 서버를 먼저 켠다: node --env-file=.env.e2e src/index.js):
 //   node --env-file=.env.e2e scripts/harness.mjs --base http://127.0.0.1:3010
 //   선택: --sets 1 (E2E 세트 수)  --only unit,db_tables  --skip e2e  --out harness_results  --label 이름
+//   --lane <레인>: 그 레인의 단위 테스트 파일과 features 호출만 돈다 (기본 점검 unit,features). 레인은 scripts/harness_lanes.mjs.
+//     레인 8개를 동시에 돌려도 결과 파일·테스트 계정이 겹치지 않게 runId와 계정 이름에 레인을 붙인다.
 //   --upload: 끝난 뒤 결과 요약을 공유 DB(check_results)에 올린다. 배포된 관리자 화면에서 보인다. CHECK_RESULTS_DATABASE_URL이 필요하다.
 //   ralph-loop로 반복할 때 (Claude Code에서, 저장소 맨 위 폴더 기준):
 //     /ralph-loop:ralph-loop "dev/server에서 하네스를 돌리고, 실패한 점검이 있으면 원인을 고친 뒤 다시 돌린다. 모두 통과하면 <promise>HARNESS GREEN</promise>을 출력한다." --completion-promise "HARNESS GREEN" --max-iterations 5
@@ -23,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { HARNESS_CHECKS } from '../src/admin/harness_stats.js';
 import { harnessRow, uploadCheckResults } from '../src/admin/check_results.js';
+import { LANE_IDS, LANE_CHECKS, classifyTestFiles, featureCallsFor, getLane } from './harness_lanes.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -33,6 +36,7 @@ const { values: args } = parseArgs({
     out: { type: 'string', default: process.env.HARNESS_RESULTS_DIR || 'harness_results' },
     label: { type: 'string', default: '' },
     upload: { type: 'boolean', default: false },
+    lane: { type: 'string', default: '' },
   },
 });
 
@@ -61,8 +65,12 @@ if (!ANON || !SERVICE) fail('SUPABASE_ANON_KEY와 SUPABASE_SERVICE_ROLE_KEY가 �
 if (process.env.DATABASE_URL && !isLocalUrl(process.env.DATABASE_URL)) fail('DATABASE_URL이 로컬 DB가 아닙니다. .env.e2e로 실행해 주세요.');
 if (!isLocalUrl(args.base)) fail('--base는 이 컴퓨터의 서버 주소여야 합니다.');
 
+const LANE = args.lane.trim();
+if (LANE && !getLane(LANE)) fail(`--lane은 다음 중 하나여야 합니다: ${LANE_IDS.join(', ')}`);
+
 const listOf = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
-const only = listOf(args.only);
+// --lane이 있고 --only를 안 주면 레인 점검(unit, features)만 돈다.
+const only = args.only ? listOf(args.only) : LANE ? [...LANE_CHECKS] : [];
 const skip = listOf(args.skip);
 const wanted = (id) => (only.length === 0 || only.includes(id)) && !skip.includes(id);
 
@@ -122,7 +130,7 @@ let account = null; // { token, email }
 async function ensureAccount() {
   if (account) return account;
   const tag = Math.random().toString(36).slice(2, 8);
-  const email = `harness_${tag}@example.test`;
+  const email = `harness_${LANE ? `${LANE}_` : ''}${tag}@example.test`;
   const password = `Harness-${tag}-pw-123`;
   const link = await gotrue('admin/generate_link', { method: 'POST', body: { type: 'signup', email, password } });
   const otp = link.json?.email_otp ?? link.json?.properties?.email_otp;
@@ -148,9 +156,15 @@ async function dropAccount() {
 // 각 점검은 { result: 'pass'|'fail'|'skipped', reason, detail }을 돌려준다.
 
 async function checkUnit() {
-  const r = await run(process.execPath, ['--test', '--test-reporter=tap'], { cwd: SERVER_DIR, env: cleanEnv(), timeoutMs: 10 * 60_000 });
+  let files = [];
+  if (LANE) {
+    const groups = classifyTestFiles(await readdir(join(SERVER_DIR, 'test')));
+    files = groups[LANE].map((n) => join('test', n));
+    if (files.length === 0) return { result: 'skipped', reason: `레인 ${LANE}의 테스트 파일이 없습니다` };
+  }
+  const r = await run(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: SERVER_DIR, env: cleanEnv(), timeoutMs: 10 * 60_000 });
   const num = (name) => Number(r.out.match(new RegExp(`^# ${name} (\\d+)`, 'm'))?.[1] ?? NaN);
-  const detail = { tests: num('tests'), pass: num('pass'), fail: num('fail'), skipped: num('skipped') };
+  const detail = { tests: num('tests'), pass: num('pass'), fail: num('fail'), skipped: num('skipped'), ...(LANE ? { files: files.length } : {}) };
   if (r.killed) return { result: 'fail', reason: 'TIMEOUT', detail };
   if (r.code === 0) return { result: 'pass', detail };
   // 파일 안의 하위 테스트는 들여쓰기된 "not ok"로 나온다. 같은 이름은 한 번만 적는다.
@@ -257,39 +271,77 @@ async function checkE2e() {
 }
 
 // E2E가 다루지 않는 기능을 로그인한 상태로 한 번씩 부른다. 200·201이면 통과.
+// 호출 목록과 레인은 harness_lanes.mjs FEATURE_CALLS. --lane이면 그 레인 호출만 부른다.
+// 다른 레인 호출이 필요한 준비(예: 코스 레인의 일행 만들기)는 표에 넣지 않고 조용히 하며, 실패하면 준비 실패로 적는다.
 async function checkFeatures() {
+  const ids = featureCallsFor(LANE);
+  if (ids.length === 0) return { result: 'skipped', reason: `레인 ${LANE}에는 features 호출이 없습니다` };
   const acc = await ensureAccount();
   const rows = [];
-  const call = async (name, promise, note = (r) => '') => {
-    const r = await promise;
-    rows.push({ name, status: r.status, ms: r.ms, ok: r.status === 200 || r.status === 201, note: r.status === 200 || r.status === 201 ? note(r) : errOf(r) });
+  const record = (name, r, note) => {
+    const ok = r.status === 200 || r.status === 201;
+    rows.push({ name, status: r.status, ms: r.ms, ok, note: ok ? note(r) : errOf(r) });
     return r;
   };
-  await call('POST /account/username', api('/account/username', { username: `harness${acc.tag}` }));
-  await call('PUT /profile', api('/profile', { nickname: `점검${acc.tag.slice(0, 3)}`, ageGroup: '20s' }, 'PUT'));
-  await call('GET /profile', api('/profile', undefined, 'GET'));
-  await call('POST /weather', api('/weather', P), (r) => r.json?.status ?? '');
-  await call('POST /weather/mode', api('/weather/mode', P), (r) => r.json?.mode ?? '');
-  await call('GET /place-status', api('/place-status?ids=J05,J11', undefined, 'GET'));
-  const room = await call('GET /room', api('/room', undefined, 'GET'), (r) => `물건 ${r.json?.items?.length ?? '-'}개`);
-  if (Array.isArray(room.json?.items)) await call('PUT /room', api('/room', { items: room.json.items }, 'PUT'));
-  const party = await call('POST /parties', api('/parties', { theme: 'history', companion: 'friends', ageGroup: '20s' }));
-  const pid = party.json?.partyId;
-  if (pid) {
-    await call('GET /parties/:id', api(`/parties/${pid}`, undefined, 'GET'));
-    await call('POST /parties/:id/recommend', api(`/parties/${pid}/recommend`, { ...P, theme: 'history', companion: 'friends' }), (r) => `mode ${r.json?.mode ?? '-'}`);
-    await call('POST /parties/:id/candidates', api(`/parties/${pid}/candidates`, { ...P, theme: 'history', companion: 'friends' }));
+  const ctx = { room: null, pid: null, partyTried: false };
+  const partyBody = { theme: 'history', companion: 'friends', ageGroup: '20s' };
+  // 일행 id가 필요한 호출 앞에서 부른다. POST /parties가 이번 목록에 없으면 표에 넣지 않고 만든다.
+  const needParty = async () => {
+    if (ctx.pid || ctx.partyTried) return ctx.pid;
+    ctx.partyTried = true;
+    const r = await api('/parties', partyBody);
+    ctx.pid = r.json?.partyId ?? null;
+    if (!ctx.pid) rows.push({ name: '준비: POST /parties', status: r.status, ms: r.ms, ok: false, note: errOf(r) });
+    return ctx.pid;
+  };
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const game = (g, mode) => async (name) => record(name, await api('/games/start', { game: g, mode }), (r) => (r.json?.ticketId ? '티켓 받음' : ''));
+  const STEPS = {
+    'POST /account/username': async (n) => record(n, await api('/account/username', { username: `harness${acc.tag}` }), () => ''),
+    'PUT /profile': async (n) => record(n, await api('/profile', { nickname: `점검${acc.tag.slice(0, 3)}`, ageGroup: '20s' }, 'PUT'), () => ''),
+    'GET /profile': async (n) => record(n, await api('/profile', undefined, 'GET'), () => ''),
+    'POST /weather': async (n) => record(n, await api('/weather', P), (r) => r.json?.status ?? ''),
+    'POST /weather/mode': async (n) => record(n, await api('/weather/mode', P), (r) => r.json?.mode ?? ''),
+    'GET /place-status': async (n) => record(n, await api('/place-status?ids=J05,J11', undefined, 'GET'), () => ''),
+    'GET /room': async (n) => {
+      const r = record(n, await api('/room', undefined, 'GET'), (x) => `물건 ${x.json?.items?.length ?? '-'}개`);
+      ctx.room = Array.isArray(r.json?.items) ? r.json.items : null;
+    },
+    'PUT /room': async (n) => {
+      if (ctx.room) record(n, await api('/room', { items: ctx.room }, 'PUT'), () => '');
+    },
+    'POST /parties': async (n) => {
+      ctx.partyTried = true;
+      const r = record(n, await api('/parties', partyBody), () => '');
+      ctx.pid = r.json?.partyId ?? null;
+    },
+    'GET /parties/:id': async (n) => {
+      if (await needParty()) record(n, await api(`/parties/${ctx.pid}`, undefined, 'GET'), () => '');
+    },
+    'POST /parties/:id/recommend': async (n) => {
+      if (await needParty()) record(n, await api(`/parties/${ctx.pid}/recommend`, { ...P, theme: 'history', companion: 'friends' }), (r) => `mode ${r.json?.mode ?? '-'}`);
+    },
+    'POST /parties/:id/candidates': async (n) => {
+      if (await needParty()) record(n, await api(`/parties/${ctx.pid}/candidates`, { ...P, theme: 'history', companion: 'friends' }), () => '');
+    },
+    'POST /games/start (tetris)': game('tetris', 'default'),
+    'POST /games/start (card_flip)': game('card_flip', '4x3'),
+    'POST /games/start (solitaire)': game('solitaire', 'klondike_1'),
+    'GET /games/board': async (n) => record(n, await api('/games/board?game=tetris&mode=default&period=week', undefined, 'GET'), () => ''),
+    'POST /agents/talk': async (n) =>
+      record(n, await api('/agents/talk', { text: '안녕 하랑아, 오늘 어디 가면 좋을까?', context: { step: 'free' } }), (r) => `답 ${String(r.json?.reply ?? r.json?.text ?? '').length}자`),
+    'GET /agents/stamps': async (n) => record(n, await api('/agents/stamps', undefined, 'GET'), () => ''),
+    'POST /agents/diary': async (n) =>
+      record(n, await api('/agents/diary', { courseTitle: '점검 코스', date: today(), placeIds: ['J01', 'J02'], tripRef: `harness-${acc.tag}` }), (r) => r.json?.diary?.source ?? ''),
+    'POST /account/delete': async (n) => {
+      const r = record(n, await api('/account/delete', {}), () => '');
+      if (r.status === 200) account = null; // 탈퇴됨: 나중에 지울 계정이 없다
+    },
+  };
+  for (const id of ids) {
+    if (!STEPS[id]) throw new Error(`FEATURE_STEP_MISSING_${id}`);
+    await STEPS[id](id);
   }
-  for (const [game, mode] of [['tetris', 'default'], ['card_flip', '4x3'], ['solitaire', 'klondike_1']]) {
-    await call(`POST /games/start (${game})`, api('/games/start', { game, mode }), (r) => (r.json?.ticketId ? '티켓 받음' : ''));
-  }
-  await call('GET /games/board', api('/games/board?game=tetris&mode=default&period=week', undefined, 'GET'));
-  await call('POST /agents/talk', api('/agents/talk', { text: '안녕 하랑아, 오늘 어디 가면 좋을까?', context: { step: 'free' } }), (r) => `답 ${String(r.json?.reply ?? r.json?.text ?? '').length}자`);
-  await call('GET /agents/stamps', api('/agents/stamps', undefined, 'GET'));
-  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  await call('POST /agents/diary', api('/agents/diary', { courseTitle: '점검 코스', date: today, placeIds: ['J01', 'J02'], tripRef: `harness-${acc.tag}` }), (r) => r.json?.diary?.source ?? '');
-  const del = await call('POST /account/delete', api('/account/delete', {}));
-  if (del.status === 200) account = null; // 탈퇴됨: 나중에 지울 계정이 없다
   const bad = rows.filter((x) => !x.ok);
   const detail = { total: rows.length, ok: rows.length - bad.length, rows };
   return bad.length ? { result: 'fail', reason: `실패 ${bad.length}개: ${bad.slice(0, 3).map((x) => `${x.name} ${x.status}`).join(', ')}`, detail } : { result: 'pass', detail };
@@ -299,12 +351,14 @@ const RUNNERS = { unit: checkUnit, app_types: checkAppTypes, db_tables: checkDbT
 
 // ---------- 실행 ----------
 const outDir = resolve(SERVER_DIR, args.out);
-const live = { runId: null, label: null, startedAt: null, updatedAt: null, current: null, done: false, checks: [] };
+// 레인 실행은 _live_<레인>.json에 쓴다 (동시에 돌 때 서로 덮지 않게). 관리자 화면은 _live.json(전체 실행)만 읽는다.
+const LIVE_NAME = LANE ? `_live_${LANE}.json` : '_live.json';
+const live = { runId: null, lane: LANE || null, label: null, startedAt: null, updatedAt: null, current: null, done: false, checks: [] };
 async function writeLive() {
   live.updatedAt = new Date().toISOString();
-  const tmp = join(outDir, '_live.json.tmp');
+  const tmp = join(outDir, `${LIVE_NAME}.tmp`);
   await writeFile(tmp, JSON.stringify(live));
-  await rename(tmp, join(outDir, '_live.json'));
+  await rename(tmp, join(outDir, LIVE_NAME));
 }
 
 async function main() {
@@ -312,10 +366,15 @@ async function main() {
   if (health.status !== 200) fail(`서버(${args.base})가 응답하지 않습니다. node --env-file=.env.e2e src/index.js로 먼저 켜 주세요.`);
   await mkdir(outDir, { recursive: true });
   const startedAt = new Date();
-  const runId = `${startedAt.toISOString().replace(/[:.]/g, '-')}${args.label ? `_${args.label.replace(/[^\w.-]/g, '_')}` : ''}`;
+  const runId = `${startedAt.toISOString().replace(/[:.]/g, '-')}${LANE ? `_lane-${LANE}` : ''}${args.label ? `_${args.label.replace(/[^\w.-]/g, '_')}` : ''}`;
   Object.assign(live, { runId, label: args.label || null, startedAt: startedAt.toISOString() });
   await writeLive();
   console.log(`하네스 ${runId} → ${outDir}`);
+  if (LANE) console.log(`레인 ${LANE} (${getLane(LANE).name}): 점검 ${only.join(', ')}`);
+  else {
+    const common = classifyTestFiles(await readdir(join(SERVER_DIR, 'test'))).common;
+    if (common.length) console.log(`참고: 어느 레인에도 안 들어간 공통 테스트 ${common.length}개는 전체 실행(unit)에서만 돈다.`);
+  }
 
   const checks = [];
   for (const c of HARNESS_CHECKS) {
@@ -343,7 +402,7 @@ async function main() {
   const tried = checks.filter((c) => c.result !== 'skipped');
   const allPass = tried.length > 0 && tried.every((c) => c.result === 'pass');
   const endedAt = new Date();
-  const record = { runId, label: args.label || null, base: args.base, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(), ms: endedAt - startedAt, allPass, checks };
+  const record = { runId, lane: LANE || null, label: args.label || null, base: args.base, startedAt: startedAt.toISOString(), endedAt: endedAt.toISOString(), ms: endedAt - startedAt, allPass, checks };
   await writeFile(join(outDir, `${runId}.json`), JSON.stringify(record, null, 2));
   Object.assign(live, { current: null, done: true, checks });
   await writeLive();
