@@ -5,7 +5,7 @@
  * 모드마다 다른 규칙은 klondike.ts · spider.ts · freecell.ts · pyramid.ts · tripeaks.ts가 맡는다.
  * 문구는 [임시 문구] (팀 확인 전).
  */
-import { clearMarks, commit, fitsFoundation, Game, Mode, pilesOf, Pile, Rand, Sel, setPile } from './engine';
+import { Card, clearMarks, commit, fitsFoundation, Game, Mode, pilesOf, Pile, Rand, Sel, setPile } from './engine';
 import { dealFreecell, freecellHint, freecellTap, freecellWon } from './freecell';
 import { dealKlondike, klondikeHint, klondikeTap, klondikeWon } from './klondike';
 import { dealPyramid, pyramidHint, pyramidStuck, pyramidTap, pyramidWon } from './pyramid';
@@ -111,8 +111,16 @@ export function canAutoFinish(g: Game): boolean {
   return !stockLeft && !hidden;
 }
 
-// 기초 더미로 올릴 수 있는 카드 한 장을 옮긴 새 더미 배열. 없으면 null
-function oneFoundationMove(piles: Pile[]): Pile[] | null {
+// 자동 채우기 한 수: 어느 카드를 어느 더미에서 기초 더미(to)로 올리는지
+export interface AutoStep {
+  card: Card;
+  from: number;
+  fromIndex: number;
+  to: number;
+}
+
+// 기초 더미로 올릴 수 있는 카드 한 장을 옮긴 새 더미 배열과 그 한 수. 없으면 null
+function oneFoundationStep(piles: Pile[]): { piles: Pile[]; step: AutoStep } | null {
   for (let i = 0; i < piles.length; i++) {
     const p = piles[i];
     if (p.kind !== 'tableau' && p.kind !== 'cell' && p.kind !== 'waste') continue;
@@ -120,10 +128,25 @@ function oneFoundationMove(piles: Pile[]): Pile[] | null {
     if (!c) continue;
     for (let f = 0; f < piles.length; f++) {
       if (piles[f].kind !== 'foundation' || !fitsFoundation(piles[f], c)) continue;
-      return setPile(setPile(piles, i, p.cards.slice(0, -1)), f, [...piles[f].cards, c]);
+      const next = setPile(setPile(piles, i, p.cards.slice(0, -1)), f, [...piles[f].cards, c]);
+      return { piles: next, step: { card: c, from: i, fromIndex: p.cards.length - 1, to: f } };
     }
   }
   return null;
+}
+
+// 자동 채우기가 할 수들의 목록 (화면이 카드가 날아가는 모습을 먼저 그릴 때 쓴다). 판은 바꾸지 않는다
+export function autoFinishPlan(g: Game): AutoStep[] {
+  if (!canAutoFinish(g)) return [];
+  let piles = g.piles;
+  const steps: AutoStep[] = [];
+  for (let guard = 0; guard < 52; guard++) {
+    const next = oneFoundationStep(piles);
+    if (!next) break;
+    piles = next.piles;
+    steps.push(next.step);
+  }
+  return steps;
 }
 
 export function autoFinishGame(g: Game): Game {
@@ -131,9 +154,9 @@ export function autoFinishGame(g: Game): Game {
   let piles = g.piles;
   let good = 0;
   for (let guard = 0; guard < 52; guard++) {
-    const next = oneFoundationMove(piles);
+    const next = oneFoundationStep(piles);
     if (!next) break;
-    piles = next;
+    piles = next.piles;
     good++;
   }
   return good ? commit(g, piles, good) : g;

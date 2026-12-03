@@ -28,10 +28,11 @@ import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
-import { SolitaireBoard } from '../../games/solitaire/board';
+import { SolitaireBoard, layoutBoard } from '../../games/solitaire/board';
+import { AutoFly, type Flight } from '../../games/solitaire/auto_fly';
 import { SolitaireButtons, solitaireKeys } from '../../games/solitaire/controls';
-import { WinEffect } from '../../games/solitaire/win_effect';
-import { MODES, modeName } from '../../games/solitaire/modes';
+import { WinEffect, type WinCard } from '../../games/solitaire/win_effect';
+import { MODES, autoFinishPlan, modeName } from '../../games/solitaire/modes';
 import { spiderDealBlocked } from '../../games/solitaire/spider';
 import { useSolitaire } from '../../games/solitaire/use_solitaire';
 import { useBoardPlay } from '../../games/shared/use_board_play';
@@ -70,18 +71,71 @@ export default function SolitaireScreen() {
     },
     [busy, beginBoard, start],
   );
-  const controls = useMemo(() => ({ hint, autoFinish, undo, togglePause, chooseAgain }), [hint, autoFinish, undo, togglePause, chooseAgain]);
-  const keys = useMemo(() => solitaireKeys(controls), [controls]);
-  useGameKeys(keys, status !== 'choose', false);
-  // 다른 화면으로 가면 멈춘다
-  useFocusEffect(useCallback(() => pause, [pause]));
-
   // 판 자리의 실제 크기 (화면 폭 · 남은 높이)
   const [area, setArea] = useState({ w: 0, h: 0 });
   const onArea = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setArea((a) => (a.w === Math.floor(width) && a.h === Math.floor(height) ? a : { w: Math.floor(width), h: Math.floor(height) }));
   }, []);
+
+  // 자동 채우기: 카드가 기초 더미로 날아가는 모습을 먼저 보여 주고(AutoFly), 끝나면 판을 실제로 바꾼다.
+  // 그동안은 조작을 막는다. 판 상태는 한 번의 'auto' 동작으로만 바뀌므로 순위표 기록은 그대로다.
+  const [flights, setFlights] = useState<Flight[] | null>(null);
+  const flying = flights !== null;
+  const startAuto = useCallback(() => {
+    if (!game || flying) return;
+    const steps = autoFinishPlan(game);
+    const items = layoutBoard(game, area.w, area.h).items;
+    const flown: Flight[] = [];
+    let ok = steps.length > 0;
+    for (const s of steps) {
+      const from = items.find((it) => it.pile === s.from && it.index === s.fromIndex);
+      const to = items.find((it) => it.pile === s.to);
+      if (!from || !to) {
+        ok = false;
+        break;
+      }
+      flown.push({ card: s.card, pile: s.from, index: s.fromIndex, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y } });
+    }
+    if (ok) setFlights(flown);
+    else autoFinish(); // 그릴 자리를 못 찾으면 연출 없이 바로 채운다
+  }, [game, flying, area.w, area.h, autoFinish]);
+  const finishAuto = useCallback(() => {
+    setFlights(null);
+    autoFinish();
+  }, [autoFinish]);
+
+  const controls = useMemo(
+    () => ({ hint: flying ? () => {} : hint, autoFinish: startAuto, undo: flying ? () => {} : undo, togglePause, chooseAgain }),
+    [flying, hint, startAuto, undo, togglePause, chooseAgain],
+  );
+  const keys = useMemo(() => solitaireKeys(controls), [controls]);
+  useGameKeys(keys, status !== 'choose', false);
+  // 다른 화면으로 가면 멈춘다
+  useFocusEffect(useCallback(() => pause, [pause]));
+
+  // 연출이 그려질 판 자리 (board.tsx와 같은 계산)
+  const layout = useMemo(() => (game && area.w > 0 && area.h > 0 ? layoutBoard(game, area.w, area.h) : null), [game, area.w, area.h]);
+  const hidden = useMemo(() => (flights ? new Set(flights.map((f) => `${f.pile}:${f.index}`)) : undefined), [flights]);
+  // 완성 연출: 기초 더미의 카드가 모두 날아간다 (기초 더미 자리에서 출발)
+  const winCards = useMemo<WinCard[]>(() => {
+    if (!game || !layout || status !== 'won') return [];
+    const at = new Map(layout.items.map((it) => [it.pile, it] as const));
+    const out: WinCard[] = [];
+    game.piles.forEach((p, pi) => {
+      const it = at.get(pi);
+      if (p.kind !== 'foundation' || !it) return;
+      p.cards.forEach((c, ci) => out.push({ card: c, pile: pi, index: ci, x: it.x, y: it.y }));
+    });
+    return out;
+  }, [game, layout, status]);
+  const overlay =
+    layout && (flights || winCards.length) ? (
+      <>
+        {flights && <AutoFly flights={flights} w={layout.w} h={layout.h} onDone={finishAuto} />}
+        {winCards.length > 0 && <WinEffect cards={winCards} w={layout.w} h={layout.h} areaH={area.h} />}
+      </>
+    ) : undefined;
 
   const over = status === 'won' || status === 'stuck';
   let message = '';
@@ -146,7 +200,17 @@ export default function SolitaireScreen() {
           </Text>
 
           <View style={styles.area} onLayout={onArea}>
-            {area.w > 0 && area.h > 0 && <SolitaireBoard game={game} availW={area.w} availH={area.h} onTap={tap} onDrop={drop} />}
+            {area.w > 0 && area.h > 0 && (
+              <SolitaireBoard
+                game={game}
+                availW={area.w}
+                availH={area.h}
+                onTap={flying ? () => {} : tap}
+                onDrop={flying ? () => {} : drop}
+                hidden={hidden}
+                overlay={overlay}
+              />
+            )}
             {status === 'paused' && <GameCover title="잠깐 쉬어요" button="계속하기" onPress={togglePause} />}
             {/* 3) 다 모았을 때 · 막혔을 때 */}
             {status === 'won' && (
@@ -161,14 +225,13 @@ export default function SolitaireScreen() {
                 onPress2={board.openBoard}
               />
             )}
-            {status === 'won' && <WinEffect />}
             {status === 'stuck' && (
               <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => void begin(game.mode, game.option)} />
             )}
           </View>
 
           <View style={styles.controls}>
-            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} canAuto={canAuto} over={over} />
+            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} canAuto={canAuto && !flying} over={over} />
           </View>
         </>
       )}
