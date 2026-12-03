@@ -119,7 +119,7 @@ export default function CardFlipScreen() {
             <ScoreBox label="시도" value={game.moves} />
             <ScoreBox label="찾은 쌍" value={game.matched.length} />
             <View style={styles.face}>
-              <HaraFace size={40} mood={laughing ? 'laugh' : 'normal'} />
+              <HaraFace size={52} mood={laughing ? 'laugh' : 'normal'} />
             </View>
             <Pressable
               accessibilityRole="button"
@@ -175,11 +175,11 @@ const styles = StyleSheet.create({
   btn: { paddingVertical: 12, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
   sizeRow: { flexDirection: 'row', gap: 12 },
-  sizeBox: { flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
   sizePairs: { fontSize: 16, fontWeight: '700', color: COLOR.paper },
-  bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
-  face: { width: 52, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch', justifyContent: 'center', alignSelf: 'stretch' },
+  face: { width: 52, alignItems: 'center', justifyContent: 'center' },
   change: { paddingHorizontal: 12, justifyContent: 'center' },
   changeText: { fontSize: 13, fontWeight: '700', color: COLOR.ink },
 });

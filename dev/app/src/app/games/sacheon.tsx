@@ -125,7 +125,7 @@ export default function SacheonScreen() {
             <ScoreBox label="시간(초)" value={seconds} />
             <ScoreBox label="힌트" value={game.hints} />
             <View style={styles.face}>
-              <HaraFace size={40} mood={laughing ? 'laugh' : 'normal'} />
+              <HaraFace size={52} mood={laughing ? 'laugh' : 'normal'} />
             </View>
           </View>
 
@@ -179,11 +179,11 @@ const styles = StyleSheet.create({
   btn: { paddingVertical: 12, alignItems: 'center' },
   btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
   sizeRow: { flexDirection: 'row', gap: 12 },
-  sizeBox: { flex: 1, minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
   sizePairs: { fontSize: 16, fontWeight: '700', color: COLOR.paper },
   bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
-  face: { width: 52, marginLeft: 'auto', borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  face: { width: 52, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
   boardWrap: { borderRadius: 6 },
   controls: { alignSelf: 'stretch', marginTop: 12 },
 });
