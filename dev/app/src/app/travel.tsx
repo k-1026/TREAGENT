@@ -115,6 +115,7 @@ export default function TravelScreen() {
   const routeIds = route?.places.map((p) => p.id).join('|') ?? '';
   const { markReached } = today;
   const reached = today.visit?.key === routeIds ? today.visit.count : 0; // 도착한 장소 수
+  const tripRef = today.visit?.key === routeIds ? today.visit.tripRef : null; // 이 여행의 임시 번호 (여행 카드를 한 번만 그리는 데 쓴다)
 
   // 다음 장소 일시 중단 (목업 travel_map_mockup_v1.html "다음 장소 일시 중단"): 운영자가 장소를 paused로 바꾸면
   // 안내 띠와 [대체 길 보기]를 띄우고, 그 장소의 도착 확인을 막는다. 화면을 보는 동안 STATUS_CHECK_MS마다 다시 묻는다.
@@ -377,6 +378,10 @@ export default function TravelScreen() {
     pushTalk({ who: 'hara', text: line('done', { count: stampCount }) });
   }, [route, total0, reached, stampsRead, inMission, stampCount, talkOnce, pushTalk]);
 
+  // 완주 카드 그림은 미리 만든 그림 중 1장을 카드 화면이 고른다 (lib/trip_card_pics.ts, 2026-12-03 사용자 결정).
+  // 그래서 완주 때 서버에 그림 생성(POST /agents/card)을 맡기지 않는다.
+  const theme = today.prefs?.theme ?? '';
+
   // 길 안내를 시작할 때 내 위치를 아직 못 읽었다면(첫 장소부터 잡힌 경로), 위치가 잡힌 뒤 한 번 내 위치에서 다시 잡는다.
   const lateTried = useRef(false);
   useEffect(() => { lateTried.current = false; }, [route, attempt]);
@@ -517,7 +522,8 @@ export default function TravelScreen() {
   const nextPlace = route.places[Math.min(reached, route.places.length - 1)]; // 지도 실패 안내에 쓸 다음 장소
   // 완주 한 장(/trip_card?done=1)에 넘길 값: 길 이름과 장소 이름·id만 (좌표는 넘기지 않는다)
   // got: 장소별 도장 여부 (1 받음, 0 없음)
-  const doneParams = () => ({ done: '1', title: route.title, names: placeNames.join('|'), ids: route.places.map((p) => p.id).join('|'), got: route.places.map((p) => (stamped.has(p.id) ? '1' : '0')).join('') });
+  // trip: 여행 번호, theme: 길 분위기 (카드 화면이 같은 여행 카드 그림을 받는 데 쓴다)
+  const doneParams = () => ({ done: '1', title: route.title, trip: tripRef ?? '', theme, names: placeNames.join('|'), ids: route.places.map((p) => p.id).join('|'), got: route.places.map((p) => (stamped.has(p.id) ? '1' : '0')).join('') });
   // [미션 하기]: /mission 화면으로 가지 않고 이 화면의 대화에서 한다 (설계 4-1 A). 확대 중이면 줄이고 지도를 접는다.
   const openMission = (i: number) => {
     const p = route.places[i];

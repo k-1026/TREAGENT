@@ -3,7 +3,8 @@
  *  - 저장, 휴대폰: 카드 칸을 PNG로 찍어(react-native-view-shot) 사진첩에 넣는다(expo-media-library). 사진 추가 권한만 묻는다.
  *  - 저장, 웹: 카드 칸을 PNG로 찍어 파일로 내려받는다 (html2canvas-pro가 있어야 찍힌다).
  *  - 공유, 휴대폰: 카드 PNG를 붙여 휴대폰 기본 공유창을 연다(expo-sharing). 어느 앱으로 보낼지는 공유창에서 고른다.
- *  - 공유, 웹: 브라우저가 파일 공유를 지원하면(navigator.share) 공유창을 연다. 지원하지 않으면 'unsupported'.
+ *  - 공유, 웹: 브라우저가 파일 공유를 지원하면(navigator.share) 공유창을 연다. 지원하지 않으면 카드 이미지를
+ *    클립보드에 복사하고 'copied' (2026-12-03 사용자 결정). 복사도 안 되면 'unsupported'.
  *  - shareCardImage는 게임 순위 카드 공유(games/shared/rank_share.tsx)도 같이 쓴다 (파일 이름·공유창 제목만 다르게).
  *  - 앞뒤 저장(saveCardImages): 사진첩 'daeprica' 앨범에 넣는다. 앨범을 찾거나 만들 수 없으면(예: 아이폰에서 사진 추가 권한만 있을 때)
  *    앨범 없이 사진첩에 저장하고 'saved_no_album'을 돌려준다. 저장 자체가 실패하지 않게 하려는 것이다 [확인 필요: 실제 기기].
@@ -17,7 +18,7 @@ import { captureRef } from 'react-native-view-shot';
 
 type CardRef = RefObject<ComponentRef<typeof View> | null>;
 export type SaveResult = 'saved' | 'saved_no_album' | 'downloaded' | 'denied' | 'failed';
-export type ShareResult = 'shared' | 'cancelled' | 'unsupported' | 'failed';
+export type ShareResult = 'shared' | 'copied' | 'cancelled' | 'unsupported' | 'failed';
 
 /** 파일 이름: trip_card_20261127.png (오늘 날짜). base로 앞부분을 바꿀 수 있다 (예: game_rank) */
 function fileName(base = 'trip_card'): string {
@@ -55,13 +56,26 @@ export async function shareCardImage(target: CardRef, opts: { base?: string; tit
   try {
     if (Platform.OS === 'web') {
       const nav = typeof navigator !== 'undefined' ? navigator : undefined;
-      if (!nav?.share || !nav.canShare) return 'unsupported';
+      const canCopy = !!nav?.clipboard?.write && typeof ClipboardItem !== 'undefined';
+      if (!(nav?.share && nav.canShare) && !canCopy) return 'unsupported';
       const uri = await captureRef(target, { format: 'png', result: 'data-uri' });
       const blob = await (await fetch(uri)).blob();
       const file = new File([blob], fileName(base), { type: 'image/png' });
-      if (!nav.canShare({ files: [file] })) return 'unsupported';
-      await nav.share({ files: [file] });
-      return 'shared';
+      if (nav?.share && nav.canShare?.({ files: [file] })) {
+        await nav.share({ files: [file] });
+        return 'shared';
+      }
+      // 공유창이 없는 브라우저(PC, 앱 안 브라우저 등): 카드 이미지를 클립보드에 복사한다. 보낼 곳에 붙여 넣으면 된다
+      // 클립보드 쓰기를 막은 브라우저(권한 거부)도 있어서, 실패하면 'unsupported'로 돌려 [저장]을 안내한다
+      if (canCopy) {
+        try {
+          await nav!.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          return 'copied';
+        } catch {
+          return 'unsupported';
+        }
+      }
+      return 'unsupported';
     }
     if (!(await Sharing.isAvailableAsync())) return 'unsupported';
     const uri = await captureRef(target, { format: 'png', result: 'tmpfile', fileName: fileName(base).replace('.png', '') });
