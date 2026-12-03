@@ -111,7 +111,7 @@ export default function SolitaireScreen() {
             {MODES.map((m) => (
               <View key={m.mode} style={[pxBox(), styles.mode]}>
                 <Text style={styles.modeName}>{m.name}</Text>
-                <Text style={styles.modeRule} numberOfLines={4}>{m.rule}</Text>
+                <Text style={styles.modeRule}>{m.rule}</Text>
                 <View style={styles.optionCol}>
                   {m.options.map((o) => (
                     <Pressable
@@ -199,7 +199,8 @@ const styles = StyleSheet.create({
   modeGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   mode: { width: '48%', minHeight: 150, padding: 10, gap: 4 },
   modeName: { fontSize: 15, fontWeight: '700', color: COLOR.ink },
-  modeRule: { flex: 1, fontSize: 11, lineHeight: 15, color: COLOR.muted },
+  // 규칙 설명: 11px 옅은 갈색은 작고 흐려 읽기 어려워서 13px 진한 밤색으로 (2026-12-03 사용자 요청)
+  modeRule: { flex: 1, fontSize: 13, lineHeight: 19, color: COLOR.ink },
   optionCol: { gap: 6 },
   btn: { paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center' },
   btnText: { fontSize: 14, fontWeight: '700', color: COLOR.paper },
