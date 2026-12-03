@@ -81,6 +81,24 @@ async function readBytes(uri: string): Promise<ArrayBuffer> {
     });
   }
 }
+// three.js 렌더러 만들기
+// three r163부터는 WebGL2만 받고, 넘겨받은 gl이 `instanceof WebGLRenderingContext`이면 WebGL1로 보고 멈춘다.
+// expo-gl 네이티브 56.0.5~58.0.3은 WebGL2 컨텍스트도 이 검사에 참이 된다 (expo-gl CHANGELOG 58.0.4에서 고침).
+// Expo Go는 앱 안에 든 네이티브를 쓰므로 옛 버전일 수 있다 → 진짜 WebGL2일 때만, 만드는 동안 그 이름을 잠깐 가린다.
+function makeRenderer(gl: ExpoWebGLRenderingContext, canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+  const webgl2 = (gl as { supportsWebGL2?: boolean }).supportsWebGL2 ?? typeof (gl as { createVertexArray?: unknown }).createVertexArray === 'function';
+  if (!webgl2) throw new Error('이 기기의 GL은 WebGL2(OpenGL ES 3.0)를 지원하지 않아요');
+  const g = globalThis as { WebGLRenderingContext?: unknown };
+  const saved = g.WebGLRenderingContext;
+  const hide = typeof saved === 'function' && gl instanceof (saved as new () => object);
+  if (hide) g.WebGLRenderingContext = undefined;
+  try {
+    return new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGL2RenderingContext, antialias: false });
+  } finally {
+    if (hide) g.WebGLRenderingContext = saved;
+  }
+}
+
 async function loadModel(): Promise<ArrayBuffer | null> {
   const asset = Asset.fromModule(ROOM_ASSETS.model);
   await asset.downloadAsync();
@@ -110,7 +128,8 @@ export function Room3DGL(props: Room3DProps) {
         removeEventListener: () => {},
         getContext: () => gl,
       };
-      renderer = new THREE.WebGLRenderer({ canvas: canvas as unknown as HTMLCanvasElement, context: gl as unknown as WebGL2RenderingContext, antialias: false });
+      if (__DEV__) console.log(`[홈 3D 방] gl ${String(gl.getParameter(gl.VERSION))}, WebGL2 ${String((gl as { supportsWebGL2?: boolean }).supportsWebGL2)}`);
+      renderer = makeRenderer(gl, canvas as unknown as HTMLCanvasElement);
       const modelTextures = { head: dataTexture(GL_TEXTURES.head), body: dataTexture(GL_TEXTURES.body) };
       scene = createRoomScene({ renderer, dom: false, loadModel, modelTextures, quality: 'low', emit: (e) => live.current.onEvent(e) });
     } catch (e) {
