@@ -1,27 +1,31 @@
 /*
- * [win_effect.tsx] 다 모았을 때 나오는 완성 연출: 기초 더미의 카드가 튀어나와 바닥까지 통통 튀며 흩어진다
+ * [win_effect.tsx] 다 모았을 때 나오는 완성 연출 (윈도 솔리테어 엔딩처럼)
  *
- *  - 윈도 솔리테어의 엔딩처럼 카드 뒷면 대신 앞면을 그대로 쓴다. 기초 더미 자리에서 하나씩 시간차를 두고 출발한다.
- *  - x는 옆으로 밀려 나가고, y는 위로 튀었다가 Easing.bounce로 바닥에 닿으며 여러 번 튄다. 끝나도 그 자리에 남는다.
- *  - 조각 위치·방향은 마운트할 때 한 번 정하고 Animated로만 움직인다 (JS 타이머 없음).
- *  - 판 좌표(board.tsx의 overlay)에 그린다. 손가락은 막지 않는다 (pointerEvents none).
- *  - 상태가 won일 때만 마운트한다. 되돌리기·다시 하기로 사라지면 카드도 같이 사라진다.
+ *  - 기초 더미의 카드를 앞면 그대로 하나씩 튕겨 낸다. 카드는 중력을 받고, 바닥과 옆벽에 튕기며 판 전체를 돌아다닌다.
+ *  - 궤적은 마운트할 때 JS로 한 번 계산해 키프레임으로 만들고, 재생은 Animated(타이머 없음)로 한다.
+ *    매번 같은 궤적이 나오도록 난수 대신 카드 순서로 정한 값(pseudo)을 쓴다.
+ *  - 끝나도 마지막 자리에 남는다. 결과창은 이 시간(WIN_EFFECT_MS)이 지난 뒤 화면이 띄운다.
+ *  - 손가락은 막지 않는다 (pointerEvents none). 상태가 won일 때만 마운트한다.
  *
- * 쓰는 곳: src/games/solitaire/board.tsx의 overlay → src/app/games/solitaire.tsx
+ * 쓰는 곳: src/app/games/solitaire.tsx (판 자리 안, 결과창 아래)
  */
 import { useEffect, useMemo } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { CardView } from './card';
 import { Card } from './engine';
 
-const STAGGER_MS = 40; // 카드 한 장마다 출발을 늦추는 시간
-const FALL_MS = 2400; // 한 장이 튀어 다니는 전체 시간
+export const WIN_EFFECT_MS = 6000; // 연출 전체 시간. 이 뒤에 결과창을 띄운다
+const STAGGER_MS = 60; // 카드 한 장마다 출발을 늦추는 시간
+const SAMPLE_MS = 40; // 궤적 키프레임 간격
+const GRAVITY = 2.4; // 중력 (판 높이 기준, 초당)
+const BOUNCE_FLOOR = 0.62; // 바닥에 튕길 때 남는 속도 비율
+const BOUNCE_WALL = 0.8; // 벽에 튕길 때 남는 속도 비율
 
 export interface WinCard {
   card: Card;
   pile: number;
   index: number;
-  x: number; // 판 좌표: 출발 자리 (기초 더미)
+  x: number; // 판 자리 좌표: 출발 자리 (기초 더미)
   y: number;
 }
 
@@ -33,48 +37,82 @@ function pseudo(i: number, k: number) {
   return x - Math.floor(x);
 }
 
-export function WinEffect({ cards, w, h, areaH }: { cards: WinCard[]; w: number; h: number; areaH: number }) {
-  const { width } = useWindowDimensions();
+// 카드 한 장의 궤적: 시간 비율(0~1)마다의 x, y (카드 왼쪽 위 기준, 판 좌표)
+function trajectory(i: number, x0: number, y0: number, areaW: number, areaH: number, w: number, h: number) {
+  const steps = Math.round(WIN_EFFECT_MS / SAMPLE_MS);
+  const dt = SAMPLE_MS / 1000;
+  const sub = 6; // 한 키프레임 안에서 물리를 나눠 계산 (튕김이 거칠지 않게)
+  const floor = Math.max(0, areaH - h);
+  const wall = Math.max(0, areaW - w);
+  let x = x0;
+  let y = y0;
+  let vx = (pseudo(i, 1) < 0.5 ? -1 : 1) * areaW * (0.25 + pseudo(i, 2) * 0.45);
+  let vy = -areaH * (0.55 + pseudo(i, 3) * 0.35);
+  const ts: number[] = [];
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let k = 0; k <= steps; k++) {
+    ts.push(k / steps);
+    xs.push(x);
+    ys.push(y);
+    for (let s = 0; s < sub; s++) {
+      const d = dt / sub;
+      vy += GRAVITY * areaH * d;
+      x += vx * d;
+      y += vy * d;
+      if (y > floor) {
+        y = floor;
+        vy = -Math.abs(vy) * BOUNCE_FLOOR;
+        vx *= 0.97; // 바닥에서 조금씩 미끄러져 멈춘다
+        if (Math.abs(vy) < areaH * 0.02) vy = 0;
+      }
+      if (x < 0) {
+        x = 0;
+        vx = Math.abs(vx) * BOUNCE_WALL;
+      } else if (x > wall) {
+        x = wall;
+        vx = -Math.abs(vx) * BOUNCE_WALL;
+      }
+    }
+  }
+  return { ts, xs, ys };
+}
+
+export function WinEffect({ cards, w, h, areaW, areaH }: { cards: WinCard[]; w: number; h: number; areaW: number; areaH: number }) {
   const useNativeDriver = Platform.OS !== 'web';
 
-  // 방향과 세기는 카드 순서로 정한다 (렌더 중에 난수를 쓰면 다시 그릴 때마다 달라진다)
-  const plan = useMemo(
+  const paths = useMemo(
     () =>
-      cards.map((c, i) => ({
-        delay: i * STAGGER_MS,
-        dx: (pseudo(i, 1) < 0.5 ? -1 : 1) * (width * 0.2 + pseudo(i, 2) * width * 0.45),
-        jump: h * (1.2 + pseudo(i, 3) * 1.2),
-        // 바닥: 판 아래 끝 (카드 좌표 기준으로 바꿔서 쓴다)
-        floor: Math.max(0, areaH - c.y - h),
-      })),
-    [cards, width, h, areaH],
+      cards.map((c, i) => {
+        const t = trajectory(i, c.x, c.y, areaW, areaH, w, h);
+        return {
+          delay: i * STAGGER_MS,
+          ts: t.ts,
+          dx: t.xs.map((x) => x - c.x),
+          dy: t.ys.map((y) => y - c.y),
+        };
+      }),
+    [cards, areaW, areaH, w, h],
   );
-  const anims = useMemo(() => cards.map(() => ({ x: new Animated.Value(0), y: new Animated.Value(0) })), [cards]);
+  const anims = useMemo(() => cards.map(() => new Animated.Value(0)), [cards]);
 
   useEffect(() => {
-    const runs = anims.map((a, i) =>
-      Animated.sequence([
-        Animated.delay(plan[i].delay),
-        Animated.parallel([
-          Animated.timing(a.x, { toValue: 1, duration: FALL_MS, easing: Easing.out(Easing.quad), useNativeDriver }),
-          Animated.timing(a.y, { toValue: 1, duration: FALL_MS, easing: Easing.bounce, useNativeDriver }),
-        ]),
-      ]),
+    const runs = anims.map((v, i) =>
+      Animated.timing(v, { toValue: 1, duration: WIN_EFFECT_MS, delay: paths[i].delay, easing: Easing.linear, useNativeDriver }),
     );
     const all = Animated.parallel(runs);
     all.start();
     return () => all.stop();
-  }, [anims, plan, useNativeDriver]);
+  }, [anims, paths, useNativeDriver]);
 
   if (!cards.length) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {cards.map((c, i) => {
-        const a = anims[i];
-        const p = plan[i];
-        const translateX = a.x.interpolate({ inputRange: [0, 1], outputRange: [0, p.dx] });
-        // 처음엔 위로 튀어 오르고(-jump), 바닥(floor)에서 bounce로 여러 번 튄다
-        const translateY = a.y.interpolate({ inputRange: [0, 1], outputRange: [-p.jump, p.floor] });
+        const v = anims[i];
+        const p = paths[i];
+        const translateX = v.interpolate({ inputRange: p.ts, outputRange: p.dx });
+        const translateY = v.interpolate({ inputRange: p.ts, outputRange: p.dy });
         return (
           <Animated.View
             key={`${c.pile}:${c.index}:${c.card.id}`}
