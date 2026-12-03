@@ -26,6 +26,8 @@ function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') el.className = v;
+    // style 속성(setAttribute)은 CSP(style-src 'self')가 막는다. el.style로 넣으면 막지 않는다.
+    else if (k === 'style') el.style.cssText = String(v);
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (v === true) el.setAttribute(k, '');
     else if (v !== false && v != null) el.setAttribute(k, String(v));
@@ -377,14 +379,17 @@ function table(head, rows, empty) {
 function pageDashboard() {
   const st = state.stats;
   const t = st?.totals;
-  const c = state.presence?.counts;
   const ap = state.approvals;
+  const hl = state.health;
+  // 저장 상태는 문제가 있을 때만 보인다 (메모리 저장소이거나 기록 실패가 있을 때)
+  const storeIssue = hl && (hl.store !== 'db' || hl.recorderFailures > 0);
   const rangeBtns = h('div', { class: 'seg' }, Object.entries(RANGE_LABEL).map(([k, label]) => h('button', { type: 'button', class: state.range === k ? 'primary' : '', onclick: () => { state.range = k; loadStats(true); } }, label)));
   const b = st?.budget;
   return h('div', {}, h('div', { class: 'card-head' }, h('h2', {}, '대시보드'), rangeBtns),
     !st ? h('p', { class: 'muted' }, '통계를 불러오는 중…') : [
       st.store === 'memory' ? h('p', { class: 'notice' }, '저장소가 서버 메모리라서 서버를 다시 켜면 통계가 사라집니다 (DB 아님).') : null,
       st.capped ? h('p', { class: 'muted' }, '실행이 1000건을 넘어서 가장 최근 1000건만 계산했습니다.') : null,
+      storeIssue ? h('div', { class: 'notice' }, h('strong', {}, '저장 상태 확인 필요 '), healthLine()) : null,
       h('div', { class: 'kpis' },
         kpi('실행', num(t.runs), `끝남 ${num(t.ended)} · 진행 중 ${num(t.running)} · 중단됨 ${num(t.stale)}`),
         kpi('통과율 (정상)', pct(t.passRate), `대체 코스 ${pct(t.substituteRate)}`, t.passRate != null && t.passRate < 0.5 ? 'bad' : ''),
@@ -396,11 +401,8 @@ function pageDashboard() {
         h('div', { class: 'card' }, h('h3', {}, '호출 예산·비용 한도'),
           b ? h('div', {}, h('p', {}, `실행당 평균 호출 ${b.avgCallsPerRun ?? '-'}회 · 가장 많이 쓴 실행 ${b.maxCallsInRun ?? '-'}회 / 상한 ${b.maxLlmCallsPerRun ?? '-'}회`),
             h('p', {}, `상한의 절반을 넘긴 실행 ${b.runsOverHalfBudget ?? '-'}건`), h('p', { class: 'muted' }, `이용자 1명의 하루 요청 상한 ${b.dailyMax ?? '-'}건 (임시값, 팀 결정 전)`)) : null),
-        h('div', { class: 'card' }, h('h3', {}, '접속 현황'), c ? h('p', {}, `접속 ${c.connected}명 · 사용 중 ${c.using}명 · 최근 사용 ${c.recent}명 · 미사용 ${c.idle}명`) : h('p', { class: 'muted' }, '-'), h('p', { class: 'muted' }, '사람별 보기는 [에이전트] 페이지에 있습니다.'),
-          h('h3', {}, '저장 상태'), healthLine() ?? h('p', { class: 'muted' }, '-')),
         h('div', { class: 'card' }, h('h3', {}, '승인 대기'),
-          ap ? h('div', {}, h('p', {}, `장소 DB 갱신 후보 ${ap.placeCandidates.pending}건 (주의 소재 ${ap.placeCandidates.caution}건) `, h('a', { href: '#/db' }, '검수하러 가기')),
-            h('p', { class: 'muted' }, '미션 출제 검수, 주의 장소 설명 검수는 아직 없습니다 (새 장소 미션 처리는 팀 결정 전).')) : h('p', { class: 'muted' }, '-'))),
+          ap ? h('p', {}, `장소 DB 갱신 후보 ${ap.placeCandidates.pending}건 (주의 소재 ${ap.placeCandidates.caution}건) `, h('a', { href: '#/db' }, '검수하러 가기')) : h('p', { class: 'muted' }, '-'))),
       h('h3', { class: 'section' }, '에이전트별'),
       table(['에이전트', '실행', '정상', '대체', '폴백', '통과율', '폴백 비율', '평균 소요', 'LLM 호출', '토큰'],
         st.byAgent.map((a) => [titleOf(a.agent), num(a.runs), num(a.normal), num(a.substitute), num(a.fallback), rateChip(a.passRate), rateChip(a.fallbackRate, false), fmtMs(a.avgDurationMs), num(a.llmCalls), num(a.totalTokens)]), '이 기간에 실행이 없습니다.'),
@@ -409,8 +411,6 @@ function pageDashboard() {
           table(['에이전트', '노드', '사유 코드', '횟수'], st.topReasons.map((r) => [titleOf(r.agent), r.node, r.reasonCode, num(r.count)]), '막힌 기록이 없습니다.')),
         h('div', { class: 'card' }, h('h3', {}, '폴백·대체 사유'),
           table(['결과', '사유', '횟수'], st.fallbackReasons.map((r) => [r.outcome === 'fallback' ? '폴백' : '대체', r.reason, num(r.count)]), '폴백·대체가 없습니다.'))),
-      h('h3', { class: 'section' }, '모델별'),
-      table(['모델', 'LLM 호출', '오류', '토큰', '평균 소요'], st.byModel.map((m) => [m.model, num(m.calls), num(m.errors), num(m.totalTokens), fmtMs(m.avgMs)]), 'LLM 호출 기록이 없습니다.'),
     ]);
 }
 
@@ -640,6 +640,10 @@ function pageAi() {
             h('td', {}, h('span', { class: `chip ${e.state === 'ready' ? 'ok' : 'warn'}` }, e.state === 'ready' ? '정상' : `쉬는 중 ${Math.ceil(e.coolingMs / 1000)}초`)),
             h('td', {}, String(e.successes)), h('td', {}, String(e.failures)), h('td', {}, e.lastCode ?? '-')))))),
       a ? h('p', { class: 'muted' }, `에이전트: ${Object.entries(a.agentsOn).map(([k, v]) => `${k} ${v ? '켜짐' : '꺼짐'}`).join(' · ')} · 저장소: ${a.storeKind === 'db' ? 'DB' : '메모리 (DB 아님)'}`) : null),
+    // 모델별 사용량 (대시보드에서 옮겨 왔다. 기간은 대시보드에서 고른 기간을 따른다)
+    h('div', { class: 'card' }, h('h3', {}, `모델별 사용량 (${RANGE_LABEL[state.range] ?? ''})`),
+      !state.stats ? h('p', { class: 'muted' }, '불러오는 중…')
+        : table(['모델', 'LLM 호출', '오류', '토큰', '평균 소요'], state.stats.byModel.map((m) => [m.model, num(m.calls), num(m.errors), num(m.totalTokens), fmtMs(m.avgMs)]), 'LLM 호출 기록이 없습니다.')),
     h('div', { class: 'card' }, h('div', { class: 'card-head' }, h('h3', {}, '에이전트 시험 실행')),
       h('p', { class: 'muted' }, '실제 장소 자료로 샘플 입력을 만들어 에이전트를 한 번 돌리고 결과를 바로 봅니다. 진짜 LLM을 부르므로 호출 비용이 듭니다. 실행 기록은 시연 유저(demo:admin)로 남아 [에이전트] 페이지와 대시보드에 나옵니다.'),
       h('div', { class: 'seg' }, [['course', '코스 설계'], ['chat', '이야기하기'], ['mission', '미션 시작'], ['diary', '기록 정리'], ['card', '하랑이 카드']].map(([k, label]) =>
@@ -938,7 +942,7 @@ async function refreshPage() {
       [state.status, state.statusHistory] = await Promise.all([api('place-status'), api('place-status/history')]);
       state.ruleStatus = await api('rule-status').catch(() => ({ error: true })); // 날씨를 못 읽어도 장소 상태 화면은 보인다
     }
-    if (page === 'dashboard') await loadStats(true);
+    if (page === 'dashboard' || page === 'ai') await loadStats(true);
     if (page === 'e2e') state.e2e = await api('e2e');
   } catch (err) {
     if (!needLogin(err)) state.note = explain(err);
@@ -1037,7 +1041,7 @@ async function poll() {
     state.health = health;
     state.presence = presence;
     if (state.userId && !presence.users.some((u) => u.id === state.userId)) state.userId = null; // 접속 목록에서 사라진 사람은 선택을 푼다
-    if (route().page === 'dashboard') loadStats();
+    if (['dashboard', 'ai'].includes(route().page)) loadStats();
     if (route().page === 'test' && Date.now() - (state.agentEvalAt ?? 0) >= 5000) { // 에이전트 반복 시험 표는 5초마다
       state.agentEvalAt = Date.now();
       state.agentEval = await api('agent-eval/live').catch(() => state.agentEval);
