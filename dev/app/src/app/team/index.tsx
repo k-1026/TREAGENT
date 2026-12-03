@@ -1,6 +1,7 @@
 // 친구와 함께 (주소: /team) — 팀을 만들거나 초대 코드로 들어간다
 import { router } from 'expo-router';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { ScreenHead } from '../../components/screen_head';
 import { COLOR, pxBox } from '../../lib/theme';
 import { CONTENT } from '../../components/phone_column';

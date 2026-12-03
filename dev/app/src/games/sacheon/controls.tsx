@@ -4,7 +4,8 @@
  *  - SacheonButtons: 판 아래 버튼 3개 (힌트 · 멈춤/계속 · 판 바꾸기). 타일 고르기는 판에서 타일을 누른다 (board.tsx).
  *  - sacheonKeys: 웹 키보드 표 (H 힌트, P 멈춤). shared/use_game_keys.ts에 넘긴다.
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR, pxBox } from '../../lib/theme';
 import type { SacheonControls } from './use_sacheon';
 

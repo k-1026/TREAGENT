@@ -10,7 +10,8 @@
  *  - 기존 카드 게임의 왕·여왕 그림과 초록 판은 따라 하지 않는다. 색은 앱 색(COLOR)을 쓴다.
  */
 import { memo } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR } from '../../lib/theme';
 import { HaraFace } from '../shared/hara_face';
 import { Card, cardName, isRed, RANK_LABEL, SUIT_MARK } from './engine';
@@ -66,11 +67,11 @@ export const CardView = memo(function CardView({
     >
       {!card ? (
         <View style={[styles.slot, hinted && styles.hintSlot]}>
-          {slot ? <Text selectable={false} style={[styles.slotText, { fontSize: corner + 2 }]}>{slot}</Text> : null}
+          {slot ? <Text maxFontSizeMultiplier={1} selectable={false} style={[styles.slotText, { fontSize: corner + 2 }]}>{slot}</Text> : null}
         </View>
       ) : card.up ? (
         <View style={[styles.face, hinted && styles.hinted, selected && styles.selected]}>
-          <Text selectable={false} style={[styles.corner, { fontSize: corner, lineHeight: corner + 1, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }]} numberOfLines={1}>
+          <Text maxFontSizeMultiplier={1} selectable={false} style={[styles.corner, { fontSize: corner, lineHeight: corner + 1, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }]} numberOfLines={1}>
             {RANK_LABEL[card.rank]}
             {SUIT_MARK[card.suit]}
           </Text>
@@ -80,7 +81,7 @@ export const CardView = memo(function CardView({
                 // 그림은 숫자 아래쪽(위에서 약 0.4h 아래)에 둔다
                 <Image source={FACE_ART[card.rank as 11 | 12 | 13]} style={{ width: w * 0.8, height: h * 0.56, marginTop: h * 0.36 }} resizeMode="contain" />
               ) : (
-                <Text selectable={false} style={{ fontSize: Math.round(w * 0.5), lineHeight: Math.round(w * 0.6), marginTop: h * 0.42, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }}>
+                <Text maxFontSizeMultiplier={1} selectable={false} style={{ fontSize: Math.round(w * 0.5), lineHeight: Math.round(w * 0.6), marginTop: h * 0.42, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }}>
                   {SUIT_MARK[card.suit]}
                 </Text>
               )}
@@ -96,7 +97,7 @@ export const CardView = memo(function CardView({
       )}
       {badge ? (
         <View style={styles.badge} pointerEvents="none">
-          <Text selectable={false} style={styles.badgeText}>{badge}</Text>
+          <Text maxFontSizeMultiplier={1} selectable={false} style={styles.badgeText}>{badge}</Text>
         </View>
       ) : null}
     </View>

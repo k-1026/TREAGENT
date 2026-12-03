@@ -4,7 +4,8 @@
  * 역할: 아직 만들지 않은 기능(장부, 쉼터, 주머니, 오늘 페이지)을 누르면 여기로 온다.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { COLOR, pxBox } from '../lib/theme';

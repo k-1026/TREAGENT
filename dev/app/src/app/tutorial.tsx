@@ -36,5 +36,7 @@ export default function TutorialScreen() {
     );
   }
 
-  return <FirstMeetTutorial save={onSave} onFinish={() => router.replace('/')} />;
+  // 이름이나 나이대를 아직 안 정했으면 스킵해도 설정 화면을 거쳐 나간다
+  const needsSetup = !profile?.nickname || !profile?.ageGroup;
+  return <FirstMeetTutorial save={onSave} onFinish={() => router.replace('/')} needsSetup={needsSetup} />;
 }

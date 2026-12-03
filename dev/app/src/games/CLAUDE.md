@@ -36,8 +36,10 @@
 
 ## 점수와 보상
 
-- 점수는 화면에 보여 주기만 한다. 서버 저장, 스탬프·포인트 지급은 하지 않는다 (`dev/CLAUDE.md` 절대 규칙 3).
-- 점수를 보상과 연결할지는 `[결정 필요]`.
+- 순위표(2026-12-02 사용자 결정, 팀 확인 전): 앱은 점수를 보내지 않고 "한 수 목록"을 보낸다. 서버가 같은 규칙·같은 씨앗으로 판을 다시 돌려 점수를 낸다 (`dev/server/src/games/replay.js`, `POST /games/start`·`/games/finish`·`GET /games/board`).
+- 그래서 난수는 서버가 준 씨앗으로 만든 `seededRand`(`shared/seeded_rand.ts`)만 쓴다. `Math.random`을 쓰면 서버 점수와 어긋난다.
+- `engine.ts`나 `shared/seeded_rand.ts`를 고치면 `cd dev/server && node scripts/copy_game_engines.mjs`로 서버 사본을 다시 만든다. 잊으면 서버 시험(`games_replay.test.js`)이 실패한다.
+- 점수로 스탬프·포인트를 주지 않는다 (`dev/CLAUDE.md` 절대 규칙 3). 게임 미션 도장은 점수가 아니라 서버가 확인한 완주로 준다 (PR 3 예정).
 
 ## 배경 사진·저작권
 

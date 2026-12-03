@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "app",
-    "slug": "app",
+    "name": "대프리카",
+    "slug": "daeprica",
     "scheme": "treagent",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,6 +11,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.treagent.daeprica",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -40,7 +42,14 @@
           ]
         }
       ],
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "884ea681-254a-4b56-9d4a-d055f601cc90"
+      }
+    },
+    "owner": "sojung99"
   }
 }

@@ -86,7 +86,7 @@ export function routeChoices(count: number): TalkChoice[] {
 type Option = { readonly value: string; readonly label: string };
 export const THEME_MATCH: Record<string, RegExp> = { history: /역사|옛|근대/, culture: /문화|전시|공연/, nature: /자연|숲|공원|초록/ };
 
-export type TodayStep = 'start' | 'locating' | 'theme' | 'companion' | 'searching' | 'routes' | 'brief' | 'empty';
+export type TodayStep = 'start' | 'locating' | 'placed' | 'theme' | 'companion' | 'searching' | 'routes' | 'brief' | 'empty';
 export function todayChoices(step: TodayStep, o: { themes: readonly Option[]; companions: readonly Option[]; routeCount: number; teamMode?: boolean }): TalkChoice[] {
   switch (step) {
     case 'start':
@@ -95,6 +95,13 @@ export function todayChoices(step: TodayStep, o: { themes: readonly Option[]; co
         { id: 'start:here', label: '현재 위치 사용', match: /여기|내\s*위치|현재|지금\s*위치|GPS/i, primary: true },
         { id: 'start:jung', label: '중구에서 시작', match: /중구/ },
         { id: 'start:other', label: '다른 구·군', match: /동구|서구|남구|북구|수성|달서|달성|군위|다른\s*(구|동네)/ },
+      ];
+    case 'placed':
+      // 시작 위치만 바꾸러 왔을 때 (/today?only=place): 돌아가기 / 이 위치로 길 고르기 / 다시 고르기
+      return [
+        { id: 'place:done', label: '‹ 돌아갈래', match: /돌아|됐어|끝|뒤로/, primary: true },
+        { id: 'place:walk', label: '이 위치로 길 고르기', match: /길|테마|여행/ },
+        { id: 'move', label: '다시 고르기', match: /다시|바꿀|위치/ },
       ];
     case 'theme':
       return [

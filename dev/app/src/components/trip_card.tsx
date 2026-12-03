@@ -7,7 +7,8 @@
  * 문구는 trip_card_data.ts의 자리표시 그대로다. 호칭은 닉네임으로 바꿔 보인다 (호칭 규칙 F-02).
  */
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { FontScaleCap, Text } from './app_text';
 import type { ComponentRef, Ref } from 'react';
 import { COLOR } from '../lib/theme';
 import type { Trip } from '../lib/trip_card_data';
@@ -61,11 +62,19 @@ export function TripCard({
       : [StyleSheet.absoluteFill, { transform: [{ perspective: 1000 }, { rotateY: turn }], backfaceVisibility: 'hidden' as const }];
 
   return (
-    <View ref={rootRef} collapsable={false} style={{ width, height: (width * 16) / 9 }}>
+    <FontScaleCap max={1}>
+      {/* 카드 그림 위 글자: 카드 크기가 정해져 있어 글자 크기 설정을 따르지 않는다 */}
+      <View ref={rootRef} collapsable={false} style={{ width, height: (width * 16) / 9 }}>
       <Wrap style={sideStyle(frontTurn, capture !== 'back')}>
         <View style={face}>
-          <View style={[styles.pic, { padding: 3 * u }]}>
-            <Text style={{ fontSize: f(3), color: COLOR.muted, textAlign: 'center' }}>[장소 그림 자리 · 창작 후보]</Text>
+          {/* 그림 칸: trip.pic이 있으면 칸을 채워 보이고, 없으면 자리표시 글자 (어떤 그림을 쓸지는 창작 후보, 팀 결정) */}
+          <View style={[styles.pic, { padding: trip.pic ? 0 : 3 * u }]}>
+            {trip.pic ? (
+              // 앱에 넣은 그림(require)은 웹에서 원본 크기(가로·세로)를 같이 가져와서, 폭·높이를 100%로 적어야 칸에 맞는다
+              <Image source={trip.pic} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="cover" />
+            ) : (
+              <Text style={{ fontSize: f(3), color: COLOR.muted, textAlign: 'center' }}>{trip.picNote ?? '[장소 그림 자리 · 창작 후보]'}</Text>
+            )}
           </View>
           {/* 날짜와 날씨 한 줄 (목업: 날짜 옆에 날씨를 같은 줄로 둔다) */}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 3 * u }}>
@@ -76,7 +85,7 @@ export function TripCard({
             {trip.title}
           </Text>
           <View style={{ flexDirection: 'row', gap: 1.5 * u }}>
-            {[0, 1, 2].map((i) => (
+            {trip.ents.map((_, i) => (
               <Image key={i} source={STAMP} style={{ width: 10 * u, height: 10 * u, opacity: got(i) ? 1 : 0.35 }} />
             ))}
           </View>
@@ -123,7 +132,7 @@ export function TripCard({
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2.5 * u, marginTop: 3 * u }}>
             <Image source={STAMP} style={{ width: 8 * u, height: 8 * u }} />
-            <Text style={{ flex: 1, fontSize: f(3.1), color: COLOR.muted }}>{`도장 ${trip.ents.filter((_, i) => got(i)).length}/${trip.ents.length} · 이름은 ${call(trip.name, name)} 님 (호칭 규칙)`}</Text>
+            <Text style={{ flex: 1, fontSize: f(3.1), color: COLOR.muted }}>{`도장 ${trip.ents.filter((_, i) => got(i)).length}/${trip.ents.length}`}</Text>
           </View>
         </View>
       </Wrap>
@@ -140,23 +149,28 @@ export function TripCard({
         </Pressable>
       ) : null}
     </View>
+      </FontScaleCap>
   );
 }
 
 // 장부 목록의 작은 카드 (목업 .tc-mini): 날짜만 보이고 아래에 도장
+// 도장은 장소 수만큼 그리고, 받지 못한 곳은 흐리게. 장부에는 다 걸은 여행만 들어가서 "완주"는 늘 붙인다.
 export function TripMini({ trip, onPress }: { trip: Trip; onPress: () => void }) {
+  const got = (i: number) => trip.got?.[i] ?? true;
+  const n = trip.ents.length;
+  const have = trip.ents.filter((_, i) => got(i)).length;
   return (
     <Pressable onPress={onPress} style={styles.thumb}>
       <View style={styles.mini}>
         <Text style={{ fontSize: 12, color: COLOR.muted }}>{trip.date}</Text>
         <View style={{ flexDirection: 'row', gap: 3, flexWrap: 'wrap' }}>
-          {[0, 1, 2].map((i) => (
-            <Image key={i} source={STAMP} style={{ width: 17, height: 17 }} />
+          {trip.ents.map((_, i) => (
+            <Image key={i} source={STAMP} style={{ width: 17, height: 17, opacity: got(i) ? 1 : 0.35 }} />
           ))}
         </View>
       </View>
       <Text numberOfLines={1} style={styles.thumbTitle}>{trip.title}</Text>
-      <Text numberOfLines={1} style={styles.thumbSub}>3곳 · 도장 3/3 · 완주</Text>
+      <Text numberOfLines={1} style={styles.thumbSub}>{`${n}곳 · 도장 ${have}/${n} · 완주`}</Text>
     </Pressable>
   );
 }

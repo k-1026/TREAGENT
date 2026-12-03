@@ -13,7 +13,8 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { BottomTab } from '../components/bottom_tab';
 import { Chip } from '../components/chip';
 import { DeleteAccountForm } from '../components/delete_account_form';
@@ -28,6 +29,7 @@ import { useProfile } from '../lib/profile_context';
 import type { AgeGroup } from '../lib/server_api';
 import { supabase } from '../lib/supabase';
 import { COLOR, pxBox } from '../lib/theme';
+import { FONT_STEPS, useFontScale } from '../lib/font_scale';
 
 // 웹에서만 쓰는 스크롤바 모양. 이 화면의 스크롤 영역(testID "me-scroll")에만 적용한다.
 // 색은 lib/theme.ts의 COLOR와 같다 (beam 막대, cream 테두리). 누르거나 올려도 색은 바뀌지 않는다.
@@ -42,6 +44,7 @@ const ME_SCROLL_CSS = `
 `;
 
 export default function MeScreen() {
+  const { step: fontStep, setStep: setFontStep } = useFontScale();
   useEffect(() => {
     if (Platform.OS !== 'web' || document.getElementById('me-scroll-style')) return;
     const style = document.createElement('style');
@@ -139,9 +142,17 @@ export default function MeScreen() {
             <Text style={styles.rowTitle}>{areaName}</Text>
             <Text style={styles.rowSmall}>지금 이용할 수 있는 곳 (F-23)</Text>
           </View>
-          <Pressable onPress={() => router.push('/location_setting')} style={[pxBox(COLOR.cream), { paddingVertical: 8, paddingHorizontal: 12 }]}>
+          <Pressable onPress={() => router.push({ pathname: '/today', params: { only: 'place' } })} style={[pxBox(COLOR.cream), { paddingVertical: 8, paddingHorizontal: 12 }]}>
             <Text style={{ color: COLOR.ink, fontWeight: '700', fontSize: 13 }}>변경</Text>
           </Pressable>
+        </View>
+
+        {/* 글자 크기: 이 기기에만 저장한다 (lib/font_scale.tsx). 2026-12-03 사용자 요청 */}
+        <Text style={styles.h3}>글자 크기</Text>
+        <View style={[pxBox(), styles.row, { flexWrap: 'wrap' }]}>
+          {FONT_STEPS.map((f) => (
+            <Chip key={f.key} label={f.label} selected={fontStep === f.key} onPress={() => setFontStep(f.key)} textStyle={{ fontSize: 13 }} />
+          ))}
         </View>
 
         {/* 위치 안내 */}

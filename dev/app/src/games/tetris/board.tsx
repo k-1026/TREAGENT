@@ -2,7 +2,7 @@
  * [board.tsx] 테트리스 판 그리기
  *
  * 역할
- *  - TetrisBoard: 10 x 20 판. 칸 하나 = View 하나, 채워진 칸 위에 하랑이 얼굴(shared/hara_face.tsx)을 올린다.
+ *  - TetrisBoard: 10 x 16 판. 칸 하나 = View 하나, 채워진 칸 위에 하랑이 얼굴(shared/hara_face.tsx)을 올린다.
  *  - NextPiece: 다음 조각 미리보기
  *
  * canvas(그림판)를 쓰지 않는 이유: 앱(React Native)에는 canvas가 없다. View로 그리면 앱과 웹에서 같은 코드가 돈다.

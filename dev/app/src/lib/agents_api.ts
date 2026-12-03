@@ -103,7 +103,7 @@ async function callTalk<T>(body: Record<string, unknown>, timeoutMs: number, onS
 }
 
 // ---- 하랑이와 이야기하기 ----
-export type ChatReply = { reply: string; kind: 'answer' | 'safety' | 'unknown' | 'fixed' | 'empty' };
+export type ChatReply = { reply: string; kind: 'answer' | 'chat' | 'safety' | 'unknown' | 'fixed' | 'empty' };
 export const askHarangi = (question: string, placeIds?: string[]) => call<ChatReply>('/chat', { question, ...(placeIds?.length ? { placeIds } : {}) });
 
 // ---- 지휘자 (tool calling): POST /agents/talk ----

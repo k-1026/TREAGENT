@@ -4,7 +4,8 @@
  *  - SolitaireButtons: 판 아래 버튼 4개 (되돌리기 · 힌트 · 멈춤/계속 · 판 바꾸기). 카드 옮기기는 판에서 카드를 누른다 (board.tsx).
  *  - solitaireKeys: 웹 키보드 표 (Z 되돌리기, H 힌트, P 멈춤). shared/use_game_keys.ts에 넘긴다.
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR, pxBox } from '../../lib/theme';
 import type { SolitaireControls } from './use_solitaire';
 

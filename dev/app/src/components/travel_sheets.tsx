@@ -9,7 +9,8 @@
  * 하랑이 대사는 승인 대기 자리표시 그대로다 [창작, 승인 필요].
  */
 import { ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './app_text';
 import { COLOR, pxBox } from '../lib/theme';
 
 const STAMP = require('../../assets/stamp_nungeum.webp');

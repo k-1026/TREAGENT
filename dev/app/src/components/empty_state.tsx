@@ -4,7 +4,8 @@
  * action을 주면 아래에 큰 버튼 하나를 그린다 (목업 storyboard/empty_states_mockup_v1.html의 .cta: 장부 [오늘의 길 고르기], 앨범·주머니 [길 걸으러 가기])
  * secondary를 주면 그 아래에 흰 버튼을 하나 더 그린다 (목업 .row: 오늘의 길 '코스 없음'의 [구·군 바꾸기])
  */
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './app_text';
 import { COLOR } from '../lib/theme';
 
 type Act = { label: string; onPress: () => void; disabled?: boolean };

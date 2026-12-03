@@ -45,6 +45,11 @@ def face(mood, bust=False):
     return SHEET.crop((x0, y0, x0 + cw, y0 + ch))
 
 
+def normal_face():
+    """기본 얼굴: 표정 시트 대신 단독 그림 (games/shared/hara_face.tsx의 기본 표정과 같은 그림, 2026-12-02 사용자 결정)"""
+    return Image.open(A / 'harangi_face_v2.webp').convert('RGBA')
+
+
 def clean_sticker(name):
     """스티커의 바깥 흰 테두리·회색 그림자 선과, 손 흔드는 스티커의 손 옆 주황 표시 선을 지운다.
     바깥쪽부터 밝은 칸만 지워 나가므로 검은 외곽선 안쪽(하랑이 몸)은 건드리지 않는다."""
@@ -221,7 +226,7 @@ def solitaire():
         if kind == 'back':
             cd.rounded_rectangle([3, 3, 3 + W, 3 + H], R, fill=RED, outline=INK, width=4)
             cd.rounded_rectangle([10, 10, W - 4, H - 4], 6, outline='#fbefdc', width=2)
-            f = face('normal').resize((54, 54), Image.LANCZOS)
+            f = normal_face().resize((54, 54), Image.LANCZOS)  # 기본 얼굴만 단독 그림으로 바꿨다
             c.alpha_composite(f, (3 + W // 2 - 27, 3 + H // 2 - 27))
             return c
         rank, suit, color = kind

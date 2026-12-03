@@ -24,7 +24,8 @@
  */
 import { useState } from 'react';
 import { Link } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Text } from '../components/app_text';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
 import { AuthFrame, PasswordCheck, PxButton, PxInput, PxMessage } from '../components/auth_ui';

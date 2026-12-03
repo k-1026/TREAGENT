@@ -11,17 +11,19 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { ComponentRef, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { CONTENT } from '../components/phone_column';
 import { PixelSprite } from '../components/pixel_book';
 import { ScreenHead } from '../components/screen_head';
 import { COLOR } from '../lib/theme';
 import { askHarangi } from '../lib/agents_api';
+import { useKeyboardInset } from '../lib/use_keyboard_inset';
 
 type Message = { id: number; who: 'me' | 'hara'; text: string; source?: string };
 
 // 서버가 알려 준 답의 종류를 이용자에게 보이는 근거 문구로 바꾼다.
-const SOURCE: Record<string, string> = { answer: '장소 자료와 게임 규칙', unknown: '근거 없음 · 추측 안 함', safety: '안전 안내', fixed: '준비된 문장', empty: '' };
+const SOURCE: Record<string, string> = { answer: '장소 자료와 게임 규칙', unknown: '근거 없음 · 추측 안 함', safety: '안전 안내', fixed: '준비된 문장', chat: '', empty: '' };
 // 서버에 닿지 못했을 때의 고정 문장 (창작 임시값, 팀 확정 전)
 const OFFLINE = '앗, 지금은 대답하기 어려워요. 잠시 뒤에 다시 물어봐 주세요!';
 
@@ -53,6 +55,9 @@ export default function ChatScreen() {
     setMessages((m) => [...m, { id: nextId.current++, who: 'hara', text: reply, ...(source ? { source } : {}) }]);
   }
 
+  // 키보드: 앱은 키보드 높이만큼 올리고, 웹은 가려진 높이만큼 아래 여백을 준다 (lib/use_keyboard_inset.ts)
+  const kb = useKeyboardInset();
+
   function send() {
     const t = input.trim();
     if (!t) return;
@@ -61,7 +66,7 @@ export default function ChatScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={[styles.safe, { paddingBottom: kb.open ? kb.inset : 0 }]} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <ScreenHead
         title="하랑이와 대화하기"
         sub="궁금한 걸 물어보세요"

@@ -1,6 +1,7 @@
 // 코스 브리핑 (주소: /today/route/0~2) — 목업 "코스 브리핑". 고른 길을 하랑이가 짧게 소개한다.
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, SafeAreaView, ScrollView, View } from 'react-native';
+import { Text } from '../../../components/app_text';
 import { Tag } from '../../../components/chip';
 import { MODE_LABEL, TYPE_LABEL } from '../../../lib/labels';
 import { COLOR, pxBox } from '../../../lib/theme';

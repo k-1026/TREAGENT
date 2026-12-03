@@ -5,13 +5,15 @@
  * 판 크기는 화면(src/app/games/stairs.tsx)이 재서 넘긴다.
  */
 import type { ReactElement } from 'react';
-import { Image, ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR } from '../../lib/theme';
 import { HaraFace } from '../shared/hara_face';
 import { CHEER_SEC, CHEER_TEXT, Game, stairX, stairY, W } from './engine';
 
-const STAIR_W = 74;
-const STAIR_H = 18;
+// 나무 판자 크기 (2026-12-03 사용자 요청으로 74×18에서 살짝 키움). 계단 간격(engine.ts STEP_DX·STEP_DY)과 판정은 그대로
+const STAIR_W = 84;
+const STAIR_H = 20;
 const HERO_H = 120; // 하랑이 키 (2026-12-02 사용자 요청으로 78에서 키움. 그림 크기만 바뀌고 판정은 engine.ts 좌표로 해서 그대로)
 const HERO_RATIO = 640 / 660; // 걷기 그림 원본 가로/세로
 const BG_RATIO = 291 / 419; // 장소 사진 가로/세로 (전 기본 배경 기준, 장소 사진에 그대로 쓴다)
@@ -145,7 +147,7 @@ function CheerBanner({ t, scale }: { t: number; scale: number }) {
     <View pointerEvents="none" style={[styles.bannerWrap, { opacity: fade, transform: [{ scale: pop }] }]}>
       <View style={styles.banner}>
         <HaraFace size={Math.round(40 * scale)} mood="laugh" />
-        <Text style={[styles.bannerText, { fontSize: 22 * scale }]}>{CHEER_TEXT}</Text>
+        <Text maxFontSizeMultiplier={1} style={[styles.bannerText, { fontSize: 22 * scale }]}>{CHEER_TEXT}</Text>
       </View>
     </View>
   );

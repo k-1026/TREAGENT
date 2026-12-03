@@ -13,12 +13,13 @@
  *
  * 코드 위치: 규칙·그리기·조작·시간 흐름은 src/games/solitaire/, 게임 공통 부품은 src/games/shared/
  * 판 크기는 판 자리의 실제 크기(onLayout)로 계산한다. 배경은 ?place= 사진, 없으면 단색.
- * 시간·이동 수·힌트 수는 보여 주기만 하고 저장하지 않는다 (dev/CLAUDE.md 절대 규칙 3). 보상과 연결할지는 [결정 필요].
+ * 시간·이동 수·힌트 수는 앱이 저장하지 않는다. 순위표 기록은 서버가 한 수 목록으로 다시 계산하고, 보상과는 잇지 않는다 (dev/CLAUDE.md 절대 규칙 3).
  * [창작] 이름 후보 ① 하랑이 카드 쌓기 ② 하랑이 솔리테어 — 2026-12-02 사용자가 ①을 골랐다 (팀 확인 전). 문구는 모두 [임시 문구].
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ImageBackground, LayoutChangeEvent, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ImageBackground, LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, TextStyle, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { CONTENT } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -27,16 +28,23 @@ import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
-import { SolitaireBoard } from '../../games/solitaire/board';
+import { SolitaireBoard, layoutBoard } from '../../games/solitaire/board';
+import { AutoFly, type Flight } from '../../games/solitaire/auto_fly';
 import { SolitaireButtons, solitaireKeys } from '../../games/solitaire/controls';
-import { WinEffect } from '../../games/solitaire/win_effect';
-import { MODES, modeName } from '../../games/solitaire/modes';
+import { WIN_EFFECT_MS, WinEffect, type WinCard } from '../../games/solitaire/win_effect';
+import { MODES, autoFinishPlan, modeName } from '../../games/solitaire/modes';
 import { spiderDealBlocked } from '../../games/solitaire/spider';
 import { useSolitaire } from '../../games/solitaire/use_solitaire';
+import { useBoardPlay } from '../../games/shared/use_board_play';
+import { solitaireModeKey } from '../../games/shared/play_codes';
+import type { Mode } from '../../games/solitaire/engine';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
-const SOLITAIRE_TITLE = '하랑이 카드 쌓기'; // [창작] 팀 결정 전
+const SOLITAIRE_TITLE = '혼자 카드놀이'; // [창작] 팀 결정 전
 const PAD = 12;
+// 웹에서 한글 줄을 낱말 사이에서만 바꾸는 CSS (react-native 스타일 타입에는 없어 웹에서만 넣는다)
+const KEEP_WORDS = (Platform.OS === 'web' ? { wordBreak: 'keep-all' } : {}) as TextStyle;
 const WAVE = require('../../../assets/harangi_sticker_01_wave.png');
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
@@ -48,17 +56,23 @@ function timeText(sec: number) {
 }
 
 export default function SolitaireScreen() {
+  const nav = useNavSpace(); // 아래 네비게이션 바 자리 (games/shared/nav_space.ts)
   const { place, name } = useLocalSearchParams<{ place?: string; name?: string }>();
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
-  const { game, status, seconds, laughing, start, tap, drop, hint, autoFinish, canAuto, undo, togglePause, pause, chooseAgain } = useSolitaire();
-  const controls = useMemo(() => ({ hint, autoFinish, undo, togglePause, chooseAgain }), [hint, autoFinish, undo, togglePause, chooseAgain]);
-  const keys = useMemo(() => solitaireKeys(controls), [controls]);
-  useGameKeys(keys, status !== 'choose', false);
-  // 다른 화면으로 가면 멈춘다
-  useFocusEffect(useCallback(() => pause, [pause]));
-
+  const { game, status, seconds, laughing, start, tap, drop, hint, autoFinish, canAuto, undo, togglePause, pause, chooseAgain, record } = useSolitaire();
+  // 순위표: 시작할 때 서버 씨앗을 받고, 다 모으면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 모드마다 시간이 짧은 순).
+  // 막혀도 되돌리기로 이어 할 수 있어서, 다 모았을 때만 보낸다
+  const board = useBoardPlay('solitaire', place, status === 'won', record);
+  const { begin: beginBoard, busy } = board;
+  const begin = useCallback(
+    async (mode: Mode, option: number) => {
+      if (busy) return;
+      start(mode, option, await beginBoard(solitaireModeKey(mode, option)));
+    },
+    [busy, beginBoard, start],
+  );
   // 판 자리의 실제 크기 (화면 폭 · 남은 높이)
   const [area, setArea] = useState({ w: 0, h: 0 });
   const onArea = useCallback((e: LayoutChangeEvent) => {
@@ -66,13 +80,78 @@ export default function SolitaireScreen() {
     setArea((a) => (a.w === Math.floor(width) && a.h === Math.floor(height) ? a : { w: Math.floor(width), h: Math.floor(height) }));
   }, []);
 
+  // 자동 채우기: 카드가 기초 더미로 날아가는 모습을 먼저 보여 주고(AutoFly), 끝나면 판을 실제로 바꾼다.
+  // 그동안은 조작을 막는다. 판 상태는 한 번의 'auto' 동작으로만 바뀌므로 순위표 기록은 그대로다.
+  const [flights, setFlights] = useState<Flight[] | null>(null);
+  const flying = flights !== null;
+  const startAuto = useCallback(() => {
+    if (!game || flying) return;
+    const steps = autoFinishPlan(game);
+    const items = layoutBoard(game, area.w, area.h).items;
+    const flown: Flight[] = [];
+    let ok = steps.length > 0;
+    for (const s of steps) {
+      const from = items.find((it) => it.pile === s.from && it.index === s.fromIndex);
+      const to = items.find((it) => it.pile === s.to);
+      if (!from || !to) {
+        ok = false;
+        break;
+      }
+      flown.push({ card: s.card, pile: s.from, index: s.fromIndex, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y } });
+    }
+    if (ok) setFlights(flown);
+    else autoFinish(); // 그릴 자리를 못 찾으면 연출 없이 바로 채운다
+  }, [game, flying, area.w, area.h, autoFinish]);
+  const finishAuto = useCallback(() => {
+    setFlights(null);
+    autoFinish();
+  }, [autoFinish]);
+
+  const controls = useMemo(
+    () => ({ hint: flying ? () => {} : hint, autoFinish: startAuto, undo: flying ? () => {} : undo, togglePause, chooseAgain }),
+    [flying, hint, startAuto, undo, togglePause, chooseAgain],
+  );
+  const keys = useMemo(() => solitaireKeys(controls), [controls]);
+  useGameKeys(keys, status !== 'choose', false);
+  // 다른 화면으로 가면 멈춘다
+  useFocusEffect(useCallback(() => pause, [pause]));
+
+  // 연출이 그려질 판 자리 (board.tsx와 같은 계산)
+  const layout = useMemo(() => (game && area.w > 0 && area.h > 0 ? layoutBoard(game, area.w, area.h) : null), [game, area.w, area.h]);
+  const hidden = useMemo(() => (flights ? new Set(flights.map((f) => `${f.pile}:${f.index}`)) : undefined), [flights]);
+  // 완성 연출: 기초 더미의 카드가 모두 날아간다 (기초 더미 자리에서 출발)
+  // 판은 판 자리 가운데에 놓이므로, 판 좌표를 판 자리 좌표로 바꿀 때 이만큼 옆으로 민다
+  const boardLeft = layout ? Math.floor((area.w - layout.width) / 2) : 0;
+  const winCards = useMemo<WinCard[]>(() => {
+    if (!game || !layout || status !== 'won') return [];
+    const at = new Map(layout.items.map((it) => [it.pile, it] as const));
+    const out: WinCard[] = [];
+    game.piles.forEach((p, pi) => {
+      const it = at.get(pi);
+      if (p.kind !== 'foundation' || !it) return;
+      p.cards.forEach((c, ci) => out.push({ card: c, pile: pi, index: ci, x: it.x + boardLeft, y: it.y }));
+    });
+    return out;
+  }, [game, layout, status, boardLeft]);
+  // 결과창은 완성 연출을 다 보여 준 뒤에 띄운다
+  const [resultOn, setResultOn] = useState(false);
+  useEffect(() => {
+    if (status !== 'won') return;
+    const t = setTimeout(() => setResultOn(true), WIN_EFFECT_MS);
+    return () => {
+      clearTimeout(t);
+      setResultOn(false);
+    };
+  }, [status]);
+  const overlay = flights && layout ? <AutoFly flights={flights} w={layout.w} h={layout.h} onDone={finishAuto} /> : undefined;
+
   const over = status === 'won' || status === 'stuck';
   let message = '';
   if (game?.hintMiss) message = '옮길 카드를 못 찾았어요. 되돌려 봐도 좋아요.';
   else if (game && game.mode === 'spider' && spiderDealBlocked(game)) message = '빈 열을 채워야 카드를 나눠 받아요.';
   // 조작법: 판을 고르는 화면이 아니라, 판이 열리고 아직 한 번도 옮기지 않았을 때 보여 준다 (2026-12-02 사용자 요청, 팀 확인 전)
-  // [창작] 후보 ① 카드를 끌거나 눌러 옮겨요. 두 번 누르면 바로 가요. ② 끌어서 놓거나, 두 번 눌러 바로 보내요. — 팀 결정 전이라 ①로 둔다
-  else if (game && game.moves === 0 && status === 'playing') message = '카드를 끌거나 눌러 옮겨요. 두 번 누르면 바로 가요.';
+  // [창작] 후보 ① 카드를 끌거나 눌러 옮겨요. 한 번 누르면 갈 곳으로 바로 가요. ② 끌어서 놓거나, 눌러서 바로 보내요. — 팀 결정 전이라 ①로 둔다 (2026-12-03 한 번 눌러 옮기기로 바뀌어 문구 수정)
+  else if (game && game.moves === 0 && status === 'playing') message = '카드를 끌거나 눌러 옮겨요. 한 번 누르면 갈 곳으로 바로 가요.';
 
   const body = (
     <View style={[styles.body, CONTENT]}>
@@ -84,26 +163,41 @@ export default function SolitaireScreen() {
               <HaraFace size={56} mood="normal" />
             </View>
             <Text style={styles.panelTitle}>어떤 판으로 할까요?</Text>
+            {busy ? <Text style={styles.modeRule}>{board.line}</Text> : null}
+            <Pressable accessibilityRole="button" onPress={board.openBoard} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>
+              <Text style={[styles.btnText, { color: COLOR.ink }]}>순위 보기</Text>
+            </Pressable>
           </View>
-          {MODES.map((m) => (
-            <View key={m.mode} style={[pxBox(), styles.mode]}>
-              <Text style={styles.modeName}>{m.name}</Text>
-              <Text style={styles.modeRule}>{m.rule}</Text>
-              <View style={styles.optionRow}>
-                {m.options.map((o) => (
-                  <Pressable
-                    key={o.value}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${m.name} ${o.label}`}
-                    onPress={() => start(m.mode, o.value)}
-                    style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
-                  >
-                    <Text style={styles.btnText}>{o.label}</Text>
-                  </Pressable>
+          {/* 판 카드 2열: 두 개씩 한 줄. 같은 줄 상자는 높이를 맞추고, 작은 쪽은 내용을 상자 세로 가운데에 둔다
+              (위아래로 살짝씩 늘어나 틈이 한쪽에 몰리지 않음). 홀수 개면 마지막 상자는 가운데 (2026-12-03 사용자 요청) */}
+          <View style={styles.modeGrid}>
+            {[0, 2, 4].map((r) => (
+              <View key={r} style={styles.modeRow}>
+                {MODES.slice(r, r + 2).map((m, _i, row) => (
+                  <View key={m.mode} style={[pxBox(), styles.mode, row.length === 1 && styles.modeSingle]}>
+                    <Text style={styles.modeName}>{m.name}</Text>
+                    <Text style={styles.modeRule} lineBreakStrategyIOS="hangul-word">
+                      {m.rule}
+                    </Text>
+                    <View style={styles.optionCol}>
+                      {m.options.map((o) => (
+                        <Pressable
+                          key={o.value}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${m.name} ${o.label}`}
+                          onPress={() => void begin(m.mode, o.value)}
+                          disabled={busy}
+                          style={({ pressed }) => [pxBox(COLOR.red, COLOR.redDark), styles.btn, pressed && { opacity: 0.85 }]}
+                        >
+                          <Text style={styles.btnText}>{o.label}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
                 ))}
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </ScrollView>
       ) : (
         <>
@@ -121,26 +215,41 @@ export default function SolitaireScreen() {
           </Text>
 
           <View style={styles.area} onLayout={onArea}>
-            {area.w > 0 && area.h > 0 && <SolitaireBoard game={game} availW={area.w} availH={area.h} onTap={tap} onDrop={drop} />}
+            {area.w > 0 && area.h > 0 && (
+              <SolitaireBoard
+                game={game}
+                availW={area.w}
+                availH={area.h}
+                onTap={flying ? () => {} : tap}
+                onDrop={flying ? () => {} : drop}
+                hidden={hidden}
+                overlay={overlay}
+              />
+            )}
             {status === 'paused' && <GameCover title="잠깐 쉬어요" button="계속하기" onPress={togglePause} />}
             {/* 3) 다 모았을 때 · 막혔을 때 */}
-            {status === 'won' && (
+            {status === 'won' && layout && winCards.length > 0 && (
+              <WinEffect cards={winCards} w={layout.w} h={layout.h} areaW={area.w} areaH={area.h} />
+            )}
+            {status === 'won' && resultOn && (
               <GameCover
                 image={WAVE}
                 title="다 모았어요!"
                 sub={`${timeText(seconds)} 걸렸어요. ${game.moves}번 옮겼어요.`}
                 button="다시 하기"
-                onPress={() => start(game.mode, game.option)}
+                onPress={() => void begin(game.mode, game.option)}
+                note={board.line}
+                button2="순위 보기"
+                onPress2={board.openBoard}
               />
             )}
-            {status === 'won' && <WinEffect />}
             {status === 'stuck' && (
-              <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => start(game.mode, game.option)} />
+              <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => void begin(game.mode, game.option)} />
             )}
           </View>
 
           <View style={styles.controls}>
-            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} canAuto={canAuto} over={over} />
+            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} canAuto={canAuto && !flying} over={over} />
           </View>
         </>
       )}
@@ -148,7 +257,7 @@ export default function SolitaireScreen() {
   );
 
   return (
-    <View style={styles.safe}>
+    <View style={[styles.safe, { paddingBottom: nav }]}>
       <ScreenHead title={SOLITAIRE_TITLE} sub={game ? modeName(game.mode) : placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
@@ -165,14 +274,21 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
   bg: { flex: 1 },
   body: { flex: 1, padding: PAD, alignItems: 'center' },
-  chooseList: { gap: 10, paddingBottom: 16 },
+  // 판 고르기 화면 전체를 세로 가운데에 (화면보다 길면 위부터 채우고 스크롤, 2026-12-03 사용자 요청)
+  chooseList: { gap: 10, paddingBottom: 16, flexGrow: 1, justifyContent: 'center' },
   panel: { padding: 16, gap: 8 },
   panelTitle: { fontSize: 18, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  mode: { padding: 12, gap: 6 },
-  modeName: { fontSize: 16, fontWeight: '700', color: COLOR.ink },
-  modeRule: { fontSize: 12, lineHeight: 17, color: COLOR.muted },
-  optionRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  btn: { flex: 1, paddingVertical: 10, alignItems: 'center' },
+  modeGrid: { gap: 10 },
+  modeRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', gap: 8 },
+  // 상자는 내용만큼만 높이를 갖는다 (최소 높이 없음, 2026-12-03 사용자 요청)
+  mode: { flex: 1, padding: 10, gap: 6, justifyContent: 'center' },
+  modeSingle: { flexGrow: 0, flexBasis: '49%' }, // 혼자 남은 상자는 반 폭으로 가운데
+  modeName: { fontSize: 16, fontWeight: '800', color: COLOR.ink, textAlign: 'center' },
+  // 규칙 설명 (2026-12-03 사용자 요청): 11px 옅은 갈색은 작고 흐려서 14px·굵기 500으로, 판 이름보다는 연한 색.
+  // 가운데 정렬, 줄은 낱말 사이에서만 바꾼다 (웹 wordBreak, iOS lineBreakStrategyIOS)
+  modeRule: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: '#6b4034', textAlign: 'center', ...KEEP_WORDS },
+  optionCol: { gap: 6 },
+  btn: { paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center' },
   btnText: { fontSize: 14, fontWeight: '700', color: COLOR.paper },
   bar: { height: 52, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
   face: { width: 52, marginLeft: 'auto', borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },

@@ -9,7 +9,8 @@
  * 이 파일은 화면 상태를 모른다. 무엇을 고를지, 적은 말을 어디로 보낼지는 화면이 정한다.
  */
 import { ComponentRef, ReactNode, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleProp, StyleSheet, TextInput, View, ViewStyle } from 'react-native';
+import { Text } from './app_text';
 import { TYPE_LABEL } from '../lib/labels';
 import type { TodayRoute } from '../lib/server_api';
 import { ANSWER_MAX, InputMode, QUESTION_MAX, TalkCard, TalkChoice, TalkMessage } from '../lib/talk_input';

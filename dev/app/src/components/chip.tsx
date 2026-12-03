@@ -1,4 +1,5 @@
-import { Pressable, Text, TextStyle, ViewStyle } from 'react-native';
+import { Pressable, TextStyle, ViewStyle } from 'react-native';
+import { Text } from './app_text';
 import { COLOR } from '../lib/theme';
 
 export function Chip({

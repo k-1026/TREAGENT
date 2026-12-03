@@ -25,13 +25,15 @@
  */
 import { Redirect, Stack, useSegments } from 'expo-router';
 import type { Href } from 'expo-router';
-import { Pressable, SafeAreaView, Text } from 'react-native';
+import { Pressable, SafeAreaView } from 'react-native';
+import { Text } from '../components/app_text';
 import { AccountProvider, useAccount } from '../lib/account_context';
 import { AuthProvider, useAuth } from '../lib/auth_context';
 import { PlaceProvider } from '../lib/place_context';
 import { ProfileProvider, useProfile } from '../lib/profile_context';
 import { supabase } from '../lib/supabase';
 import { COLOR } from '../lib/theme';
+import { FontScaleProvider } from '../lib/font_scale';
 import { PhoneColumn } from '../components/phone_column';
 import { KeyOverlayProvider } from '../components/key_overlay';
 import { TodayProvider } from '../lib/today_context';
@@ -78,7 +80,12 @@ function Gate() {
   const devHomePreview = __DEV__ && (segments as string[]).length === 0 && typeof window !== 'undefined' && window.location.search.includes('state=');
   // 게임 모음(/games)도 개발 빌드에서만 로그인 없이 열어 화면을 확인한다. 배포 앱에서는 로그인해야 연다
   const devGames = __DEV__ && segments[0] === 'games';
-  if (onRecovery || (__DEV__ && (segments[0] === 'badge_preview' || segments[0] === 'tutorial_preview')) || devHomePreview || devGames) {
+  // 완주 카드(/trip_card)도 개발 빌드에서만 로그인 없이 열어 앞면 그림을 확인한다 (2026-12-03 사용자 요청)
+  const devTripCard = __DEV__ && segments[0] === 'trip_card';
+  // 공유 링크로 연 완주 카드(/trip_card?shared=1)는 배포 앱에서도 로그인 없이 연다 (2026-12-03 사용자 결정, 팀 확인 전 [결정 필요])
+  // 링크를 받은 사람은 브라우저로 열기 때문에 웹 주소창 값으로만 판단한다. 카드에는 길 이름·장소 이름·도장만 보인다
+  const sharedTripCard = segments[0] === 'trip_card' && typeof window !== 'undefined' && !!window.location?.search?.includes('shared=1');
+  if (onRecovery || (__DEV__ && (segments[0] === 'badge_preview' || segments[0] === 'tutorial_preview')) || devHomePreview || devGames || devTripCard || sharedTripCard) {
     redirectTo = null;
   } else if (!session) {
     if (!onAuthScreen) redirectTo = '/title';
@@ -106,6 +113,8 @@ function Gate() {
 
 export default function RootLayout() {
   return (
+    // 글자 크기 설정 (내 정보 화면에서 고름, lib/font_scale.tsx). 모든 글자가 이 값을 쓴다
+    <FontScaleProvider>
     <AuthProvider>
       <AccountProvider>
         <ProfileProvider>
@@ -125,5 +134,6 @@ export default function RootLayout() {
         </ProfileProvider>
       </AccountProvider>
     </AuthProvider>
+    </FontScaleProvider>
   );
 }

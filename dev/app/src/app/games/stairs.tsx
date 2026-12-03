@@ -14,7 +14,8 @@
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH } from '../../components/phone_column';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
@@ -25,19 +26,34 @@ import { useGameKeys } from '../../games/shared/use_game_keys';
 import { StairsBoard, STAIRS_BG, STAIRS_BG_RATIO } from '../../games/stairs/board';
 import { StairButtons, stairKeys } from '../../games/stairs/controls';
 import { useStairs } from '../../games/stairs/use_stairs';
+import { useBoardPlay } from '../../games/shared/use_board_play';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const BOARD_RATIO = 3 / 5; // 판 가로/세로
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
 
 export default function StairsScreen() {
+  const nav = useNavSpace(); // 아래 네비게이션 바 자리 (games/shared/nav_space.ts)
   const { place } = useLocalSearchParams<{ place?: string }>();
   const placeName = place ? stations[place]?.name : undefined;
   const placeBg = placeBackground(place);
   const bg = placeBg ?? STAIRS_BG;
 
-  const { game, status, best, sound, controls, start, togglePause, pause, toggleSound } = useStairs();
+  const { game, status, best, sound, controls: playControls, start, togglePause, pause, toggleSound, record } = useStairs();
+  // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산)
+  const board = useBoardPlay('stairs', place, status === 'over', record);
+  const { begin: beginBoard, busy } = board;
+  const begin = useCallback(async () => {
+    if (busy) return;
+    start(await beginBoard('default'));
+  }, [busy, beginBoard, start]);
+  // 시작 전에 왼쪽·오른쪽을 누르면 예전처럼 바로 시작한다 (서버 씨앗을 받은 뒤)
+  const controls = useMemo(
+    () => (status === 'ready' ? { left: () => void begin(), right: () => void begin() } : playControls),
+    [status, begin, playControls],
+  );
   const keys = useMemo(() => stairKeys(controls, togglePause, toggleSound), [controls, togglePause, toggleSound]);
   useGameKeys(keys, status !== 'over', false); // 키를 꾹 눌러도 한 칸만
 
@@ -53,8 +69,8 @@ export default function StairsScreen() {
   const canPause = status === 'playing' || status === 'paused';
 
   return (
-    <View style={styles.safe}>
-      <ScreenHead title="계단 오르기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+    <View style={[styles.safe, { paddingBottom: nav }]}>
+      <ScreenHead title="대프리카 오르기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       <View style={styles.body}>
         <View style={styles.stats}>
           <ScoreBox label="점수" value={game.score} />
@@ -88,7 +104,7 @@ export default function StairsScreen() {
               <StairsBoard game={game} width={boardW} height={boardH} bg={bg} dim={!!placeBg} bgRatio={placeBg ? undefined : STAIRS_BG_RATIO} />
               {status !== 'playing' && (
                 <GameCover
-                  title={status === 'ready' ? '계단 오르기' : status === 'paused' ? '잠깐 쉬어요' : '미끄러졌어요'}
+                  title={status === 'ready' ? '대프리카 오르기' : status === 'paused' ? '잠깐 쉬어요' : '미끄러졌어요'}
                   sub={
                     status === 'over'
                       ? `점수 ${game.score} · 최고 ${best}`
@@ -97,7 +113,10 @@ export default function StairsScreen() {
                         : undefined
                   }
                   button={status === 'paused' ? '계속하기' : status === 'over' ? '다시 하기' : '시작하기'}
-                  onPress={status === 'paused' ? togglePause : start}
+                  onPress={status === 'paused' ? togglePause : begin}
+                  note={status === 'over' || busy ? board.line : null}
+                  button2={status === 'paused' ? undefined : '순위 보기'}
+                  onPress2={board.openBoard}
                 />
               )}
             </View>

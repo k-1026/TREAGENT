@@ -16,7 +16,8 @@
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { COLOR, pxBox } from '../lib/theme';
 
 type CutKey = 'c1' | 'c2';
@@ -74,10 +75,10 @@ export default function CutsceneScreen() {
       {!done ? (
         <>
           <View style={styles.tag}>
-            <Text style={styles.tagText}>{cut.tag}</Text>
+            <Text style={styles.tagText} maxFontSizeMultiplier={1.2}>{cut.tag}</Text>
           </View>
           <Pressable onPress={() => setDone(true)} style={styles.skip}>
-            <Text style={styles.skipText}>건너뛰기</Text>
+            <Text style={styles.skipText} maxFontSizeMultiplier={1.2}>건너뛰기</Text>
           </Pressable>
 
           <View style={styles.bottom}>
@@ -150,7 +151,8 @@ const styles = StyleSheet.create({
   talk: { marginHorizontal: 14, marginBottom: 46, backgroundColor: COLOR.paper, borderWidth: 3, borderColor: COLOR.ink, paddingVertical: 16, paddingHorizontal: 18, minHeight: 150 },
   who: { fontSize: 14, fontWeight: '800', color: COLOR.beam, marginBottom: 6 },
   line: { fontSize: 17, lineHeight: 29, color: COLOR.ink },
-  more: { position: 'absolute', right: 12, bottom: 8, fontSize: 13, color: COLOR.muted },
+  // 대사 아래 오른쪽에 차례로 놓는다 (예전에는 칸 바닥에 고정해서 긴 대사와 겹쳤다)
+  more: { alignSelf: 'flex-end', marginTop: 'auto', paddingTop: 6, fontSize: 13, color: COLOR.muted },
   dots: { position: 'absolute', left: 0, right: 0, bottom: 20, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 8, height: 8, backgroundColor: COLOR.shade, borderWidth: 1, borderColor: COLOR.ink },
 

@@ -5,19 +5,28 @@
  * 보이는 것: 9:16 카드(앞면/뒷면 뒤집기) → [저장] [공유] (하랑이 일기 보기 버튼은 팀 요청으로 뺐다, 2026-11-24)
  *  - 카드 오른쪽 아래 ⛶: 전체보기. 전체보기는 화면을 채우고, 평소엔 버튼이 없다. 화면을 누르면 [닫기]와 뒤집기가 나왔다 사라진다.
  *  - [저장]: 보이는 면(앞/뒤) 그대로 카드를 PNG로 저장한다 (lib/save_card.ts). 휴대폰은 사진첩, 웹은 파일 내려받기.
- *    앨범 폴더 이름은 정해지지 않아 폴더 없이 사진첩에 넣는다 [확인 필요]
+ *    사진첩 'daeprica' 앨범에 넣는다. 앨범을 만들 수 없으면 앨범 없이 사진첩에 넣는다 [확인 필요: 실제 기기]
  *  - [공유]를 누르면 인스타그램·카카오톡·링크 복사 칩이 나온다 (목업 #tcChips).
  *    인스타그램·카카오톡 칩: 카드 PNG를 붙여 휴대폰 기본 공유창을 연다. 앱은 공유창에서 고른다 (lib/save_card.ts).
- *    링크 복사 칩: 카드를 열 수 있는 공개 링크가 아직 없어서 안내만 보인다 [확인 필요: 공유 링크]
+ *    링크 복사 칩: 이 카드를 다시 여는 주소(배포 웹 주소 + 길 이름·장소 이름·도장·여행 번호, shared=1)를 복사한다.
+ *    좌표·장소 id·계정 정보는 넣지 않는다. 휴대폰은 expo-clipboard, 웹은 navigator.clipboard (2026-12-03 사용자 결정)
+ *
+ * 공유 링크 모드 (shared=1) — 링크를 받은 사람이 연다. 로그인 없이 열린다 (_layout.tsx, 팀 확인 전 [결정 필요])
+ *  - 머리글 "완주 카드", 뒤로 버튼 없음. [저장]·[공유]만 두고 [장부에서 보기]·[하랑이와 계속 이야기]는 숨긴다.
+ *  - 일기 요청을 보내지 않는다 (링크에 장소 id가 없다). 이름은 받은 사람 프로필이 없으면 [이름] 자리표시.
  *  - 카드 내용은 예시 자료(trip_card_data.ts)이고 실제 여행 기록이 저장되면 바꾼다.
  *
  * 완주 모드 (주소: /trip_card?done=1&title=길이름&names=장소1|장소2|장소3) — 여행 지도의 [완주 한 장 보기]로 연다
  *  - 목업 app_home_mockup_v1.html의 #v-done(renderDone): 방금 걸은 길로 9:16 카드를 채운다. 머리글은 "완주", 뒤로는 홈.
  *  - 날짜는 오늘, 장소는 걸은 길의 장소 이름. 시각·일기 문단·대사는 기록 저장 전이라 자리표시 [확인 필요]
+ *  - 앞면 그림: 미리 만든 하랑이 그림 16장 중 1장 (lib/trip_card_pics.ts). 같은 여행 번호(trip)면 늘 같은 그림.
+ *    그림 생성(POST /agents/card)은 지금 쓰지 않는다 (2026-12-03 사용자 결정, 팀 확인 전). 어떤 그림을 쓸지는 창작 후보라 팀이 정한다.
  */
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ComponentRef, useEffect, useRef, useState } from 'react';
-import { Image, ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, ImageSourcePropType, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/app_text';
 import { APP_MAX_WIDTH, CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { TripCard } from '../components/trip_card';
@@ -27,14 +36,15 @@ import { useProfile } from '../lib/profile_context';
 import { SaveResult, saveCardImages, shareCardImage } from '../lib/save_card';
 import { COLOR, pxBox } from '../lib/theme';
 import { doneTrip, SAMPLE_TRIPS } from '../lib/trip_card_data';
+import { pickTripCardPic } from '../lib/trip_card_pics';
 import { useTripTalk } from '../lib/trip_talk_context';
 
 // 공유할 곳 (목업 #tcChips 순서 그대로)
-// app: 공유창에서 고를 앱 이름 (안내 문구용). null이면 공유창 없이 안내만 (링크 복사: 공개 링크가 아직 없다)
-const SHARE_TO: { label: string; app: string | null }[] = [
-  { label: '인스타그램', app: '인스타그램' },
+// app: 공유창에서 고를 앱 이름 (안내 문구용). null이면 공유창 대신 링크를 복사한다 (링크 복사)
+// soon: 아직 연결 전인 곳. 누르면 안내만 띄운다 (인스타그램 바로 공유는 Meta 앱 ID 연결 뒤, 2026-12-03 사용자 결정)
+const SHARE_TO: { label: string; app: string | null; soon?: boolean }[] = [
+  { label: '인스타그램', app: '인스타그램', soon: true },
   { label: '카카오톡', app: '카카오톡' },
-  { label: '문자', app: '문자' },
   { label: '링크 복사', app: null },
 ];
 
@@ -42,9 +52,17 @@ const SHARE_TO: { label: string; app: string | null }[] = [
 const SHARE_ICON: Record<string, ImageSourcePropType | 'link'> = {
   인스타그램: require('../../assets/share_instagram.png'),
   카카오톡: require('../../assets/share_kakaotalk.png'),
-  문자: require('../../assets/share_sms.png'),
   '링크 복사': 'link',
 };
+
+// 공유 링크의 앞부분: 배포된 웹 주소 (captcha_box.tsx와 같은 주소). 개발 중 웹에서는 지금 연 주소를 쓴다
+const WEB_BASE = 'https://treagent-web.vercel.app';
+
+// 오늘 날짜 (서버 형식 YYYY-MM-DD)
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 // 체인 아이콘: 기울어진 고리 두 개를 겹쳐 그린다 (잉크색 테두리, 바탕 없음)
 function ChainIcon() {
@@ -58,26 +76,29 @@ function ChainIcon() {
 }
 
 export default function TripCardScreen() {
-  const params = useLocalSearchParams<{ i?: string; done?: string; title?: string; names?: string; ids?: string; got?: string }>();
+  const params = useLocalSearchParams<{ i?: string; done?: string; title?: string; names?: string; ids?: string; got?: string; trip?: string; theme?: string; shared?: string }>();
   const isDone = params.done === '1';
+  const isShared = isDone && params.shared === '1'; // 링크를 받은 사람이 연 화면
   const tripTalk = useTripTalk();
   const idx = Math.max(0, Math.min(SAMPLE_TRIPS.length - 1, parseInt(params.i ?? '0', 10) || 0));
   // 완주 모드: 서버 기록 정리 에이전트(POST /agents/diary)가 쓴 하랑이 일기를 마무리 문단에 넣는다. 방문 사실은 서버 도장 장부가 정한다.
   const [diary, setDiary] = useState<{ state: 'loading' | 'ok' | 'fail'; text: string }>({ state: 'loading', text: '' });
   useEffect(() => {
-    if (!isDone || !params.ids) return;
+    if (!isDone || isShared || !params.ids) return;
     let alive = true;
-    const d = new Date();
-    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    makeDiary(params.title ?? '', day, params.ids.split('|').filter(Boolean)).then((r) => {
+    makeDiary(params.title ?? '', today(), params.ids.split('|').filter(Boolean)).then((r) => {
       if (alive) setDiary(r.ok ? { state: 'ok', text: r.data.text } : { state: 'fail', text: '' });
     });
     return () => { alive = false; };
-  }, [isDone, params.ids, params.title]);
+  }, [isDone, isShared, params.ids, params.title]);
+  // 완주 모드 앞면 그림: 미리 만든 그림 중 1장. 여행 번호로 고르니 다시 열어도 같은 그림이다.
+  // useMemo로 한 번만 고른다 (여행 번호가 없을 때 화면이 다시 그려질 때마다 그림이 바뀌지 않게).
+  const pic = useMemo(() => (isDone ? pickTripCardPic(params.trip || undefined) : undefined), [isDone, params.trip]);
   const base = isDone ? doneTrip(params.title ?? '', (params.names ?? '').split('|').filter(Boolean), params.got?.split('').map((c) => c === '1')) : SAMPLE_TRIPS[idx];
-  const trip = isDone && params.ids && diary.state !== 'fail'
+  const withDiary = isDone && !isShared && params.ids && diary.state !== 'fail'
     ? { ...base, close: diary.state === 'ok' ? diary.text : '하랑이가 일기를 쓰고 있어요…' }
     : base;
+  const trip = pic ? { ...withDiary, pic } : withDiary;
   const { profile } = useProfile();
   const name = displayName(profile);
   const { width: winW, height: winH } = useWindowDimensions();
@@ -94,7 +115,6 @@ export default function TripCardScreen() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), 1800);
   };
-  const say = (text: string) => show(`${text} (자리)`);
 
   // [저장]·공유 칩: 미리보기 카드 칸을 이미지로 찍는다
   const cardRef = useRef<ComponentRef<typeof View>>(null);
@@ -117,14 +137,31 @@ export default function TripCardScreen() {
     show(SAVE_MSG[await saveCardImages(frontRef, backRef)]);
     setBusy(null);
   };
+  // 이 카드를 다시 여는 주소. 길 이름·장소 이름·도장·여행 번호만 담는다 (좌표·장소 id·계정 정보는 넣지 않는다)
+  const shareLink = () => {
+    const base = Platform.OS === 'web' && __DEV__ && typeof window !== 'undefined' ? window.location.origin : WEB_BASE;
+    const q = new URLSearchParams({ done: '1', shared: '1', title: params.title ?? '', names: params.names ?? '', got: params.got ?? '', trip: params.trip ?? '' });
+    return `${base}/trip_card?${q.toString()}`;
+  };
+  const copyLink = async () => {
+    const url = shareLink();
+    try {
+      await Clipboard.setStringAsync(url);
+      show('링크를 복사했어요. 보낼 곳에 붙여 넣어 주세요');
+    } catch {
+      show(`복사하지 못했어요. 이 주소를 보내 주세요: ${url}`); // 복사가 막힌 브라우저
+    }
+  };
   const onShare = async (c: (typeof SHARE_TO)[number]) => {
-    if (!c.app) return say('링크 복사');
+    if (c.soon) return show(`${c.label} 공유는 개발 중이에요`);
+    if (!c.app) return copyLink();
     if (busy) return;
     setBusy('share');
     await hideCardButtons();
     const r = await shareCardImage(cardRef);
     setBusy(null);
     if (r === 'shared') return;
+    if (r === 'copied') return show('카드 이미지를 복사했어요. 보낼 곳에 붙여 넣어 주세요');
     if (r === 'unsupported') return show('이 기기에서는 공유창을 열 수 없어요. [저장]으로 받아 주세요');
     if (r === 'failed') show('공유창을 열지 못했어요. 다시 해 주세요');
   };
@@ -145,7 +182,9 @@ export default function TripCardScreen() {
 
   return (
     <View style={styles.safe}>
-      {isDone ? (
+      {isShared ? (
+        <ScreenHead title="완주 카드" sub="하랑이와 끝까지 걸은 한 장" />
+      ) : isDone ? (
         <ScreenHead title="완주" sub="하랑이와 함께 끝까지 걸었어요" backLabel="‹ 뒤로" onBack={home} />
       ) : (
         <ScreenHead title="내 여행" sub="지난 여행 한 장" backLabel="‹ 장부" onBack={back} />
@@ -164,13 +203,13 @@ export default function TripCardScreen() {
             <Text style={styles.actText}>공유</Text>
           </Pressable>
         </View>
-        {isDone ? (
+        {isDone && !isShared ? (
           <Pressable onPress={() => router.push('/ledger')} style={[pxBox(), { marginTop: 10, height: 48, alignItems: 'center', justifyContent: 'center' }]}>
             <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>장부에서 보기</Text>
           </Pressable>
         ) : null}
         {/* 완주 뒤 여행 지도 대화로 돌아간다 (설계 harangi_talk_today_design_v2.md 5-6). 카드의 글·그림은 그대로 */}
-        {isDone && params.ids ? (
+        {isDone && !isShared && params.ids ? (
           <Pressable onPress={continueTalk} style={[pxBox(), { marginTop: 8, height: 48, alignItems: 'center', justifyContent: 'center' }]}>
             <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>하랑이와 계속 이야기</Text>
           </Pressable>
@@ -190,10 +229,10 @@ export default function TripCardScreen() {
                   key={c.label}
                   onPress={() => { setShareOpen(false); onShare(c); }}
                   disabled={saving}
-                  style={[pxBox(), { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, saving && { opacity: 0.6 }]}
+                  style={[pxBox(), { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, (saving || c.soon) && { opacity: 0.6 }]}
                 >
                   {icon === 'link' ? <ChainIcon /> : icon ? <Image source={icon} style={{ width: 26, height: 26 }} resizeMode="contain" /> : null}
-                  <Text style={{ fontSize: 15, fontWeight: '800', color: COLOR.ink }}>{c.label}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: COLOR.ink }}>{c.soon ? `${c.label} (개발중)` : c.label}</Text>
                 </Pressable>
               );
             })}

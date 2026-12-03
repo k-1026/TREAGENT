@@ -5,7 +5,8 @@
  * 손을 떼거나 화면을 떠나면 반복을 멈춘다.
  */
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Text } from '../../components/app_text';
 import { COLOR, pxBox } from '../../lib/theme';
 
 const HOLD_DELAY = 170;
