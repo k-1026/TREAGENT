@@ -17,7 +17,7 @@
  * [창작] 이름 후보 ① 하랑이 카드 쌓기 ② 하랑이 솔리테어 — 2026-12-02 사용자가 ①을 골랐다 (팀 확인 전). 문구는 모두 [임시 문구].
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ImageBackground, LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, TextStyle, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { CONTENT } from '../../components/phone_column';
@@ -31,7 +31,7 @@ import { useGameKeys } from '../../games/shared/use_game_keys';
 import { SolitaireBoard, layoutBoard } from '../../games/solitaire/board';
 import { AutoFly, type Flight } from '../../games/solitaire/auto_fly';
 import { SolitaireButtons, solitaireKeys } from '../../games/solitaire/controls';
-import { WinEffect, type WinCard } from '../../games/solitaire/win_effect';
+import { WIN_EFFECT_MS, WinEffect, type WinCard } from '../../games/solitaire/win_effect';
 import { MODES, autoFinishPlan, modeName } from '../../games/solitaire/modes';
 import { spiderDealBlocked } from '../../games/solitaire/spider';
 import { useSolitaire } from '../../games/solitaire/use_solitaire';
@@ -120,6 +120,8 @@ export default function SolitaireScreen() {
   const layout = useMemo(() => (game && area.w > 0 && area.h > 0 ? layoutBoard(game, area.w, area.h) : null), [game, area.w, area.h]);
   const hidden = useMemo(() => (flights ? new Set(flights.map((f) => `${f.pile}:${f.index}`)) : undefined), [flights]);
   // 완성 연출: 기초 더미의 카드가 모두 날아간다 (기초 더미 자리에서 출발)
+  // 판은 판 자리 가운데에 놓이므로, 판 좌표를 판 자리 좌표로 바꿀 때 이만큼 옆으로 민다
+  const boardLeft = layout ? Math.floor((area.w - layout.width) / 2) : 0;
   const winCards = useMemo<WinCard[]>(() => {
     if (!game || !layout || status !== 'won') return [];
     const at = new Map(layout.items.map((it) => [it.pile, it] as const));
@@ -127,17 +129,21 @@ export default function SolitaireScreen() {
     game.piles.forEach((p, pi) => {
       const it = at.get(pi);
       if (p.kind !== 'foundation' || !it) return;
-      p.cards.forEach((c, ci) => out.push({ card: c, pile: pi, index: ci, x: it.x, y: it.y }));
+      p.cards.forEach((c, ci) => out.push({ card: c, pile: pi, index: ci, x: it.x + boardLeft, y: it.y }));
     });
     return out;
-  }, [game, layout, status]);
-  const overlay =
-    layout && (flights || winCards.length) ? (
-      <>
-        {flights && <AutoFly flights={flights} w={layout.w} h={layout.h} onDone={finishAuto} />}
-        {winCards.length > 0 && <WinEffect cards={winCards} w={layout.w} h={layout.h} areaH={area.h} />}
-      </>
-    ) : undefined;
+  }, [game, layout, status, boardLeft]);
+  // 결과창은 완성 연출을 다 보여 준 뒤에 띄운다
+  const [resultOn, setResultOn] = useState(false);
+  useEffect(() => {
+    if (status !== 'won') return;
+    const t = setTimeout(() => setResultOn(true), WIN_EFFECT_MS);
+    return () => {
+      clearTimeout(t);
+      setResultOn(false);
+    };
+  }, [status]);
+  const overlay = flights && layout ? <AutoFly flights={flights} w={layout.w} h={layout.h} onDone={finishAuto} /> : undefined;
 
   const over = status === 'won' || status === 'stuck';
   let message = '';
@@ -222,7 +228,10 @@ export default function SolitaireScreen() {
             )}
             {status === 'paused' && <GameCover title="잠깐 쉬어요" button="계속하기" onPress={togglePause} />}
             {/* 3) 다 모았을 때 · 막혔을 때 */}
-            {status === 'won' && (
+            {status === 'won' && layout && winCards.length > 0 && (
+              <WinEffect cards={winCards} w={layout.w} h={layout.h} areaW={area.w} areaH={area.h} />
+            )}
+            {status === 'won' && resultOn && (
               <GameCover
                 image={WAVE}
                 title="다 모았어요!"
