@@ -7,11 +7,12 @@ import { createRequireLogin } from '../auth/require_login.js';
 const WINDOW_MS = 10 * 60 * 1000;
 // 아이디 로그인에는 전체 제한을 두지 않고, 아이디별로는 실패만 센다.
 // 남이 시도 횟수를 채워 다른 사람의 로그인을 막기 어렵게 하기 위해서다.
+// 그래서 아이디별 실패 한도는 접속 위치 한도의 3배로 둔다. 접속 위치 하나로는 남의 아이디를 잠글 수 없고, 적어도 세 곳이 필요하다.
 const LIMITS = Object.freeze({
   checkClient: 30,
   checkTotal: 300,
   loginClient: 10,
-  loginNameFail: 10,
+  loginNameFail: 30,
 });
 
 // 접속 위치는 앞단 프록시가 붙인 X-Forwarded-For의 마지막 값을 우선 쓴다 (admin_router.js와 같은 방식).
