@@ -22,7 +22,7 @@ import { ROOM_ADDABLE, ROOM_LOCKED, ROOM_MAX_ITEMS } from './protocol';
 import type { RoomAnchors, RoomDir, RoomEditAction, RoomEvent, RoomItem, RoomItemKind, RoomPoint, RoomQuality, RoomState, RoomWeather } from './protocol';
 
 // 그림·모형 파일 이름표 (웹은 주소, WebView는 HTML 안에 넣은 data 주소)
-export type AssetKey = 'model' | 'hr_front' | 'hr_side' | 'hr_back' | 'fan' | 'key' | 'alley' | 'room_day' | 'room_sunny' | 'room_heat' | 'room_rain';
+export type AssetKey = 'model' | 'mesh' | 'hr_front' | 'hr_side' | 'hr_back' | 'fan' | 'key' | 'alley' | 'room_day' | 'room_sunny' | 'room_heat' | 'room_rain';
 
 export type SceneHost = {
   renderer: THREE.WebGLRenderer;
@@ -1011,7 +1011,76 @@ float fnoise(vec3 p) {
       }, modelFail);
     }
   }
+  // ───────── 하랑이 메시 모형 (2026-12-03 사용자 요청: 팀이 만든 3D 모형을 방에 적용) ─────────
+  // 부품(다리·팔)이 나뉘지 않은 한 덩어리 모형이라, 몸 전체를 통통 튀고 좌우로 흔들어 걷는 느낌을 낸다.
+  // WebView·웹(dom)에서만 쓴다. GL 방식은 모형 안 그림(JPEG)을 못 풀어서 전처럼 v3 모형을 쓴다.
+  // 못 불러오면 전처럼 그림 하랑이 → v3 모형 순서로 넘어간다.
+  const MESH_H = 1.5; // 메시 하랑이 키
+  let meshMode = false;
+  function useMesh(root: THREE.Object3D) {
+    if (disposed) return;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = m.receiveShadow = true;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (softEnv && mat.isMeshStandardMaterial) {
+        mat.envMap = softEnv;
+        mat.envMapIntensity = 0.5;
+        furMats.push(mat); // 방 밝기에 맞춰 반사 세기를 바꾼다
+      }
+    });
+    // 크기·자리: 키를 MESH_H로 맞추고, 발(아래 30%) 가운데를 하랑이 자리(원점)에 둔다. 꼬리가 옆으로 나와 있어 몸 전체 가운데를 쓰지 않는다.
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const s = MESH_H / Math.max(0.01, box.max.y - box.min.y);
+    const footY = box.min.y + (box.max.y - box.min.y) * 0.3;
+    const foot = new THREE.Box3();
+    const v = new THREE.Vector3();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 7) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+        if (v.y < footY) foot.expandByPoint(v);
+      }
+    });
+    const c = (foot.isEmpty() ? box : foot).getCenter(new THREE.Vector3());
+    root.position.set(-c.x * s, -box.min.y * s, -c.z * s);
+    root.scale.multiplyScalar(s);
+    const body = new THREE.Group();
+    body.add(root);
+    harangi.clear();
+    harangi.add(body);
+    meshMode = true;
+    spriteMode = false;
+    baseScale = 1;
+    harangi.scale.setScalar(1);
+    // 몸짓 코드가 쓰는 부품 자리: 몸 전체(upper)만 움직이고, 다리·팔·눈·머리·꼬리는 빈 자리로 둔다
+    upper = body;
+    const dummy = () => new THREE.Group();
+    legs.splice(0, legs.length, dummy(), dummy());
+    arms.splice(0, arms.length, dummy(), dummy());
+    eyes.splice(0, eyes.length, dummy(), dummy());
+    head = dummy();
+    tail = dummy();
+    if (handFan) {
+      body.add(handFan);
+      handFan.scale.setScalar(0.6);
+      handFan.position.set(-0.36, 0.62, 0.28);
+    }
+    harangi.updateMatrixWorld(true);
+    headTop = new THREE.Box3().setFromObject(harangi).max.y - harangi.position.y;
+  }
   const sprUrls = dom ? [host.urls?.hr_front, host.urls?.hr_side, host.urls?.hr_back] : [];
+  if (dom && host.urls?.mesh) {
+    gltf.load(host.urls.mesh, (r) => useMesh(r.scene), undefined, (e) => {
+      host.emit({ type: 'error', message: `하랑이 메시 모형을 못 불러와 그림 하랑이를 씁니다: ${String(e)}` });
+      startSprites();
+    });
+  } else startSprites();
+  function startSprites() {
   if (sprUrls.every(Boolean)) {
     // 그림 3장을 먼저 불러온다. 하나라도 못 불러오면 전처럼 모형을 쓴다.
     let loaded = 0;
@@ -1048,6 +1117,7 @@ float fnoise(vec3 p) {
       );
     });
   } else startModel();
+  }
 
   // ───────── 걷기 ─────────
   const pos = { ...START };
@@ -1728,6 +1798,12 @@ float fnoise(vec3 p) {
     upper.position.y = moving ? Math.abs(sw) * 0.06 : Math.max(0, Math.sin(now / 700)) * 0.015;
     upper.scale.set(1 - (moving ? 0 : Math.sin(now / 700) * 0.01), moving ? 1 - Math.abs(sw) * 0.03 : 1 + Math.sin(now / 700) * 0.018, 1);
     upper.rotation.z = moving ? sw * 0.035 : Math.sin(now / 1600) * 0.025;
+    if (meshMode) {
+      // 한 덩어리 모형: 다리 대신 몸 전체를 좌우로 뒤뚱이며 걷고, 걸을 때 앞으로 살짝 숙인다
+      upper.rotation.z = moving ? sw * 0.09 : Math.sin(now / 1600) * 0.025;
+      upper.rotation.x = moving ? 0.06 : 0;
+      upper.rotation.y = moving ? sw * 0.05 : 0;
+    }
     for (const m of furMats) m.envMapIntensity = 0.05 + hemi.intensity * 0.18;
     tail.rotation.z = Math.sin(now / (moving ? 160 : 600)) * (moving ? 0.25 : 0.12);
     head.rotation.z = moving ? sw * 0.04 : Math.sin(now / 1300) * 0.03;
