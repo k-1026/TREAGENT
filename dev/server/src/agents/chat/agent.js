@@ -105,7 +105,9 @@ export function createChatAgent({ llms, evidence = async () => [], recorder = nu
       const s = result.state;
       if (result.status !== 'done') return { ok: true, reply: FIXED_REPLY, kind: 'fixed', sources: [], runId: run.id };
       const sources = [...new Set((s.items ?? []).filter((e) => e.url).map((e) => e.url))];
-      return { ok: true, reply: s.reply, kind: 'answer', sources, runId: run.id };
+      // 장소·게임 규칙·웹 출처를 근거로 답했을 때만 "answer"로 준다. 그 밖의 일반 대화는 "chat"으로 주어 앱이 근거 문구를 붙이지 않는다.
+      const kind = s.found.length > 0 || s.rules || sources.length > 0 ? 'answer' : 'chat';
+      return { ok: true, reply: s.reply, kind, sources, runId: run.id };
     } catch (err) {
       // LLM·예산·시간 문제: 고정 문장으로 답한다.
       run.finish({ outcome: 'fallback', fallbackReason: errorCode(err) });

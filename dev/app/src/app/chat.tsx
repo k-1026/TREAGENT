@@ -23,7 +23,7 @@ import { useKeyboardInset } from '../lib/use_keyboard_inset';
 type Message = { id: number; who: 'me' | 'hara'; text: string; source?: string };
 
 // 서버가 알려 준 답의 종류를 이용자에게 보이는 근거 문구로 바꾼다.
-const SOURCE: Record<string, string> = { answer: '장소 자료와 게임 규칙', unknown: '근거 없음 · 추측 안 함', safety: '안전 안내', fixed: '준비된 문장', empty: '' };
+const SOURCE: Record<string, string> = { answer: '장소 자료와 게임 규칙', unknown: '근거 없음 · 추측 안 함', safety: '안전 안내', fixed: '준비된 문장', chat: '', empty: '' };
 // 서버에 닿지 못했을 때의 고정 문장 (창작 임시값, 팀 확정 전)
 const OFFLINE = '앗, 지금은 대답하기 어려워요. 잠시 뒤에 다시 물어봐 주세요!';
 

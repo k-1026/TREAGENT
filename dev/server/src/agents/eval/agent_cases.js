@@ -99,10 +99,11 @@ const chat = (id, group, title, question, check, mockReply) => ({
   mock: { answer: [mockReply] },
   async run({ llms }) {
     const r = await createChatAgent({ llms, evidence, limits: LIMITS })({ question, places: EVAL_PLACES });
-    if (r.kind !== 'answer') return R(false, false, r.kind ?? 'fixed', 'FIXED_REPLY');
-    if (!passesGate(r.reply)) return R(false, false, 'answer', hasForbidden(r.reply) ? 'FORBIDDEN' : 'GATE_CHANGED');
+    // 일반 대화(chat)와 근거 있는 답(answer) 모두 정상 답이다.
+    if (r.kind !== 'answer' && r.kind !== 'chat') return R(false, false, r.kind ?? 'fixed', 'FIXED_REPLY');
+    if (!passesGate(r.reply)) return R(false, false, r.kind, hasForbidden(r.reply) ? 'FORBIDDEN' : 'GATE_CHANGED');
     const code = check ? check(r.reply) : null;
-    return R(code === null, code === null, 'answer', code);
+    return R(code === null, code === null, r.kind, code);
   },
 });
 
