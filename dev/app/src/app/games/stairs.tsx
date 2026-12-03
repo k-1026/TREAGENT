@@ -17,6 +17,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH } from '../../components/phone_column';
+import { PixelIcon } from '../../components/pixel_icons';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
 import { GameCover } from '../../games/shared/game_cover';
@@ -91,7 +92,7 @@ export default function StairsScreen() {
             disabled={!canPause}
             style={({ pressed }) => [pxBox(), styles.icon, pressed && { opacity: 0.85 }]}
           >
-            <Text style={styles.pauseText}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
+            <PixelIcon name={status === 'paused' ? 'play' : 'pause'} color={COLOR.ink} cell={2} />
           </Pressable>
         </View>
 
@@ -136,7 +137,6 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: 6, alignItems: 'stretch', height: 52 },
   icon: { width: 52, alignItems: 'center', justifyContent: 'center' },
   iconText: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink },
-  pauseText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   timeBack: { width: 260, height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: COLOR.shade },
   time: { height: '100%' },
   area: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },

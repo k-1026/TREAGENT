@@ -18,8 +18,8 @@ import { Card, cardName, isRed, RANK_LABEL, Suit } from './engine';
 
 const FACE_ART = {
   11: require('../../../assets/harangi_walk_side_01.png'),
-  12: require('../../../assets/harangi_sticker_02_fan.png'),
-  13: require('../../../assets/harangi_view_front_v1.png'),
+  12: require('../../../assets/harangi_team_wave.png'), // 손 흔드는 하랑이 (2026-12-03 사용자 요청)
+  13: require('../../../assets/harangi_sticker_02_fan.png'), // 부채 든 하랑이 (예전 Q 그림)
 } as const;
 
 const SUIT_BLACK = '#2b1a16';
@@ -43,6 +43,7 @@ export const CardView = memo(function CardView({
   y,
   selected,
   hinted,
+  lifted,
   pile,
   index,
   onTap,
@@ -57,6 +58,7 @@ export const CardView = memo(function CardView({
   y: number;
   selected: boolean;
   hinted: boolean;
+  lifted?: boolean; // 끌고 있는 카드: 다른 카드 위에 올린다 (색은 바꾸지 않는다, 2026-12-03 사용자 요청)
   pile: number;
   index: number;
   onTap: (pile: number, index: number) => void;
@@ -71,7 +73,7 @@ export const CardView = memo(function CardView({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
-      style={{ position: 'absolute', left: x, top: y, width: w, height: h }}
+      style={[{ position: 'absolute', left: x, top: y, width: w, height: h }, lifted && styles.lifted]}
     >
       {!card ? (
         <View style={[styles.slot, hinted && styles.hintSlot]}>
@@ -152,6 +154,8 @@ const styles = StyleSheet.create({
   hinted: { backgroundColor: COLOR.blue },
   hintBack: { borderColor: COLOR.blueInk, borderWidth: 2.5 },
   hintSlot: { borderColor: COLOR.blueInk, backgroundColor: COLOR.blue },
+  // 끌고 있는 카드는 맨 위에 그린다 (순서를 바꾸면 웹에서 뒤 카드 그림이 사라져서, 순서는 두고 zIndex로 올린다)
+  lifted: { zIndex: 10, elevation: 10 },
   badge: { position: 'absolute', right: -3, bottom: -3, paddingHorizontal: 4, borderRadius: 6, backgroundColor: COLOR.ink },
   badgeText: { fontSize: 10, fontWeight: '700', color: COLOR.paper },
 });

@@ -13,7 +13,7 @@
  *      놓을 수 없는 곳이면 제자리로 돌아간다. 2026-12-02 사용자 요청으로 추가.
  *  - 손가락 처리는 판 View 하나의 responder 속성(onResponderGrant 등)으로 한다 (games/CLAUDE.md "조작").
  *    판이 모든 손가락을 먼저 받고(Capture), 누르기인지 끌기인지 판이 정한다. 손가락 위치는 판 기준 좌표로 바꿔 쓴다.
- *  - 고른 카드(그 위 카드들까지)·끄는 카드는 노란 바탕 + 빨간 테두리, 힌트는 파란색.
+ *  - 고른 카드(그 위 카드들까지)는 노란 바탕 + 빨간 테두리, 힌트는 파란색. 끄는 카드는 색을 바꾸지 않고 zIndex로 위에 올린다.
  */
 import { ComponentRef, ReactNode, useRef, useState } from 'react';
 import { GestureResponderEvent, StyleSheet, View } from 'react-native';
@@ -210,6 +210,7 @@ export function SolitaireBoard({
   onDrop,
   hidden,
   overlay,
+  hideSlots,
 }: {
   game: Game;
   availW: number;
@@ -218,6 +219,7 @@ export function SolitaireBoard({
   onDrop: (from: Sel, to: number) => void;
   hidden?: Set<string>; // "더미:번호"로 적은, 지금 그리지 않을 카드 (자동 채우기로 날아가는 카드의 원래 자리)
   overlay?: ReactNode; // 판 위에 겹쳐 그릴 연출 (카드가 날아가기, 완성 이벤트). 판 좌표를 쓴다
+  hideSlots?: boolean; // 다 모은 뒤: 빈 'K' 자리(놓는 칸 표시)를 감춘다
 }) {
   const { w, h, width, height, items } = layoutBoard(game, availW, availH);
   const sel = game.selected;
@@ -272,8 +274,9 @@ export function SolitaireBoard({
 
   const isDragged = (it: Item) =>
     !!drag && it.card !== null && it.pile === drag.from.pile && (stackMode ? it.index >= drag.from.index : it.index === drag.from.index);
+  // 고른 카드 표시(노란색)는 누른 뒤 고른 카드에만. 끌 때는 색을 바꾸지 않는다 (2026-12-03 사용자 요청)
   const isSelected = (it: Item) =>
-    isDragged(it) || (!!sel && it.card !== null && it.pile === sel.pile && (stackMode ? it.index >= sel.index : it.index === sel.index));
+    !!sel && it.card !== null && it.pile === sel.pile && (stackMode ? it.index >= sel.index : it.index === sel.index);
   const isHinted = (it: Item) => {
     if (!hint) return false;
     const f = hint.from;
@@ -281,9 +284,10 @@ export function SolitaireBoard({
     return hint.to !== null && it.pile === hint.to && it.index === game.piles[hint.to].cards.length - 1;
   };
 
-  // 끄는 카드는 맨 나중에 그려 다른 카드 위에 보이게 한다
-  const shown = hidden ? items.filter((it) => !(it.card && hidden.has(`${it.pile}:${it.index}`))) : items;
-  const ordered = drag ? [...shown.filter((it) => !isDragged(it)), ...shown.filter(isDragged)] : shown;
+  // 순서는 바꾸지 않는다 (끄는 카드는 CardView의 lifted로 위에 올린다). 순서를 바꾸면 웹에서 뒤 카드 그림이 안 보였다
+  const shown = items.filter(
+    (it) => !(it.card && hidden?.has(`${it.pile}:${it.index}`)) && !(hideSlots && it.card === null && it.slot === 'K'),
+  );
 
   return (
     <View
@@ -298,7 +302,7 @@ export function SolitaireBoard({
       onResponderRelease={onRelease}
       onResponderTerminate={onEnd}
     >
-      {ordered.map((it) => {
+      {shown.map((it) => {
         const lift = isDragged(it) && drag ? drag : null;
         return (
           <CardView
@@ -313,6 +317,7 @@ export function SolitaireBoard({
             y={it.y + (lift ? lift.dy : 0)}
             selected={isSelected(it)}
             hinted={isHinted(it)}
+            lifted={isDragged(it)}
             pile={it.pile}
             index={it.index}
             onTap={onTap}

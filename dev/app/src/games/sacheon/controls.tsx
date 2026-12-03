@@ -6,6 +6,7 @@
  */
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/app_text';
+import { PixelIcon } from '../../components/pixel_icons';
 import { COLOR, pxBox } from '../../lib/theme';
 import type { SacheonControls } from './use_sacheon';
 
@@ -13,13 +14,14 @@ export function SacheonButtons({ c, paused, disabled }: { c: SacheonControls; pa
   return (
     <View style={styles.bar}>
       <Btn label="힌트" a11y="지울 수 있는 짝 보기" onPress={c.hint} disabled={disabled || paused} primary />
-      <Btn label={paused ? '계속' : '멈춤'} a11y={paused ? '계속하기' : '멈추기'} onPress={c.togglePause} disabled={disabled} />
+      <Btn icon={paused ? 'play' : 'pause'} a11y={paused ? '계속하기' : '멈추기'} onPress={c.togglePause} disabled={disabled} />
       <Btn label="판 바꾸기" a11y="단계 다시 고르기" onPress={c.chooseAgain} />
     </View>
   );
 }
 
-function Btn({ label, a11y, onPress, disabled, primary }: { label: string; a11y: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
+// label 글자 대신 icon(||·▶ 픽셀 그림)을 보일 수 있다 (정지 버튼)
+function Btn({ label, icon, a11y, onPress, disabled, primary }: { label?: string; icon?: 'pause' | 'play'; a11y: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,7 +36,11 @@ function Btn({ label, a11y, onPress, disabled, primary }: { label: string; a11y:
         pressed && { opacity: 0.85 },
       ]}
     >
-      <Text style={[styles.text, primary && { color: COLOR.paper }]}>{label}</Text>
+      {icon ? (
+        <PixelIcon name={icon} color={COLOR.ink} cell={2} />
+      ) : (
+        <Text style={[styles.text, primary && { color: COLOR.paper }]}>{label}</Text>
+      )}
     </Pressable>
   );
 }
