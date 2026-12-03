@@ -20,6 +20,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ImageBackground, LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH, CONTENT } from '../../components/phone_column';
+import { PixelIcon } from '../../components/pixel_icons';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
 import { MoleBoard, MoleScene, SCENE_STATS, sceneLayout } from '../../games/mole/board';
@@ -111,7 +112,7 @@ export default function MoleScreen() {
           disabled={!(status === 'playing' || status === 'paused')}
           style={({ pressed }) => [pxBox(), styles.pause, pressed && { opacity: 0.85 }]}
         >
-          <Text style={styles.pauseText} maxFontSizeMultiplier={1}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
+          <PixelIcon name={status === 'paused' ? 'play' : 'pause'} color={COLOR.ink} cell={2} />
         </Pressable>
     </View>
   );
@@ -150,7 +151,6 @@ const styles = StyleSheet.create({
   face: { width: 34, height: 34, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
   line: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink, flex: 1 },
   pause: { width: 44, alignItems: 'center', justifyContent: 'center' },
-  pauseText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   boardWrap: { borderRadius: 6 },
   sceneBg: { overflow: 'hidden', backgroundColor: COLOR.cream }, // 반투명한 그림 뒤로 비치는 앱 크림색
   sceneStats: { position: 'absolute', left: 0, right: 0 },
