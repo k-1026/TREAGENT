@@ -22,10 +22,10 @@ const DEFS = {
   llm_timeout: { agent: 'course', title: '코스 설계 · LLM 시간 초과 후 폴백', description: '역사 AI가 멈춰서 시간 제한에 걸리고 폴백으로 끝납니다.', script: { hang: 'history' } },
   budget: { agent: 'course', title: '코스 설계 · 호출 예산 소진 후 폴백', description: '장소 수가 틀려 다시 고르려는데 LLM 호출 예산이 모자라 멈추고 폴백으로 끝납니다.', script: { order: ['IDS_COUNT'], maxCalls: 1 } },
   quiz_pass: { agent: 'mission_quiz', title: '미션 퀴즈 · 한 번에 통과', description: '종류·문제를 코드가 내고, 제출과 코드 채점·판정 확인을 통과해 도장이 기록됩니다.', script: {} },
-  photo_resubmit: { agent: 'mission_photo', title: '미션 인증샷 · 중복 제출 후 다시 제출', description: '제출 점검이 DUPLICATE로 거부해서 사진을 다시 내고 통과합니다.', script: { submit_check: ['DUPLICATE', 'ok'] } },
-  photo_exhaust: { agent: 'mission_photo', title: '미션 인증샷 · 판정 확인 불통과 후 폴백', description: '판정 확인(코드)이 GPS_OUT으로 계속 거부해서 상한을 다 쓰고 도장 보류(폴백)로 끝납니다.', script: { judge_check: ALWAYS_FAIL('GPS_OUT') } },
-  receipt_pass: { agent: 'mission_receipt', title: '미션 영수증 · 한 번에 통과', description: '영수증 제출과 판정이 통과하고 도장이 기록됩니다.', script: {} },
-  receipt_resubmit: { agent: 'mission_receipt', title: '미션 영수증 · 결제 정보 가림 실패 후 다시 제출', description: '제출 점검이 PAYMENT_NOT_MASKED로 거부해서 다시 내고 통과합니다.', script: { submit_check: ['PAYMENT_NOT_MASKED', 'ok'] } },
+  photo_resubmit: { agent: 'mission_photo', title: '미션 포즈 촬영 · 중복 제출 후 다시 제출', description: '제출 점검이 DUPLICATE로 거부해서 사진을 다시 내고 통과합니다.', script: { submit_check: ['DUPLICATE', 'ok'] } },
+  photo_exhaust: { agent: 'mission_photo', title: '미션 포즈 촬영 · 판정 확인 불통과 후 폴백', description: '판정 확인(코드)이 GPS_OUT으로 계속 거부해서 상한을 다 쓰고 도장 보류(폴백)로 끝납니다.', script: { judge_check: ALWAYS_FAIL('GPS_OUT') } },
+  game_pass: { agent: 'mission_game', title: '미션 게임 · 한 번에 통과', description: '게임을 깬 뒤 제출해서 깬 판 조회와 판정 확인을 통과해 도장이 기록됩니다.', script: {} },
+  game_retry: { agent: 'mission_game', title: '미션 게임 · 못 깬 뒤 다시 제출', description: '깬 판이 없어 판정 확인이 GAME_NOT_CLEARED로 거부하고, 게임을 다시 깬 뒤 제출해서 통과합니다.', script: { judge_check: ['GAME_NOT_CLEARED', 'ok'] } },
 };
 
 // 화면과 라우터에 보여 주는 정보 (대본은 내보내지 않는다)

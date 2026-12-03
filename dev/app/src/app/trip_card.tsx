@@ -8,7 +8,7 @@
  *    사진첩 'daeprica' 앨범에 넣는다. 앨범을 만들 수 없으면 앨범 없이 사진첩에 넣는다 [확인 필요: 실제 기기]
  *  - [공유]를 누르면 인스타그램·카카오톡·링크 복사 칩이 나온다 (목업 #tcChips).
  *    인스타그램·카카오톡 칩: 카드 PNG를 붙여 휴대폰 기본 공유창을 연다. 앱은 공유창에서 고른다 (lib/save_card.ts).
- *    링크 복사 칩: 이 카드를 다시 여는 주소(배포 웹 주소 + 길 이름·장소 이름·도장·여행 번호, shared=1)를 복사한다.
+ *    링크 복사 칩: 이 카드를 다시 여는 주소(배포 웹 주소 + 길 이름·장소 이름·도장·여행 번호·날씨 한 줄, shared=1)를 복사한다.
  *    좌표·장소 id·계정 정보는 넣지 않는다. 휴대폰은 expo-clipboard, 웹은 navigator.clipboard (2026-12-03 사용자 결정)
  *
  * 공유 링크 모드 (shared=1) — 링크를 받은 사람이 연다. 로그인 없이 열린다 (_layout.tsx, 팀 확인 전 [결정 필요])
@@ -21,6 +21,11 @@
  *  - 날짜는 오늘, 장소는 걸은 길의 장소 이름. 시각·일기 문단·대사는 기록 저장 전이라 자리표시 [확인 필요]
  *  - 앞면 그림: 미리 만든 하랑이 그림 16장 중 1장 (lib/trip_card_pics.ts). 같은 여행 번호(trip)면 늘 같은 그림.
  *    그림 생성(POST /agents/card)은 지금 쓰지 않는다 (2026-12-03 사용자 결정, 팀 확인 전). 어떤 그림을 쓸지는 창작 후보라 팀이 정한다.
+ *
+ * 저장한 카드 모드 (saved=1, at=저장 시각) — 장부 > 내 여행에서 저장한 카드를 누르면 연다 (lib/trip_store.ts)
+ *  - 미션을 다 마치면 여행 지도가 카드를 이 기기에 저장한다 (2026-12-03 사용자 결정, 팀 확인 전).
+ *  - 날짜는 저장한 날. 하랑이 일기는 처음 받아 온 것을 카드에 붙여 두고, 다시 열 때는 새로 쓰지 않는다.
+ *  - 머리글은 "내 여행", 뒤로는 장부. [장부에서 보기]·[하랑이와 계속 이야기]는 숨긴다.
  */
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -31,6 +36,8 @@ import { APP_MAX_WIDTH, CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
 import { TripCard } from '../components/trip_card';
 import { makeDiary } from '../lib/agents_api';
+import { useAuth } from '../lib/auth_context';
+import { listTrips, setTripDiary } from '../lib/trip_store';
 import { displayName } from '../lib/profile';
 import { useProfile } from '../lib/profile_context';
 import { SaveResult, saveCardImages, shareCardImage } from '../lib/save_card';
@@ -76,25 +83,38 @@ function ChainIcon() {
 }
 
 export default function TripCardScreen() {
-  const params = useLocalSearchParams<{ i?: string; done?: string; title?: string; names?: string; ids?: string; got?: string; trip?: string; theme?: string; shared?: string }>();
+  const params = useLocalSearchParams<{ i?: string; done?: string; title?: string; names?: string; ids?: string; got?: string; trip?: string; theme?: string; shared?: string; saved?: string; at?: string; wx?: string }>();
   const isDone = params.done === '1';
   const isShared = isDone && params.shared === '1'; // 링크를 받은 사람이 연 화면
+  const isSaved = isDone && !isShared && params.saved === '1'; // 장부 > 내 여행에서 연 저장한 카드
+  const { session } = useAuth();
+  const userId = session?.user?.id ?? null;
   const tripTalk = useTripTalk();
   const idx = Math.max(0, Math.min(SAMPLE_TRIPS.length - 1, parseInt(params.i ?? '0', 10) || 0));
   // 완주 모드: 서버 기록 정리 에이전트(POST /agents/diary)가 쓴 하랑이 일기를 마무리 문단에 넣는다. 방문 사실은 서버 도장 장부가 정한다.
   const [diary, setDiary] = useState<{ state: 'loading' | 'ok' | 'fail'; text: string }>({ state: 'loading', text: '' });
+  // 받아 온 일기는 저장한 카드에 붙여 둔다 (다시 열 때 새로 쓰지 않게). 저장한 카드에 일기가 있으면 그것을 쓴다.
   useEffect(() => {
     if (!isDone || isShared || !params.ids) return;
     let alive = true;
-    makeDiary(params.title ?? '', today(), params.ids.split('|').filter(Boolean)).then((r) => {
-      if (alive) setDiary(r.ok ? { state: 'ok', text: r.data.text } : { state: 'fail', text: '' });
-    });
+    const tripRef = params.trip ?? '';
+    (async () => {
+      if (isSaved && tripRef) {
+        const kept = (await listTrips(userId)).find((t) => t.tripRef === tripRef)?.diary;
+        if (!alive) return;
+        if (kept) return setDiary({ state: 'ok', text: kept });
+      }
+      const r = await makeDiary(params.title ?? '', today(), (params.ids ?? '').split('|').filter(Boolean));
+      if (!alive) return;
+      setDiary(r.ok ? { state: 'ok', text: r.data.text } : { state: 'fail', text: '' });
+      if (r.ok && tripRef) void setTripDiary(userId, tripRef, r.data.text);
+    })();
     return () => { alive = false; };
-  }, [isDone, isShared, params.ids, params.title]);
+  }, [isDone, isShared, isSaved, params.ids, params.title, params.trip, userId]);
   // 완주 모드 앞면 그림: 미리 만든 그림 중 1장. 여행 번호로 고르니 다시 열어도 같은 그림이다.
   // useMemo로 한 번만 고른다 (여행 번호가 없을 때 화면이 다시 그려질 때마다 그림이 바뀌지 않게).
   const pic = useMemo(() => (isDone ? pickTripCardPic(params.trip || undefined) : undefined), [isDone, params.trip]);
-  const base = isDone ? doneTrip(params.title ?? '', (params.names ?? '').split('|').filter(Boolean), params.got?.split('').map((c) => c === '1')) : SAMPLE_TRIPS[idx];
+  const base = isDone ? doneTrip(params.title ?? '', (params.names ?? '').split('|').filter(Boolean), params.got?.split('').map((c) => c === '1'), params.at ? new Date(params.at) : undefined, params.wx) : SAMPLE_TRIPS[idx];
   const withDiary = isDone && !isShared && params.ids && diary.state !== 'fail'
     ? { ...base, close: diary.state === 'ok' ? diary.text : '하랑이가 일기를 쓰고 있어요…' }
     : base;
@@ -140,7 +160,7 @@ export default function TripCardScreen() {
   // 이 카드를 다시 여는 주소. 길 이름·장소 이름·도장·여행 번호만 담는다 (좌표·장소 id·계정 정보는 넣지 않는다)
   const shareLink = () => {
     const base = Platform.OS === 'web' && __DEV__ && typeof window !== 'undefined' ? window.location.origin : WEB_BASE;
-    const q = new URLSearchParams({ done: '1', shared: '1', title: params.title ?? '', names: params.names ?? '', got: params.got ?? '', trip: params.trip ?? '' });
+    const q = new URLSearchParams({ done: '1', shared: '1', title: params.title ?? '', names: params.names ?? '', got: params.got ?? '', trip: params.trip ?? '', wx: params.wx ?? '' });
     return `${base}/trip_card?${q.toString()}`;
   };
   const copyLink = async () => {
@@ -153,7 +173,7 @@ export default function TripCardScreen() {
     }
   };
   const onShare = async (c: (typeof SHARE_TO)[number]) => {
-    if (c.soon) return show(`${c.label} 공유는 개발 중이에요`);
+    if (c.soon) return show(`${c.label} 공유는 준비 중이에요`);
     if (!c.app) return copyLink();
     if (busy) return;
     setBusy('share');
@@ -184,6 +204,8 @@ export default function TripCardScreen() {
     <View style={styles.safe}>
       {isShared ? (
         <ScreenHead title="완주 카드" sub="하랑이와 끝까지 걸은 한 장" />
+      ) : isSaved ? (
+        <ScreenHead title="내 여행" sub="미션을 마친 여행 한 장" backLabel="‹ 장부" onBack={back} />
       ) : isDone ? (
         <ScreenHead title="완주" sub="하랑이와 함께 끝까지 걸었어요" backLabel="‹ 뒤로" onBack={home} />
       ) : (
@@ -203,13 +225,13 @@ export default function TripCardScreen() {
             <Text style={styles.actText}>공유</Text>
           </Pressable>
         </View>
-        {isDone && !isShared ? (
-          <Pressable onPress={() => router.push('/ledger')} style={[pxBox(), { marginTop: 10, height: 48, alignItems: 'center', justifyContent: 'center' }]}>
+        {isDone && !isShared && !isSaved ? (
+          <Pressable onPress={() => router.push({ pathname: '/ledger', params: { tab: 'trips' } })} style={[pxBox(), { marginTop: 10, height: 48, alignItems: 'center', justifyContent: 'center' }]}>
             <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>장부에서 보기</Text>
           </Pressable>
         ) : null}
         {/* 완주 뒤 여행 지도 대화로 돌아간다 (설계 harangi_talk_today_design_v2.md 5-6). 카드의 글·그림은 그대로 */}
-        {isDone && !isShared && params.ids ? (
+        {isDone && !isShared && !isSaved && params.ids ? (
           <Pressable onPress={continueTalk} style={[pxBox(), { marginTop: 8, height: 48, alignItems: 'center', justifyContent: 'center' }]}>
             <Text style={{ color: COLOR.ink, fontWeight: '800', fontSize: 15 }}>하랑이와 계속 이야기</Text>
           </Pressable>

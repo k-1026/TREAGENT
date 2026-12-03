@@ -1,4 +1,4 @@
-// 순위표 저장소: 한 판 기록 추가(add)와 순위 조회(board).
+// 순위표 저장소: 한 판 기록 추가(add)와 순위 조회(board), 게임 미션용 깬 판 조회(hasClear).
 // DB 판(createPgBoardStore)과 서버 메모리 판(createMemoryBoardStore)이 같은 모양이다. DATABASE_URL이 없으면 메모리 판을 쓴다.
 // 테이블: dev/supabase/migrations/create_game_plays.sql. 추가만 한다.
 // 바깥으로 내보내는 것: 순위, 닉네임(없으면 "길동무"), 점수, 시간, 수, 내 기록인지. 사용자 id는 내보내지 않는다.
@@ -49,6 +49,10 @@ export function createMemoryBoardStore({ nicknames = new Map() } = {}) {
       const nameOf = (id) => nicknames.get(id) ?? null;
       const mine = ranked.find((r) => r.userId === userId);
       return { top: ranked.slice(0, topN).map((r) => publicRow(r, userId, nameOf)), me: mine ? publicRow(mine, userId, nameOf) : null };
+    },
+    // 게임 미션 확인: since(ms) 뒤에 이 장소에서 도착 확인(onSite) 후 그 게임(game)을 깬 판이 있는가 (모드는 가리지 않는다)
+    async hasClear({ userId, placeId, since, game }) {
+      return plays.some((p) => p.userId === userId && p.placeId === placeId && p.game === game && p.onSite && p.cleared && p.at >= since);
     },
   };
 }
@@ -104,6 +108,16 @@ export function createPgBoardStore({ query }) {
       });
       const all = rows.map(toRow);
       return { top: all.filter((r) => r.rank <= topN), me: all.find((r) => r.me) ?? null };
+    },
+    // 게임 미션 확인: since(ms) 뒤에 이 장소에서 도착 확인(on_site) 후 그 게임(game)을 깬 판이 있는가 (모드는 가리지 않는다)
+    async hasClear({ userId, placeId, since, game }) {
+      const rows = await query(
+        `select 1 from public.game_plays
+         where user_id::text = $1 and place_id = $2 and game = $3 and on_site and cleared and created_at >= $4
+         limit 1`,
+        [userId, placeId, game, new Date(since)],
+      );
+      return rows.length > 0;
     },
   };
 }

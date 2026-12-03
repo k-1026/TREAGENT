@@ -52,7 +52,7 @@ export default function RouteBriefScreen() {
               {[...new Set(route.places.map((p) => p.type))].map((t) => (
                 <Tag key={t} label={TYPE_LABEL[t] ?? t} tone={t === 'indoor' || t === 'exhibit' ? 'blue' : 'sage'} />
               ))}
-              <Tag label={route.durationMin ? `${route.durationMin}분` : '시간 확인 필요'} tone="yellow" />
+              {route.durationMin ? <Tag label={`${route.durationMin}분`} tone="yellow" /> : null}
             </View>
           </View>
           <View style={{ padding: 16, gap: 18 }}>

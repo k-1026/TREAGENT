@@ -6,26 +6,30 @@
  *  - 제출은 지휘자의 submission(코드 판정, AI를 거치지 않음)으로 보내고, 지휘자가 꺼져 있으면 미션 API로 보낸다 (agents_api.ts).
  *  - 위치는 시작·제출 때 한 번씩 읽어 요청 본문으로만 보낸다. 사진 원본은 대화에 남기지 않는다.
  *  - 모든 await 뒤에 "지금도 같은 미션인가"(seq)를 확인한다. [나중에 하기] 뒤에 늦게 온 응답은 버린다.
+ *  - 종류: 포즈 촬영·퀴즈·게임 (2026-12-03 사용자 결정, 영수증은 뺐다).
+ *    게임은 [게임 하기]로 서버가 고른 게임 화면을 열고, 다 하고 돌아오면 제출한다. 깬 판인지는 서버가 순위표 기록에서 찾는다.
+ *  - 개발용 걷기 시뮬레이션 중이면 위치는 시뮬레이션 위치이고(lib/location.ts), 사진은 시뮬레이션 제출(sim)로 표시한다.
  */
 import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { Platform } from 'react-native';
 import { AgentResult, Mission, missionErrorText, missionHintByAgent, missionStartByAgent, MissionSubmit, missionTaskByAgent, submitMissionAnswer } from './agents_api';
-import { getCurrentLocation } from './location';
+import { getCurrentLocation, isSimLocation } from './location';
 import { LOCATION_HELP, LocationIssue, locationIssue } from './location_help';
 import type { OnStep } from './agents_api';
 import type { TalkCard } from './talk_input';
 import { line } from './talk_lines';
 import { MissionState, useTripTalk } from './trip_talk_context';
 
-const RECEIPT_NOTE = '영수증에 가게 이름이 보이면 인증돼요. 카드 번호는 손으로 가리고 찍어 주세요. 사진은 저장하지 않아요.';
+const GAME_NOTE = '게임 화면에서 끝까지 깨고 돌아오면 바로 확인해 드려요.';
 const HELD = '이번에는 도장을 보류했어요. 나중에 다시 도전할 수 있어요.';
 const LOST = '미션 정보가 사라졌어요. 미션을 다시 받아 주세요.';
 
 // 다시 해 볼 때의 문구 (live_mission.tsx와 같음)
 function retryText(code: string | null, kind: Mission['kind'], left: number | null): string {
   const c = code ?? '';
-  if (c === 'JUDGE_REJECTED' && kind === 'receipt') return '영수증에서 장소 이름을 찾지 못했어요. 가게 이름이 보이게 다시 찍어 주세요.';
+  if (c === 'GAME_NOT_CLEARED' && kind === 'game') return `아직 깬 기록이 없어요. 게임을 끝까지 깨고 다시 내 주세요. (남은 기회 ${left ?? 0}번)`;
   if (c === 'DUPLICATE') return '이미 낸 사진이에요. 다른 사진으로 다시 해 봐요.';
   if (c === 'IMAGE_FORMAT' || c === 'GPS_OUT' || c === 'ALREADY_STAMPED') return missionErrorText(c);
   return `아쉬워요. 다시 해 봐요. (남은 기회 ${left ?? 0}번)`;
@@ -53,9 +57,9 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
   // 서버가 준 미션을 대화에 놓는다 (시작 버튼으로 받았든, 지휘자가 시작했든)
   const adopt = useCallback((m: Mission, base: { placeIndex: number; placeId: string; placeName: string; seq?: number }) => {
     const seq = base.seq ?? nextSeq();
-    setMission({ status: 'ready', kind: m.kind, submitsLeft: m.submitsLeft, ticketId: m.ticketId, placeIndex: base.placeIndex, placeId: base.placeId, placeName: base.placeName, seq });
+    setMission({ status: 'ready', kind: m.kind, game: m.game ?? null, submitsLeft: m.submitsLeft, ticketId: m.ticketId, placeIndex: base.placeIndex, placeId: base.placeId, placeName: base.placeName, seq });
     if (m.explanation) push({ who: 'hara', text: m.explanation });
-    push({ who: 'hara', text: m.task, ...(m.kind === 'receipt' ? { note: RECEIPT_NOTE } : {}) });
+    push({ who: 'hara', text: m.task, ...(m.kind === 'game' ? { note: GAME_NOTE } : {}) });
   }, [nextSeq, setMission, push]);
 
   const start = useCallback(async (placeIndex: number, placeId: string, placeName: string) => {
@@ -158,7 +162,36 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
       return;
     }
     think?.begin();
-    const r = await submitMissionAnswer(m.ticketId, { imageBase64: b64 }, context, pos, think?.onStep);
+    const r = await submitMissionAnswer(m.ticketId, { imageBase64: b64, ...(isSimLocation() ? { sim: true } : {}) }, context, pos, think?.onStep);
+    thinkEnd();
+    if (stale(m.seq)) return;
+    settle(r, m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentMission, push, setMission, stale, settle, placeIds, courseTitle, theme, think, thinkEnd]);
+
+  // 게임 미션: 서버가 고른 게임 화면을 이 장소로 연다. 게임 화면이 도착 확인(위치)과 판 기록을 서버에 보낸다.
+  const game = useCallback(() => {
+    const m = currentMission();
+    if (!m || m.status !== 'ready' || m.kind !== 'game' || !m.game) return;
+    setMission({ ...m, played: true });
+    router.push({ pathname: `/games/${m.game.id}` as never, params: { place: m.placeId, name: m.placeName } });
+  }, [currentMission, setMission]);
+
+  // 게임 미션 제출: 낼 것은 없고, 깬 판이 있는지는 서버가 찾는다
+  const gameCheck = useCallback(async () => {
+    const m = currentMission();
+    if (!m || m.status !== 'ready' || !m.ticketId || m.kind !== 'game') return;
+    push({ who: 'me', text: '게임 다 했어요' });
+    setMission({ ...m, status: 'checking', played: false });
+    const { pos, issue } = await readPosition();
+    if (stale(m.seq)) return;
+    if (!pos) {
+      push({ who: 'hara', text: missionErrorText('NO_POSITION'), ...(issue ? { note: LOCATION_HELP[issue] } : {}) });
+      setMission({ ...m, status: 'ready', played: false });
+      return;
+    }
+    think?.begin();
+    const r = await submitMissionAnswer(m.ticketId, {}, context, pos, think?.onStep);
     thinkEnd();
     if (stale(m.seq)) return;
     settle(r, m);
@@ -196,5 +229,5 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     onEnd(false);
   }, [currentMission, push, setMission, onEnd]);
 
-  return { start, adopt, answer, photo, hint, task, retry, later };
+  return { start, adopt, answer, photo, game, gameCheck, hint, task, retry, later };
 }

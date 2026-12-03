@@ -143,7 +143,8 @@ test('diary: AI 답 형식이 틀리거나 LLM이 실패하면 틀 일기를 낸
 });
 
 // ---------------- 미션 ----------------
-// 구조 변경 2026-11-30: 시작은 코드만 (종류 무작위, 퀴즈·과제 대사), 확인만 AI (인증샷 판정, 영수증 글자 읽기). LLM 검토 없음.
+// 구조 변경 2026-11-30: 시작은 코드만 (종류 무작위, 퀴즈·과제 대사), 확인만 AI (포즈 촬영 판정). LLM 검토 없음.
+// 2026-12-03: 영수증 미션을 없애고 게임 미션(순위표의 깬 판 조회, 코드)을 넣었다.
 
 const MP = (o) => P({ openHour: 9, closeHour: 18, closedWeekdays: [], ...o });
 const TODAY_MS = Date.parse('2026-11-30T03:00:00Z'); // 한국 2026-11-30 12시
@@ -154,7 +155,7 @@ const MISSION_EVIDENCE = async (places) => places.flatMap((p) => [
   { id: 'E2', placeId: p.id, text: '약령시는 한약재를 사고파는 시장이다.', source: 'story' },
 ]);
 
-function missionSetup({ llm = {}, store: storeOver = {}, prepareImage, random = () => 0, evidence = MISSION_EVIDENCE } = {}) {
+function missionSetup({ llm = {}, store: storeOver = {}, prepareImage, random = () => 0, evidence = MISSION_EVIDENCE, gameClears = null, simPhoto = false } = {}) {
   const { store: runStore, recorder } = rec();
   const stamps = [];
   const store = {
@@ -165,11 +166,10 @@ function missionSetup({ llm = {}, store: storeOver = {}, prepareImage, random = 
   };
   const llms = {
     photo_check: createFakeLlm([{ placeVisible: true, poseMatch: true, inappropriate: false }]),
-    receipt_read: createFakeLlm([{ isReceipt: true, storeName: '약령시', date: '2026-11-30' }]),
     quiz_make: createFakeLlm([{}]),
     ...llm,
   };
-  const agent = createMissionAgent({ llms, store, prepareImage, evidence, recorder, limits: LIMITS, random, now: () => TODAY_MS });
+  const agent = createMissionAgent({ llms, store, prepareImage, evidence, recorder, limits: LIMITS, random, now: () => TODAY_MS, gameClears, simPhoto });
   return { agent, llms, stamps, runStore };
 }
 const HERE = { latitude: 35.8701, longitude: 128.6001 };
@@ -242,15 +242,13 @@ test('mission: 종류는 무작위이고, 퀴즈를 낼 수 없는 장소는 퀴
     const { agent } = missionSetup({ random: () => r });
     kinds.add((await agent.start(START({ place: MP({ receiptOk: true }) }))).mission.kind);
   }
-  assert.deepEqual([...kinds].sort(), ['photo', 'quiz', 'receipt']);
+  assert.deepEqual([...kinds].sort(), ['game', 'photo', 'quiz']); // 영수증은 receiptOk 장소에서도 나오지 않는다
   const { agent } = missionSetup({ random: () => 0 });
   const s = await agent.start(START({ place: MP({ openHour: null, closeHour: null }) }));
   assert.equal(s.mission.kind, 'photo');
 });
 
-test('mission: 영수증은 receiptOk 장소만, 요청한 종류 안에서만 고른다', async () => {
-  const { agent } = missionSetup({ random: () => 0.99 });
-  assert.notEqual((await agent.start(START())).mission.kind, 'receipt');
+test('mission: 요청한 종류 안에서만 고르고, 영수증은 고를 수 없다', async () => {
   const only = await missionSetup().agent.start(START({ allowedKinds: ['photo'] }));
   assert.equal(only.mission.kind, 'photo');
   const none = await missionSetup().agent.start(START({ allowedKinds: ['receipt'] }));
@@ -303,25 +301,44 @@ test('mission: 사진 준비(EXIF 제거)에 실패하면 Gemini로 보내지 �
   assert.equal(b.llms.photo_check.calls.length, 0);
 });
 
-test('mission: 영수증은 Gemini가 글자만 읽고, 가게 이름·오늘 날짜는 코드가 판정한다', async () => {
-  const place = MP({ receiptOk: true });
-  const ok = missionSetup({ random: () => 0.99, prepareImage: PREP });
-  const s = await ok.agent.start(START({ place }));
-  assert.equal(s.mission.kind, 'receipt');
-  assert.ok(s.mission.task.includes('영수증'));
-  assert.equal((await ok.agent.submit({ ticketId: s.mission.ticketId, submission: { imageBase64: 'R' }, userKey: 'u1' })).status, 'stamped');
-  assert.ok(ok.llms.receipt_read.calls[0].input.system.includes('결제 정보'));
-  for (const [read, code] of [
-    [{ isReceipt: false, storeName: '', date: '' }, 'NOT_RECEIPT'],
-    [{ isReceipt: true, storeName: '다른가게 반월당점', date: '2026-11-30' }, 'RECEIPT_NAME'],
-    [{ isReceipt: true, storeName: '약령시', date: '2026-11-01' }, 'RECEIPT_DATE'],
-    [{ isReceipt: true, storeName: '약령시', date: '' }, 'RECEIPT_DATE'],
-  ]) {
-    const m = missionSetup({ random: () => 0.99, prepareImage: PREP, llm: { receipt_read: createFakeLlm([read]) } });
-    const st = await m.agent.start(START({ place }));
-    const r = await m.agent.submit({ ticketId: st.mission.ticketId, submission: { imageBase64: 'R' }, userKey: 'u1' });
-    assert.deepEqual([r.status, r.code], ['retry', code]);
-  }
+test('mission: 게임은 미션을 받은 뒤 이 장소에서 깬 판이 있어야 도장을 찍는다 (코드, AI 없음)', async () => {
+  const asked = [];
+  let cleared = false;
+  const g = missionSetup({ random: () => 0.99, gameClears: async (...a) => { asked.push(a); return cleared; } });
+  const s = await g.agent.start(START());
+  assert.equal(s.mission.kind, 'game');
+  assert.deepEqual(s.mission.game, { id: 'card_flip', mode: '4x3', name: '짝맞추기' });
+  assert.ok(s.mission.task.includes('짝맞추기'));
+  const r1 = await g.agent.submit({ ticketId: s.mission.ticketId, submission: {}, userKey: 'u1' });
+  assert.deepEqual([r1.status, r1.code], ['retry', 'GAME_NOT_CLEARED']);
+  assert.deepEqual(asked[0], ['u1', 'p1', TODAY_MS, 'card_flip']); // 미션을 받은 시각 뒤의 판만 본다
+  cleared = true;
+  assert.equal((await g.agent.submit({ ticketId: s.mission.ticketId, submission: {}, userKey: 'u1' })).status, 'stamped');
+  assert.equal(g.stamps[0].kind, 'game');
+  assert.equal(llmCalls(g.llms), 0);
+  await settle();
+  const run = runs(g.runStore)[0];
+  assert.equal(run.agent, 'mission_game');
+  assert.ok(run.steps.some((x) => x.node === 'game_check'));
+  // 확인 함수가 없으면 통과하지 못한다
+  const none = missionSetup({ random: () => 0.99 });
+  const ns = await none.agent.start(START());
+  assert.equal((await none.agent.submit({ ticketId: ns.mission.ticketId, submission: {}, userKey: 'u1' })).code, 'GAME_NOT_CLEARED');
+});
+
+test('mission: 시뮬레이션 사진은 서버가 허락했을 때만 AI 판정 없이 통과한다', async () => {
+  const on = missionSetup({ random: () => 0.5, prepareImage: PREP, simPhoto: true });
+  const s = await on.agent.start(START());
+  assert.equal((await on.agent.submit({ ticketId: s.mission.ticketId, submission: { imageBase64: 'R', sim: true }, userKey: 'u1' })).status, 'stamped');
+  assert.equal(on.llms.photo_check.calls.length, 0);
+  // 허락하지 않은 서버(배포)는 sim을 보내도 AI가 판정한다
+  const off = missionSetup({ random: () => 0.5, prepareImage: PREP, llm: { photo_check: createFakeLlm([{ placeVisible: false, poseMatch: true, inappropriate: false }]) } });
+  const s2 = await off.agent.start(START());
+  assert.equal((await off.agent.submit({ ticketId: s2.mission.ticketId, submission: { imageBase64: 'R', sim: true }, userKey: 'u1' })).code, 'PHOTO_NO_PLACE');
+  // 시뮬레이션이어도 GPS 밖이면 도장 없음
+  const far = missionSetup({ random: () => 0.5, prepareImage: PREP, simPhoto: true });
+  const s3 = await far.agent.start(START());
+  assert.equal((await far.agent.submit({ ticketId: s3.mission.ticketId, submission: { imageBase64: 'R', sim: true, position: FAR }, userKey: 'u1' })).code, 'GPS_OUT');
 });
 
 test('mission: 판정 확인(코드)이 거부권을 가진다 — 맞혀도 GPS 밖이면 도장 없음, 이미 받은 장소도 없음', async () => {
@@ -356,7 +373,7 @@ test('mission: 다른 이용자의 티켓은 쓸 수 없다', async () => {
   assert.equal((await agent.submit({ ticketId: s.mission.ticketId, submission: { answer: '18시' }, userKey: 'u2' })).reason, 'NO_TICKET');
 });
 
-test('mission: 퀴즈 힌트는 코드가 만들고 정답을 말하지 않으며 두 번까지, 다시 보기는 인증샷·영수증만', async () => {
+test('mission: 퀴즈 힌트는 코드가 만들고 정답을 말하지 않으며 두 번까지, 다시 보기는 포즈 촬영·게임만', async () => {
   const { agent } = missionSetup();
   const s = await agent.start(START());
   const id = s.mission.ticketId;

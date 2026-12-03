@@ -142,7 +142,7 @@ test('구조도·시나리오 목록·상태를 돌려준다', async () => {
     const sc = await s.get('/api/scenarios');
     assert.deepEqual(sc.body.scenarios.map((x) => x.name), [
       'pass', 'swap_place', 'rewrite', 'exhaust', 'llm_timeout', 'budget',
-      'quiz_pass', 'photo_resubmit', 'photo_exhaust', 'receipt_pass', 'receipt_resubmit',
+      'quiz_pass', 'photo_resubmit', 'photo_exhaust', 'game_pass', 'game_retry',
     ]);
     assert.equal(sc.body.scenarios.find((x) => x.name === 'photo_resubmit').agent, 'mission_photo');
     assert.deepEqual((await s.get('/api/health')).body, { store: 'memory', recorderFailures: 0, activeRuns: 0 });

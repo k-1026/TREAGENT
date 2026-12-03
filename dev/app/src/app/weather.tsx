@@ -25,9 +25,9 @@ export default function WeatherScreen() {
   const kind = weatherKindOf(hw.stateKey);
   const w = WX[kind];
   const live = kind === 'normal' && hw.temp !== null && hw.hour !== null;
-  const baseText = live ? `${hw.hour}시` : hw.loading && !hw.preview ? '확인 중' : '[기준 시각]';
-  const big = live ? `기온 ${Math.round(hw.temp!)}℃` : kind === 'normal' ? '기온 [○]℃' : w.big;
-  const sub = live || kind === 'normal' ? `체감 [○]℃ · ${baseText} 기준` : w.sub;
+  const baseText = hw.hour !== null ? `${hw.hour}시` : hw.loading && !hw.preview ? '확인 중' : '확인 불가';
+  const big = live ? `기온 ${Math.round(hw.temp!)}℃` : kind === 'normal' ? '기온 -' : w.big;
+  const sub = w.sub ? `${w.sub} · ${baseText} 기준` : `${baseText} 기준`;
 
   return (
     <View style={styles.safe}>
@@ -46,9 +46,7 @@ export default function WeatherScreen() {
         </WxCard>
 
         <WxCard>
-          <WxRow label="측정 방식" value="[AWS 여부 · 확인 필요]" />
-          <WxRow label="측정 시각" value={baseText} />
-          <WxRow label="다음 갱신" value="[시각 자리]" last />
+          <WxRow label="측정 시각" value={baseText} last />
         </WxCard>
 
         <WxCard>

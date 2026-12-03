@@ -39,7 +39,7 @@ const CUTS: Record<CutKey, { tag: string; art: string; lines: string[] }> = {
   },
 };
 
-const goLedger = () => router.replace({ pathname: '/ledger', params: { tab: 'album' } });
+const goLedger = () => router.replace({ pathname: '/ledger', params: { tab: 'trips' } });
 
 // 다시 보기 끝의 하랑이 한마디: 창작 후보 2개 중 무작위 (목업 #244, 확정 전 [확인 필요])
 const REPLAY_LINES = ['다시 봐도 좀 쑥스럽네요!', '기억하러 와 줘서 고마워요, 헤헤.'];

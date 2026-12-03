@@ -230,3 +230,18 @@ test('시간 게임: 앱이 적은 시간이 실제 흐른 시간의 절반보�
     assert.equal((await res.json()).error, 'TIME_MISMATCH');
   });
 });
+
+test('게임 미션 확인(hasClear): 그 시각 뒤에 이 장소에서 도착 확인 후 그 게임을 깬 판만 찾는다', async () => {
+  await withRouter(async (ctx) => {
+    const since = new Date('2026-12-02T03:00:00Z').getTime();
+    const ask = (o = {}) => ctx.store.hasClear({ userId: 'u1', placeId: 'J01', since, game: 'mole', ...o });
+    assert.equal(await ask(), false);
+    await playMole(ctx, { placeId: 'J01', position: FAR }); // 도착 확인 없이 한 판
+    assert.equal(await ask(), false);
+    await playMole(ctx, { placeId: 'J01', position: AT_PLACE });
+    assert.equal(await ask(), true);
+    assert.equal(await ask({ game: 'card_flip' }), false); // 다른 게임
+    assert.equal(await ask({ userId: 'u2' }), false); // 다른 사람
+    assert.equal(await ask({ since: since + 60 * 60 * 1000 }), false); // 미션을 받기 전에 한 판
+  });
+});

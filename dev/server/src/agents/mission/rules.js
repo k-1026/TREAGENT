@@ -2,12 +2,18 @@ import { distanceKm } from '../../ai/order_places.js';
 import { FORBIDDEN_WORDS } from '../../ai/ai_config.js';
 
 // 미션의 코드 문(규칙). 구조 변경 2026-11-30 (사용자 결정):
-//   - 종류(퀴즈·인증샷·영수증)는 코드가 무작위로 고른다. 장소 설명은 미션이 아니라 이야기하기 도구가 맡는다.
-//   - 퀴즈는 DB 값으로 코드가 내고 코드가 채점한다. 인증샷·영수증 과제는 고정 대사이고, 확인만 AI(Gemini)를 쓴다.
+//   - 종류(퀴즈·포즈 촬영·게임)는 코드가 무작위로 고른다. 장소 설명은 미션이 아니라 이야기하기 도구가 맡는다.
+//     2026-12-03 변경 (사용자 결정, 팀 확인 전): 영수증 미션을 없애고 게임 미션을 넣었다.
+//   - 퀴즈는 DB 값으로 코드가 내고 코드가 채점한다. 포즈 촬영 과제는 고정 대사이고, 확인만 AI(Gemini)를 쓴다.
+//   - 게임은 순위표 기록(game_plays)에서 "미션을 받은 뒤 이 장소에서 깬 판"이 있는지만 코드가 본다. 점수는 서버가 다시 계산한 값이다.
 //   - LLM 검토(설명 검토·출제 검토)는 없다. 도착·판정 확인·도장은 코드가 한다 (거부권).
 // 사용자 좌표(position)는 여기서 거리 계산에만 쓰고 저장·기록하지 않는다 (절대 규칙 1).
 
-export const MISSION_KINDS = Object.freeze(['quiz', 'photo', 'receipt']);
+export const MISSION_KINDS = Object.freeze(['quiz', 'photo', 'game']);
+
+// 게임 미션 후보: 장소 순위표가 있고 끝(깼는지)이 있는 게임만 넣는다 (games/board_rules.js의 이름·모드).
+// 어떤 게임을 넣을지는 [결정 필요]. 지금은 짝맞추기 쉬운 판 하나.
+export const MISSION_GAMES = Object.freeze([Object.freeze({ id: 'card_flip', mode: '4x3', name: '짝맞추기' })]);
 
 // 미션 설정표. 숫자는 임시값이다. [결정 필요]
 export const MISSION_LIMITS = Object.freeze({
@@ -126,43 +132,25 @@ export function quizHint(quiz, n = 1) {
 
 // ---------------- 종류 고르기 (코드, 무작위) ----------------
 
-// 이 장소에서 낼 수 있는 종류. 인증샷은 늘, 퀴즈는 낼 문제가 있을 때, 영수증은 receiptOk인 장소만.
+// 이 장소에서 낼 수 있는 종류. 포즈 촬영·게임은 늘, 퀴즈는 낼 문제가 있을 때.
 // requested가 있으면 그 안에서만 고른다.
 export function kindsFor(place, requested = null) {
-  const can = { quiz: quizCandidates(place).length > 0, photo: true, receipt: place.receiptOk === true };
+  const can = { quiz: quizCandidates(place).length > 0, photo: true, game: MISSION_GAMES.length > 0 };
   return MISSION_KINDS.filter((k) => can[k] && (!requested || requested.includes(k)));
 }
 
 export const pickKind = (kinds, random = Math.random) => (kinds.length === 0 ? null : pickOne(kinds, random));
 
-// ---------------- 인증샷·영수증 과제 대사 (창작 임시값, 팀 확정 전) ----------------
+// ---------------- 포즈 촬영·게임 과제 대사 (창작 임시값, 팀 확정 전) ----------------
 
 export function photoTask(place, random = Math.random) {
   const pose = pickOne(POSES, random);
   return { pose, task: `${pose} 포즈로 ${nameOf(place)}이(가) 함께 보이게 사진을 찍어 주세요! 얼굴은 안 나와도 괜찮아요.` };
 }
 
-export const receiptTask = (place) => `${nameOf(place)}에서 산 것의 영수증을 찍어 주세요. 카드 번호 같은 결제 정보는 가려 주세요.`;
-
-// ---------------- 영수증 확인 (Gemini가 읽고 코드가 판정) ----------------
-
-const normName = (s) => String(s ?? '').replace(/\(.*?\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, '');
-
-// 영수증의 가게 이름이 장소 이름과 같은 곳인지. 띄어쓰기·괄호·"대구" 앞말·지점 표기 차이는 허용한다.
-export function matchStoreName(read, place) {
-  const got = normName(read);
-  const core = normName(place.name).replace(/^대구/, '');
-  if (core.length < 2 || got.length < Math.min(4, core.length)) return false; // 너무 짧은 글자(예: "박물")는 인정하지 않는다
-  return got.includes(core) || core.includes(got);
-}
-
-// 영수증 날짜가 오늘(today: 'YYYY-MM-DD', 한국 시간)인지. 읽지 못하면 false (다시 찍게 한다).
-export function receiptDateIs(text, today) {
-  const m = String(text ?? '').match(/(\d{2,4})\D+(\d{1,2})\D+(\d{1,2})/);
-  if (!m) return false;
-  const y = m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1]);
-  const iso = `${y}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
-  return iso === today;
+export function gameTask(place, random = Math.random) {
+  const game = pickOne(MISSION_GAMES, random);
+  return { game, task: `${nameOf(place)}에서 ${game.name} 게임을 한 판 깨 주세요! 다 깨면 도장을 찍어 드려요.` };
 }
 
 // ---------------- 도착·제출·도장 확인 ----------------
@@ -180,6 +168,7 @@ export function checkArrival({ position, place, radiusM = MISSION_LIMITS.arriveR
 // 제출 점검(코드): 형식과 크기. 이미지는 prepareImage가 EXIF를 지운 뒤의 값만 쓴다.
 export async function checkSubmission({ kind, submission, prepareImage, limits = MISSION_LIMITS }) {
   if (submission === null || typeof submission !== 'object') return { ok: false, code: 'NOT_OBJECT' };
+  if (kind === 'game') return { ok: true }; // 게임은 낼 것이 없다. 깬 판은 순위표 기록에서 본다
   if (kind === 'quiz') {
     const a = typeof submission.answer === 'string' ? submission.answer.trim() : '';
     if (a.length === 0 || a.length > limits.answerMaxChars) return { ok: false, code: 'ANSWER_FORMAT' };
@@ -199,6 +188,6 @@ export async function confirmStamp({ kind, position, place, userKey, imageHash, 
   const gps = checkArrival({ position, place, radiusM });
   if (!gps.ok) return gps;
   if (await store.hasStamp(userKey, place.id)) return { ok: false, code: 'ALREADY_STAMPED' };
-  if (kind !== 'quiz' && imageHash && (await store.hasDuplicate(userKey, place.id, imageHash))) return { ok: false, code: 'DUPLICATE' };
+  if (kind === 'photo' && imageHash && (await store.hasDuplicate(userKey, place.id, imageHash))) return { ok: false, code: 'DUPLICATE' };
   return { ok: true };
 }
