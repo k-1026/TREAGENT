@@ -31,6 +31,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, ImageSourcePropType, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../components/app_text';
 import { APP_MAX_WIDTH, CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
@@ -122,6 +123,8 @@ export default function TripCardScreen() {
   const { profile } = useProfile();
   const name = displayName(profile);
   const { width: winW, height: winH } = useWindowDimensions();
+  // 폰 네비게이션 바 높이: 크게 보기의 어두운 바탕은 바닥까지 두고, 버튼과 알림만 그만큼 올린다 (2026-12-04)
+  const insets = useSafeAreaInsets();
   const [flipped, setFlipped] = useState(false);
   const [full, setFull] = useState(false);
   const [chrome, setChrome] = useState(false); // 전체보기에서 닫기·뒤집기 버튼 보임
@@ -211,7 +214,7 @@ export default function TripCardScreen() {
       ) : (
         <ScreenHead title="내 여행" sub="지난 여행 한 장" backLabel="‹ 장부" onBack={back} />
       )}
-      <View style={[CONTENT, styles.body]}>
+      <View style={[CONTENT, styles.body, { paddingBottom: 16 + insets.bottom }]}>
         <View style={{ alignItems: 'center', flex: 1, justifyContent: 'center' }}>
           <View ref={cardRef} collapsable={false}>
             <TripCard trip={trip} width={Math.max(160, prevW)} name={name} flipped={flipped} onFlip={() => setFlipped((f) => !f)} onFull={saving ? undefined : () => { setFull(true); setChrome(false); }} showFlip={!saving} />
@@ -282,7 +285,7 @@ export default function TripCardScreen() {
         <TripCard trip={trip} width={360} name={name} flipped={false} onFlip={() => {}} capture="back" rootRef={backRef} />
       </View>
       {toast ? (
-        <View style={styles.toast}>
+        <View style={[styles.toast, { bottom: 24 + insets.bottom }]}>
           <Text style={styles.toastText}>{toast}</Text>
         </View>
       ) : null}

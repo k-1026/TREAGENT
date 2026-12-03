@@ -24,7 +24,9 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Image, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { TOP_EDGE } from '../components/phone_column';
 import { Text } from '../components/app_text';
 import { BTN_RED, COLOR, pxBox } from '../lib/theme';
 
@@ -90,7 +92,7 @@ export default function TitleScreen() {
   }, [motion]);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={TOP_EDGE}>
       {/* 바람선 층: 화면 전체를 덮고, 밖으로 나간 부분은 잘린다 */}
       <View style={styles.windLayer} pointerEvents="none">
         {motion.windX.map((x, i) => (

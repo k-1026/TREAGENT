@@ -26,7 +26,8 @@
  */
 import { Redirect, Stack, useSegments } from 'expo-router';
 import type { Href } from 'expo-router';
-import { Pressable, SafeAreaView } from 'react-native';
+import { Pressable, SafeAreaView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../components/app_text';
 import { AccountProvider, useAccount } from '../lib/account_context';
 import { AuthProvider, useAuth } from '../lib/auth_context';
@@ -55,11 +56,19 @@ function ProfileError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+// 아래 여백(폰 네비게이션 바 높이)을 화면이 스스로 챙기는 곳: 홈(방이 바닥까지 채움), 여행·대화(키보드와 함께 계산),
+// 오늘(키보드와 함께 계산), 장부·내 정보(하단 탭이 챙김), 첫 만남 안내(대화창 위치를 직접 계산),
+// 컷신·완주 카드(어두운 배경은 바닥까지, 대사창·버튼만 올림), 게임 화면 전부(useNavSpace, games/shared/nav_space.ts).
+// 나머지 화면은 아래 Stack이 여백을 둔다 (2026-12-04). 화면 이름 전체로 비교한다 (today와 today/routes는 다르다)
+const SELF_BOTTOM = new Set(['index', 'travel', 'chat', 'today', 'ledger', 'me', 'tutorial', 'cutscene', 'trip_card']);
+const selfBottom = (name: string) => SELF_BOTTOM.has(name) || name.startsWith('games/');
+
 function Gate() {
   const { session, loading } = useAuth();
   const { status, retry } = useProfile();
   const { status: account } = useAccount();
   const segments = useSegments();
+  const insets = useSafeAreaInsets(); // 네비게이션 바가 없는 폰(제스처 방식)은 0에 가깝다
 
   if (loading) return null;
 
@@ -106,7 +115,14 @@ function Gate() {
       <Stack
         screenOptions={{ headerShown: false }}
         // 이동하는 동안에는 화면 내용을 그리지 않는다 (화면 안의 서버 호출이 실행되지 않게).
-        screenLayout={({ children }) => (redirectTo ? <></> : children)}
+        // 화면마다 자기 이름(route.name)으로 아래 여백을 정해서, 화면이 넘어가는 동안에도 각자 여백을 지킨다.
+        screenLayout={({ children, route }) =>
+          redirectTo ? (
+            <></>
+          ) : (
+            <View style={{ flex: 1, paddingBottom: selfBottom(route.name) ? 0 : insets.bottom }}>{children}</View>
+          )
+        }
       />
     </>
   );

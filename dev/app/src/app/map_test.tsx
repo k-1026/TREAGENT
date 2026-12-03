@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { SafeAreaView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { TOP_EDGE } from '../components/phone_column';
 import { TmapView } from '../components/tmap_view';
 import { MapState } from '../lib/tmap_html';
 
@@ -19,7 +20,7 @@ export default function MapTest() {
     [],
   );
   return (
-    <SafeAreaView style={{ flex: 1 }}>
+    <SafeAreaView style={{ flex: 1 }} edges={TOP_EDGE}>
       <TmapView appKey={APP_KEY} center={{ lat: 35.869, lng: 128.596 }} state={state} />
     </SafeAreaView>
   );
