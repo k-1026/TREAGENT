@@ -22,7 +22,7 @@ import { ROOM_ADDABLE, ROOM_LOCKED, ROOM_MAX_ITEMS } from './protocol';
 import type { RoomAnchors, RoomDir, RoomEditAction, RoomEvent, RoomItem, RoomItemKind, RoomPoint, RoomQuality, RoomState, RoomWeather } from './protocol';
 
 // 그림·모형 파일 이름표 (웹은 주소, WebView는 HTML 안에 넣은 data 주소)
-export type AssetKey = 'model' | 'mesh' | 'hr_front' | 'hr_side' | 'hr_back' | 'fan' | 'key' | 'alley' | 'room_day' | 'room_sunny' | 'room_heat' | 'room_rain';
+export type AssetKey = 'model' | 'mesh' | 'splat' | 'hr_front' | 'hr_side' | 'hr_back' | 'fan' | 'key' | 'alley' | 'room_day' | 'room_sunny' | 'room_heat' | 'room_rain';
 
 export type SceneHost = {
   renderer: THREE.WebGLRenderer;
@@ -1011,7 +1011,7 @@ float fnoise(vec3 p) {
   const MESH_H = 1.5; // 메시 하랑이 키
   let meshMode = false;
   function useMesh(root: THREE.Object3D) {
-    if (disposed) return;
+    if (disposed || splatMode) return;
     root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -1066,13 +1066,98 @@ float fnoise(vec3 p) {
     harangi.updateMatrixWorld(true);
     headTop = new THREE.Box3().setFromObject(harangi).max.y - harangi.position.y;
   }
+  // ───────── 하랑이 점 모형 (2026-12-03 사용자 요청: 사과 다람쥐 마스코트 .ply를 방에 적용, 테두리 추가) ─────────
+  // 3D 가우시안 스플랫(색이 칠해진 반투명 점 약 18만 개)이라 three.js 기본 기능으로는 못 그린다 → @mkkellogg/gaussian-splats-3d로 그린다.
+  // 점은 방 조명을 받지 않는다 (색이 고정). 그림자는 방 전체가 쓰지 않으므로 따로 만들지 않는다.
+  // 테두리는 화면에서 그린다 (아래 "점 하랑이 테두리"). WebView·웹(dom)에서만 쓰고, 못 불러오면 메시 → 그림 → v3 모형 순서로 넘어간다.
+  // 라이브러리는 필요할 때만 불러온다 (앱 GL 방식 번들에서는 실행되지 않는다).
+  type SplatViewer = THREE.Object3D & {
+    addSplatScene: (url: string, o: Record<string, unknown>) => Promise<unknown>;
+    splatMesh: { getSplatCount: () => number; getSplatCenter: (i: number, out: THREE.Vector3) => void } | null;
+    dispose?: () => Promise<void>;
+  };
+  let splatMode = false;
+  let splatViewer: SplatViewer | null = null;
+  function startSplat(url: string) {
+    const fail = (e: unknown) => {
+      if (disposed) return;
+      host.emit({ type: 'error', message: `하랑이 점 모형을 못 불러와 메시 모형을 씁니다: ${String(e)}` });
+      if (splatViewer) splatViewer.removeFromParent();
+      splatViewer = null;
+      startMesh();
+    };
+    import('@mkkellogg/gaussian-splats-3d')
+      .then((GS) => {
+        if (disposed) return;
+        // WebView에는 공유 메모리(SharedArrayBuffer)가 없을 수 있어서 끈다. 하랑이가 돌 때마다 점 순서를 다시 맞추도록 dynamicScene을 켠다.
+        const viewer = new GS.DropInViewer({ sharedMemoryForWorkers: false, gpuAcceleratedSort: false, dynamicScene: true }) as unknown as SplatViewer;
+        splatViewer = viewer;
+        return viewer.addSplatScene(url, { format: GS.SceneFormat.Ply, showLoadingUI: false }).then(() => useSplat(viewer));
+      })
+      .catch(fail);
+  }
+  function useSplat(viewer: SplatViewer) {
+    if (disposed || !viewer.splatMesh) return;
+    // 점 파일은 위쪽이 Z축이다 → X축으로 -90° 돌려 위쪽을 Y축으로, 정면(-Y 쪽)을 +Z 쪽(하랑이 앞)으로 맞춘다
+    const turn = new THREE.Group();
+    turn.rotation.x = -Math.PI / 2;
+    turn.add(viewer);
+    // 크기·자리: 메시와 같은 방식 (키를 MESH_H로, 발 가운데를 원점에)
+    const sm = viewer.splatMesh;
+    const n = sm.getSplatCount();
+    const p = new THREE.Vector3();
+    const box = new THREE.Box3();
+    for (let i = 0; i < n; i += 13) {
+      sm.getSplatCenter(i, p);
+      box.expandByPoint(p.set(p.x, p.z, -p.y)); // 돌린 뒤 좌표
+    }
+    const s = MESH_H / Math.max(0.01, box.max.y - box.min.y);
+    const footY = box.min.y + (box.max.y - box.min.y) * 0.3;
+    const foot = new THREE.Box3();
+    for (let i = 0; i < n; i += 13) {
+      sm.getSplatCenter(i, p);
+      p.set(p.x, p.z, -p.y);
+      if (p.y < footY) foot.expandByPoint(p);
+    }
+    const c = (foot.isEmpty() ? box : foot).getCenter(new THREE.Vector3());
+    const root = new THREE.Group();
+    root.add(turn);
+    root.position.set(-c.x * s, -box.min.y * s, -c.z * s);
+    root.scale.setScalar(s);
+    const body = new THREE.Group();
+    body.add(root);
+    harangi.clear();
+    harangi.add(body);
+    splatMode = true;
+    meshMode = true; // 걷는 몸짓은 메시와 같다 (몸 전체를 뒤뚱이기)
+    spriteMode = false;
+    baseScale = 1;
+    harangi.scale.setScalar(1);
+    upper = body;
+    const dummy = () => new THREE.Group();
+    legs.splice(0, legs.length, dummy(), dummy());
+    arms.splice(0, arms.length, dummy(), dummy());
+    eyes.splice(0, eyes.length, dummy(), dummy());
+    head = dummy();
+    tail = dummy();
+    if (handFan) {
+      body.add(handFan);
+      handFan.scale.setScalar(0.6);
+      handFan.position.set(-0.36, 0.62, 0.28);
+    }
+    headTop = MESH_H;
+  }
+  function startMesh() {
+    if (dom && host.urls?.mesh) {
+      gltf.load(host.urls.mesh, (r) => useMesh(r.scene), undefined, (e) => {
+        host.emit({ type: 'error', message: `하랑이 메시 모형을 못 불러와 그림 하랑이를 씁니다: ${String(e)}` });
+        startSprites();
+      });
+    } else startSprites();
+  }
   const sprUrls = dom ? [host.urls?.hr_front, host.urls?.hr_side, host.urls?.hr_back] : [];
-  if (dom && host.urls?.mesh) {
-    gltf.load(host.urls.mesh, (r) => useMesh(r.scene), undefined, (e) => {
-      host.emit({ type: 'error', message: `하랑이 메시 모형을 못 불러와 그림 하랑이를 씁니다: ${String(e)}` });
-      startSprites();
-    });
-  } else startSprites();
+  if (dom && host.urls?.splat) startSplat(host.urls.splat);
+  else startMesh();
   function startSprites() {
   if (sprUrls.every(Boolean)) {
     // 그림 3장을 먼저 불러온다. 하나라도 못 불러오면 전처럼 모형을 쓴다.
@@ -1116,6 +1201,7 @@ float fnoise(vec3 p) {
   const pos = { ...START };
   let target: { x: number; z: number } | null = null;
   let yaw = 0.72; // 처음에는 카메라 쪽을 본다
+  let idleT = 0; // 멈춘 뒤 지난 시간 (초)
   let walkT = 0;
   let blinkT = 2;
   let hopAt = -9;
@@ -1368,21 +1454,41 @@ float fnoise(vec3 p) {
     for (let j = 0; j < 3; j++) mesh(flowerGeo, M(FLOWER_COLORS[(k + j) % 4]), cx + j * 0.16, FIELD_Y + 0.05, cz + (j % 2) * 0.12, scene).castShadow = false;
   }
 
+  // 하늘 그러데이션: 화면 맨 아래가 아니라 지평선(들판 끝) 높이에서 아래색(sky[1])에 닿게 한다.
+  // 멀리 있는 들판은 안개로 sky[1]이 되므로, 그 위 하늘이 아직 진한 색이면 경계가 선으로 보인다 (2026-12-04 폰 밤 화면에서 확인).
+  let skyH = -1; // 지금 칠한 지평선 높이 (0 = 화면 위, 1 = 화면 아래)
+  const skyFwd = new THREE.Vector3(), skyFar = new THREE.Vector3();
+  function horizonY() {
+    // 카메라가 보는 쪽으로 멀리 있는 들판 끝 점을 화면에 투영한다
+    camera.getWorldDirection(skyFwd);
+    skyFwd.y = 0;
+    skyFwd.normalize();
+    skyFar.copy(camera.position).addScaledVector(skyFwd, 115);
+    skyFar.y = FIELD_Y;
+    skyFar.project(camera);
+    return (1 - skyFar.y) / 2;
+  }
+  function drawSky(h: number) {
+    if (!skyCanvas || !skyTex) return;
+    const w = WEATHER[state.weather];
+    const sg = skyCanvas.getContext('2d')!;
+    const gr = sg.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, w.sky[0]);
+    gr.addColorStop(Math.min(1, Math.max(0.05, h)), w.sky[1]); // 지평선부터 아래는 안개색과 같게
+    sg.fillStyle = gr;
+    sg.fillRect(0, 0, 2, 256);
+    skyTex.needsUpdate = true;
+    skyH = h;
+  }
+
   let flash = 0;
   let nextFlash = 3;
 
   function applyWeather() {
     const id = state.weather;
     const w = WEATHER[id];
-    if (skyCanvas && skyTex) {
-      const sg = skyCanvas.getContext('2d')!;
-      const gr = sg.createLinearGradient(0, 0, 0, 256);
-      gr.addColorStop(0, w.sky[0]);
-      gr.addColorStop(1, w.sky[1]);
-      sg.fillStyle = gr;
-      sg.fillRect(0, 0, 2, 256);
-      skyTex.needsUpdate = true;
-    } else scene.background = new THREE.Color(w.sky[1]);
+    if (skyCanvas && skyTex) drawSky(horizonY());
+    else scene.background = new THREE.Color(w.sky[1]);
     hemi.color.set(w.hemi[0]);
     hemi.groundColor.set(w.hemi[1]);
     hemiBase = hemi.intensity = w.hemi[2];
@@ -1412,7 +1518,8 @@ float fnoise(vec3 p) {
   // ───────── 카메라 (직접 돌리기: 끌면 돌고, 두 손가락·휠로 확대) ─────────
   const HOME = { az: 0.72, polar: 0.98, target: new THREE.Vector3(-0.2, 0.4, -0.2) };
   const HOME_ZOOM = 0.62; // 처음 거리 = 방이 화면 폭에 딱 맞는 거리 × 0.62 (작을수록 크게 보임)
-  const LIM = { az0: -0.2, az1: 1.75, p0: 0.45, p1: 1.15 }; // p1: 가장 낮은 카메라 (1.15 ≈ 바닥에서 24° 위. 바닥 아래는 못 본다)
+  // p1: 가장 낮은 카메라 (1.42 ≈ 바닥에서 8° 위, 거의 눈높이로 정면을 볼 수 있다. 2026-12-03 1.15(24°)에서 낮춤. 바닥 아래는 못 본다)
+  const LIM = { az0: -0.2, az1: 1.75, p0: 0.45, p1: 1.42 };
   const cam = { az: HOME.az, polar: HOME.polar, dist: 30 * HOME_ZOOM, wantAz: HOME.az, wantPolar: HOME.polar, wantDist: 30 * HOME_ZOOM };
   let fitD = 30;
   let viewW = 1;
@@ -1702,6 +1809,92 @@ float fnoise(vec3 p) {
     return project(it.x, top + 0.15, SIZE[it.kind].wall ? WALL_Z : it.z);
   }
 
+  // ───────── 점 하랑이 테두리 ─────────
+  // 점 모형에는 면이 없어 껍질을 씌우는 테두리를 못 쓴다 → 화면에서 그린다.
+  // ① 가림판(maskRT)에 방의 깊이만 먼저 적고(색은 안 칠함) ② 그 위에 하랑이 점만 그린다 → 가구에 가려진 부분은 빠진 "보이는 하랑이 모양"이 남는다.
+  // ③ 화면의 각 점에서 둘레 OUTLINE_PX 안에 하랑이가 있는데 그 자리는 비어 있으면 검게 칠한다 → 몸 바로 바깥에 선이 생긴다.
+  // ④ 몸 안쪽 선: 팔처럼 몸통에 붙은 부분은 바깥 윤곽이 아니라 ③으로는 선이 안 생긴다 (2026-12-03).
+  //    팔 점에는 눈에 거의 안 띄는 표시 색이 있다 (scripts/tint_splat.mjs). 가림판의 색으로 팔을 알아보고,
+  //    팔이 아닌 자리 바로 옆(EDGE_PX)에 팔이 있으면 검게 칠한다 → 조끼 앞이든 빨간 몸 앞이든 팔 한 바퀴에 선.
+  //    색 경계 전체에 선을 그으면 얼굴 둘레에도 생겨서 팔만 고른다 (얼굴 선은 빼 달라는 사용자 요청, 2026-12-03).
+  const OUTLINE_PX = 2.5; // 테두리 굵기 (화면 점 단위, 기기 배율을 곱한다)
+  const EDGE_PX = 1.5; // 몸 안쪽 선 굵기
+  let maskRT: THREE.WebGLRenderTarget | null = null;
+  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
+  const outlineMat = new THREE.ShaderMaterial({
+    uniforms: { mask: { value: null as THREE.Texture | null }, px: { value: new THREE.Vector2() }, epx: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D mask; uniform vec2 px; uniform vec2 epx; varying vec2 vUv;
+      // 팔인지: 팔의 빨간 털 점에는 파랑을 0.04 올린 표시가 있다 (scripts/tint_splat.mjs).
+      // 몸의 빨간 털은 파랑 - 초록이 0 안팎, 팔은 약 0.04 → 그 사이(0.016)로 가른다
+      bool isArm(vec2 p) {
+        vec4 c = texture2D(mask, p);
+        vec3 k = c.rgb / max(c.a, 0.001);
+        return c.a > 0.6 && k.r - k.g > 0.55 && k.b - k.g > 0.016;
+      }
+      void main() {
+        float a = texture2D(mask, vUv).a;
+        float m = 0.0;
+        for (int i = 0; i < 16; i++) {
+          float t = 6.2831853 * float(i) / 16.0;
+          m = max(m, texture2D(mask, vUv + vec2(cos(t), sin(t)) * px).a);
+        }
+        float inside = smoothstep(0.35, 0.65, a);
+        float ring = smoothstep(0.35, 0.65, m) * (1.0 - inside);
+        float edge = 0.0;
+        // 팔이 아닌 하랑이 자리(조끼·빨간 몸 등) 바로 옆에 팔이 있으면 검게 → 팔 한 바퀴에 선이 생긴다
+        if (inside > 0.9 && !isArm(vUv)) {
+          for (int i = 0; i < 8; i++) {
+            float t = 6.2831853 * float(i) / 8.0;
+            if (isArm(vUv + vec2(cos(t), sin(t)) * epx)) edge = 1.0;
+          }
+        }
+        gl_FragColor = vec4(0.0, 0.0, 0.0, max(ring, edge));
+      }`,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const outlineQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), outlineMat);
+  outlineQuad.frustumCulled = false;
+  const outlineCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const drawSize = new THREE.Vector2();
+  function drawSplatOutline() {
+    if (!splatMode || !splatViewer || !harangi.visible) return;
+    renderer.getDrawingBufferSize(drawSize);
+    if (!maskRT || maskRT.width !== drawSize.x || maskRT.height !== drawSize.y) {
+      maskRT?.dispose();
+      maskRT = new THREE.WebGLRenderTarget(drawSize.x, drawSize.y, { type: THREE.HalfFloatType });
+      outlineMat.uniforms.mask.value = maskRT.texture;
+    }
+    outlineMat.uniforms.px.value.set((OUTLINE_PX * renderer.getPixelRatio()) / drawSize.x, (OUTLINE_PX * renderer.getPixelRatio()) / drawSize.y);
+    outlineMat.uniforms.epx.value.set((EDGE_PX * renderer.getPixelRatio()) / drawSize.x, (EDGE_PX * renderer.getPixelRatio()) / drawSize.y);
+    const prevTarget = renderer.getRenderTarget();
+    const prevAuto = renderer.autoClear;
+    const prevBg = scene.background;
+    const prevClear = renderer.getClearAlpha();
+    const prevColor = renderer.getClearColor(new THREE.Color());
+    renderer.setRenderTarget(maskRT);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    // ① 방의 깊이만 (하늘 배경·하랑이는 빼고)
+    scene.background = null;
+    scene.overrideMaterial = depthOnly;
+    splatViewer.visible = false;
+    renderer.render(scene, camera);
+    scene.overrideMaterial = null;
+    scene.background = prevBg;
+    splatViewer.visible = true;
+    // ② 하랑이 점만 (방 깊이에 가려지는 부분은 빠진다)
+    renderer.autoClear = false;
+    renderer.render(splatViewer, camera);
+    // ③ 화면에 테두리만 겹쳐 그린다
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevColor, prevClear);
+    renderer.render(outlineQuad, outlineCam);
+    renderer.autoClear = prevAuto;
+  }
+
   function frame(now: number) {
     if (disposed) return;
     const dt = last < 0 ? 0 : Math.min(0.05, (now - last) / 1000);
@@ -1756,6 +1949,13 @@ float fnoise(vec3 p) {
       yaw += d * Math.min(1, dt * 12);
     }
     walkT = moving ? walkT + dt : 0;
+    // 모형 하랑이는 멈추고 0.6초 뒤 카메라 쪽으로 천천히 돌아선다 → 카메라를 어디로 돌려도 얼굴이 보인다 (2026-12-03)
+    // (그림 하랑이는 따로 늘 카메라를 본다. 문으로 나가는 중에는 돌아서지 않는다)
+    idleT = moving ? 0 : idleT + dt;
+    if (meshMode && !state.departing && idleT > 0.6) {
+      const d = Math.atan2(Math.sin(cam.az - yaw), Math.cos(cam.az - yaw)); // 카메라 쪽과의 각 차이 (-180°~180°)
+      yaw += d * Math.min(1, dt * 3);
+    }
 
     // 문: 출발 준비 중 문 앞에 닿으면 출발, 출발 중 문 앞에 닿으면 작아지며 사라진다
     const nearDoor = Math.hypot(pos.x - DOOR_FRONT.x, pos.z - DOOR_FRONT.z);
@@ -1911,9 +2111,12 @@ float fnoise(vec3 p) {
     cam.polar += (cam.wantPolar - cam.polar) * k;
     cam.dist += (cam.wantDist - cam.dist) * k;
     placeCamera();
+    const hz = horizonY();
+    if (skyTex && Math.abs(hz - skyH) > 0.004) drawSky(hz); // 지평선이 움직였을 때만 하늘을 다시 칠한다
     fog.near = cam.dist + 5;
     fog.far = cam.dist + 18;
     renderer.render(scene, camera);
+    drawSplatOutline();
 
     // 화면이 겹쳐 그릴 자리 (2px 넘게 움직였을 때만 알린다)
     const table = nodes.get('table')!.position;
@@ -2028,6 +2231,11 @@ float fnoise(vec3 p) {
     frame,
     dispose() {
       disposed = true;
+      maskRT?.dispose();
+      outlineMat.dispose();
+      outlineQuad.geometry.dispose();
+      depthOnly.dispose();
+      void splatViewer?.dispose?.();
       const seen = new Set<unknown>();
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
