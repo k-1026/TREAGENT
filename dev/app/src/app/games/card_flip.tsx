@@ -34,6 +34,7 @@ import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
+import { GAME_TEXT } from '../../games/shared/game_text';
 
 const HEAD_H = 100; // ScreenHead 높이
 const BAR_H = 64; // 시도·쌍·하랑이 줄
@@ -170,10 +171,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, padding: PAD, alignItems: 'center' },
   bodyCenter: { justifyContent: 'center' }, // 판 크기 고르기 상자를 화면 세로 가운데에
   panel: { width: '100%', maxWidth: 360, padding: 22, gap: 14, alignItems: 'stretch' },
-  panelTitle: { fontSize: 20, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  panelSub: { fontSize: 14, lineHeight: 20, color: COLOR.muted, textAlign: 'center' },
+  panelTitle: { ...GAME_TEXT.title, textAlign: 'center' },
+  panelSub: { ...GAME_TEXT.body, textAlign: 'center' },
   btn: { paddingVertical: 12, alignItems: 'center' },
-  btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
+  btnText: { ...GAME_TEXT.button, color: COLOR.paper },
   sizeRow: { flexDirection: 'row', gap: 12 },
   sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
@@ -181,5 +182,5 @@ const styles = StyleSheet.create({
   bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch', justifyContent: 'center', alignSelf: 'stretch' },
   face: { width: 52, alignItems: 'center', justifyContent: 'center' },
   change: { paddingHorizontal: 12, justifyContent: 'center' },
-  changeText: { fontSize: 13, fontWeight: '700', color: COLOR.ink },
+  changeText: { ...GAME_TEXT.button, color: COLOR.ink },
 });

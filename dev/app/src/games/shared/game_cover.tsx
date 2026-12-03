@@ -9,6 +9,7 @@
 import { Image, ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { COLOR, pxBox } from '../../lib/theme';
+import { GAME_TEXT } from './game_text';
 
 export function GameCover({
   title,
@@ -67,11 +68,11 @@ const styles = StyleSheet.create({
   },
   card: { width: '84%', padding: 16, alignItems: 'center', gap: 10 },
   image: { width: 96, height: 96 },
-  title: { fontSize: 20, fontWeight: '800', color: COLOR.ink },
-  sub: { fontSize: 13, color: COLOR.muted, textAlign: 'center' },
+  title: { ...GAME_TEXT.title },
+  sub: { ...GAME_TEXT.body, textAlign: 'center' },
   btn: { paddingHorizontal: 22, paddingVertical: 10 },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  note: { fontSize: 13, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
+  btnText: { ...GAME_TEXT.button, color: '#fff' },
+  note: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
   btn2: { paddingHorizontal: 18, paddingVertical: 8 },
-  btn2Text: { color: COLOR.ink, fontSize: 14, fontWeight: '700' },
+  btn2Text: { ...GAME_TEXT.button, color: COLOR.ink },
 });
