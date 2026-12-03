@@ -295,8 +295,11 @@ export const replayTask = (ticketId: string) => call<{ task: string }>('/mission
 // ---- 도장·일기·카드 ----
 export const getStamps = () => call<{ stamps: { placeId: string; kind: MissionKind }[] }>('/stamps', undefined, 'GET');
 export const makeDiary = (courseTitle: string, date: string, placeIds: string[]) => call<{ text: string; source: 'llm' | 'template' }>('/diary', { courseTitle, date, placeIds }, 'POST', 45000);
-export type CardResult = { card: { placeName: string; caption: string; stamp: boolean; date: string; source: 'generated' | 'fixed'; image: { base64: string; mime: string } | null } };
-export const makeCard = (courseTheme: string, date: string, placeId: string) => call<CardResult>('/card', { courseTheme, date, placeId }, 'POST', 60000);
+// 여행 카드 그림: 여행(tripRef) 하나에 한 장. 같은 tripRef면 서버가 저장된 카드를 돌려준다 (새로 그리지 않는다).
+// 완주할 때 여행 지도가 한 번 부르고, 카드 화면이 같은 요청으로 결과를 받는다. 그리는 데 시간이 걸려 3분까지 기다린다.
+export type TripCardResult = { card: { caption: string; source: 'generated' | 'fixed'; image: { base64: string; mime: string } | null } };
+export const makeTripCard = (b: { tripRef: string; courseTitle: string; courseTheme: string; date: string; placeIds: string[] }) =>
+  call<TripCardResult>('/card', b, 'POST', 180000);
 
 // 서버 오류 코드를 이용자에게 보여 줄 문장으로 바꾼다 (원인은 밝히지 않는 것은 그대로 둔다).
 export function missionErrorText(code: string): string {

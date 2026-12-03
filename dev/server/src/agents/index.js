@@ -17,7 +17,8 @@ import { AGENT_LIMITS } from './common/config.js';
 //   webSearch: 공식 사이트 웹 검색 (search/tavily.js). TAVILY_API_KEY가 없으면 빈 결과라 웹 근거 없이 만든다.
 //   areaSearch: 새 장소 찾기용 지역 검색. 키가 있을 때만 넣는다 (없으면 장소 DB 갱신의 웹 검색은 꺼져 있다).
 //   llmsFor: (스키마 목록) => llms | null. 테스트에서는 가짜 LLM을 돌려주는 함수를 넣는다.
-export function createAgents({ pool = null, stores, recorder, courseOn = false, loadStories = async () => new Map(), webSearch = null, areaSearch = null, fixedCard = null, prepareImage, imageGen = null, llmsFor = (defs) => createGeminiLlmsWithPool(defs, pool) }) {
+//   imageGen: 카드 그림 생성기 (Higgsfield MCP 또는 Gemini 이미지). promptWriter: 카드 장면 묘사(Claude). 없으면 코드 틀.
+export function createAgents({ pool = null, stores, recorder, courseOn = false, loadStories = async () => new Map(), webSearch = null, areaSearch = null, fixedCard = null, prepareImage, imageGen = null, promptWriter = null, llmsFor = (defs) => createGeminiLlmsWithPool(defs, pool) }) {
   const out = { pool, course: null, mission: null, chat: null, diary: null, card: null, placeDb: null };
 
   const course = llmsFor(COURSE_SCHEMAS);
@@ -43,7 +44,13 @@ export function createAgents({ pool = null, stores, recorder, courseOn = false, 
   if (card) {
     const image = imageGen ?? (async () => { throw Object.assign(new Error('IMAGE_GEN_NOT_CONFIGURED'), { code: 'IMAGE_GEN_NOT_CONFIGURED' }); });
     // 이미지 생성은 글보다 오래 걸려서 카드 에이전트만 시간 상한을 더 준다 [결정 D-19 임시값].
-    out.card = createCardAgent({ llms: { ...card, image }, fixedCard, recorder, limits: { ...AGENT_LIMITS, llmTimeoutMs: 45000, deadlineMs: 120000 } });
+    // Higgsfield는 대기열을 거쳐 그리므로 한 번 호출 110초, 전체 170초까지 기다린다 [확인 필요: 실제 걸리는 시간].
+    out.card = createCardAgent({
+      llms: { ...card, image, ...(promptWriter ? { prompt: promptWriter } : {}) },
+      fixedCard,
+      recorder,
+      limits: { ...AGENT_LIMITS, llmTimeoutMs: 110000, deadlineMs: 170000 },
+    });
   }
 
   // 장소 DB 갱신: 새 장소는 지역 검색(areaSearch), 기존 정보 갱신은 장소 이름 검색(webSearch). 검색이 없으면(키 없음) 각각 하지 않는다.
