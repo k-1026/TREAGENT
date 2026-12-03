@@ -12,7 +12,7 @@
  * 상태는 useReducer 하나로 다룬다. 타일을 아주 빠르게 눌러도 reducer는 늘 최신 상태를 받는다.
  * 쓰는 곳: src/app/games/sacheon.tsx
  */
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import { usePlayClock } from '../shared/play_clock';
 import { toArrays } from '../shared/play_record';
 import { isDone, Level } from './engine';
@@ -23,6 +23,8 @@ const LINK_MS = 320; // 이은 선을 보여 주는 시간
 const LAUGH_MS = 900; // 짝을 지우면 하랑이가 웃는 시간
 
 export type Status = 'choose' | 'playing' | 'paused' | 'done';
+
+const SHUFFLE_NOTE_MS = 1800; // 다시 섞였다는 안내를 보여 주는 시간
 
 // 상태 바꾸기와 순위표용 한 수 기록은 play.ts에 있다
 export function useSacheon() {
@@ -44,6 +46,17 @@ export function useSacheon() {
     const t = setTimeout(() => dispatch({ type: 'hideLink' }), LINK_MS);
     return () => clearTimeout(t);
   }, [showLink, linkId]);
+
+  // 2-1) 다시 섞였을 때 안내 (섞인 횟수가 늘 때마다 잠깐 보여 준다)
+  // 안내가 이미 지나간 섞임 횟수를 기억해 두고, 그보다 새 섞임이 있으면 보여 준다 (효과 안에서 상태를 바로 바꾸지 않는다)
+  const shuffles = game?.shuffles ?? 0;
+  const [noteDone, setNoteDone] = useState(0);
+  useEffect(() => {
+    if (shuffles === 0) return;
+    const t = setTimeout(() => setNoteDone(shuffles), SHUFFLE_NOTE_MS);
+    return () => clearTimeout(t);
+  }, [shuffles]);
+  const reshuffled = shuffles > 0 && noteDone !== shuffles;
 
   // 3) 웃기
   useEffect(() => {
@@ -73,6 +86,7 @@ export function useSacheon() {
     seconds,
     link: showLink ? (game?.link ?? null) : null,
     laughing: laugh || status === 'done',
+    reshuffled,
     start,
     tap: tapTile,
     hint,
