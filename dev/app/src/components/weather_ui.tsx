@@ -3,7 +3,7 @@
  *
  * WX: 날씨 종류별 글과 색 (보통·폭염·호우·확인 불가). 색은 홈 배지와 같다 (보통 노랑, 폭염 빨강, 호우 남색, 확인 불가 회색)
  * 부품: 안내 띠(WxBanner), 카드(WxCard), 점선 줄(WxRow), 큰 버튼(WxButton)
- * 문구는 목업 자리표시 그대로다 ([기준 시각], [운영 시간] 등). 안전 정보는 기준(시각, 운영 시간, AWS 여부)을 함께 적는다 (CLAUDE.md).
+ * sub: 기준 시각 앞에 붙일 말 (빈 값이면 기준 시각만). 기준 시각은 화면(weather.tsx)이 넣는다. 안전 정보는 기준(시각, 운영 시간, AWS 여부)을 함께 적는다 (CLAUDE.md).
  */
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -16,19 +16,19 @@ export const WX: Record<
   { big: string; sub: string; color: string; bannerBg: string; bannerFg: string; banner: string; doList: string[] }
 > = {
   normal: {
-    big: '맑음', sub: '체감 [○]℃ · [기준 시각] 기준', color: '#f5b82e', bannerBg: '#e4ecd9', bannerFg: '#2e4a1f',
+    big: '맑음', sub: '', color: '#f5b82e', bannerBg: '#e4ecd9', bannerFg: '#2e4a1f',
     banner: '야외 길을 그대로 안내해요.', doList: ['야외 코스: 표시'],
   },
   heat: {
-    big: '폭염특보', sub: '체감 [○]℃ · [기준 시각] 기준', color: '#dc3b30', bannerBg: '#ffe1d6', bannerFg: COLOR.redDark,
+    big: '폭염특보', sub: '', color: '#dc3b30', bannerBg: '#ffe1d6', bannerFg: COLOR.redDark,
     banner: '야외 길 안내를 멈췄어요.', doList: ['야외 코스: 숨김 (실내 경로로 바뀜)'],
   },
   storm: {
-    big: '호우·이동 보류', sub: '강수 [○]mm · [기준 시각] 기준', color: '#2f4a6b', bannerBg: '#dfe7f0', bannerFg: '#2f4a6b',
+    big: '호우·이동 보류', sub: '', color: '#2f4a6b', bannerBg: '#dfe7f0', bannerFg: '#2f4a6b',
     banner: '신규 이동을 보류했어요. 안전한 곳에서 기다려요.', doList: ['야외 코스: 숨김'],
   },
   unknown: {
-    big: '날씨를 불러오지 못했어요', sub: '[기준 시각] 기준 · 확인 중', color: '#b9b2a8', bannerBg: '#e6e1da', bannerFg: COLOR.ink,
+    big: '날씨를 불러오지 못했어요', sub: '확인 중', color: '#b9b2a8', bannerBg: '#e6e1da', bannerFg: COLOR.ink,
     banner: '날씨를 확인할 수 없어 길을 권하지 않아요.',
     doList: ['야외 코스: 권하지 않음'],
   },

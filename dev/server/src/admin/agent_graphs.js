@@ -15,7 +15,8 @@ const loop = (from, to, label, exhaustTo) => ({ from, to, on: 'fail', label, exh
 const COURSE_THEME_NODES = [['history', '역사 AI'], ['culture', '문화 AI'], ['nature', '자연 AI']];
 
 // 미션 (2026-11-30 구조 변경): 시작은 코드만 (도착 확인 → 종류 무작위 → 과제 대사). LLM 검토 단계는 없다.
-// 제출 뒤 과제 확인만 종류마다 다르다: 퀴즈는 코드 채점, 인증샷은 Gemini 사진 판정, 영수증은 Gemini 글자 읽기.
+// 제출 뒤 과제 확인만 종류마다 다르다: 퀴즈는 코드 채점, 포즈 촬영은 Gemini 사진 판정, 게임은 깬 판 조회(코드).
+// 2026-12-03: 영수증 미션을 없애고 게임 미션을 넣었다 (사용자 결정, 팀 확인 전).
 // 통과 여부와 도장은 판정 확인(코드)이 정한다.
 function mission(title, { submitNote, verify, help, make = [] }) {
   return {
@@ -23,9 +24,9 @@ function mission(title, { submitNote, verify, help, make = [] }) {
     group: '미션',
     nodes: [
       n('arrive', '도착 확인', 'code', { note: '서버가 GPS 반경 안인지 계산' }),
-      n('pick_kind', '종류 고르기', 'code', { note: '이 장소에서 되는 종류 중 무작위 (영수증은 receipt_ok 장소만)' }),
+      n('pick_kind', '종류 고르기', 'code', { note: '퀴즈·포즈 촬영·게임 중 무작위 (퀴즈는 낼 문제가 있는 장소만)' }),
       ...make,
-      n('task', '과제', 'code', { note: '퀴즈는 출제 확인(정답이 근거에 있는지) 뒤 실패하면 DB 값 문제, 인증샷은 포즈 20개 중 무작위, 영수증은 고정 대사' }),
+      n('task', '과제', 'code', { note: '퀴즈는 출제 확인(정답이 근거에 있는지) 뒤 실패하면 DB 값 문제, 포즈 촬영은 포즈 20개 중 무작위, 게임은 게임 후보 중 무작위' }),
       n('submit', '제출', 'human'),
       n('submit_check', '제출 점검', 'code', { note: submitNote }),
       verify,
@@ -69,14 +70,14 @@ export const GRAPHS = Object.freeze({
     verify: n('grade', '채점', 'code', { note: '코드 채점 (띄어쓰기·말끝 허용, 시각은 18시·오후 6시·18:00)' }),
     help: n('hint', '힌트', 'code', { optional: true, note: '제출 전에 요청 (퀴즈만). 코드가 만든다 (글자 수 → 첫 글자)' }),
   }),
-  mission_photo: mission('미션 · 인증샷', {
+  mission_photo: mission('미션 · 포즈 촬영', {
     submitNote: '형식·EXIF 제거',
     verify: n('judge', '사진 판정', 'llm', { note: 'Gemini 이미지 판정 (장소가 보이는지, 포즈가 맞는지, 부적절한지만 답함)' }),
     help: n('replay', '다시 보기', 'code', { optional: true, note: '과제 대사를 다시 보여 줌 (LLM 호출 없음)' }),
   }),
-  mission_receipt: mission('미션 · 영수증', {
-    submitNote: '형식·EXIF 제거 (결제 정보는 가리고 찍게 안내)',
-    verify: n('read', '영수증 읽기', 'llm', { note: 'Gemini가 글자만 읽음 (영수증인지, 가게 이름, 날짜). 이름·오늘 날짜 대조는 코드' }),
+  mission_game: mission('미션 · 게임', {
+    submitNote: '낼 것 없음 (앱이 게임을 마치면 제출)',
+    verify: n('game_check', '깬 판 조회', 'code', { note: '미션을 받은 뒤 이 장소에서 도착 확인 후 깬 판이 순위표 기록에 있는지 (점수는 서버가 다시 계산한 값)' }),
     help: n('replay', '다시 보기', 'code', { optional: true, note: '과제 대사를 다시 보여 줌 (LLM 호출 없음)' }),
   }),
   // 이야기하기 (2026-12-01): 자유 대화. 위험한 말·금칙어는 문지기(gate)가 보고, 분류 AI와 답변 검증은 없다.

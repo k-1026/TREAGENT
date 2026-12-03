@@ -31,7 +31,7 @@ const SOON_COUNT = GAMES.length - READY_COUNT;
 const GAME_SUMMARY = `${READY_COUNT}개 할 수 있어요` + (SOON_COUNT > 0 ? ` · ${SOON_COUNT}개 준비 중` : '');
 
 const ITEMS: { icon: PouchItem; name: string; text: string; note?: string; soon?: string }[] = [
-  { icon: 'key', name: '열쇠', text: '[날짜]에 처음 열렸어요 (눌러 보기)', note: '상징 1개, 모으는 재화가 아니에요', soon: '열쇠 하랑이 한마디' },
+  { icon: 'key', name: '열쇠', text: '처음 열렸어요 (눌러 보기)', note: '상징 1개, 모으는 재화가 아니에요', soon: '열쇠 하랑이 한마디' },
   { icon: 'handkerchief', name: '손수건', text: '하랑이가 빌려 갔어요 (반납 전)' },
   { icon: 'badge', name: '배지', text: '권역을 완주하면 받아요 [잠정, P2]' },
   { icon: 'certificate', name: '인증서', text: '길동무 인증서를 받으면 담겨요 [잠정, P2]' },
@@ -75,7 +75,7 @@ export default function PouchScreen() {
             );
           })
         ) : (
-          <EmptyState title="아직 받은 물건이 없어요" sub="[승인 대사 대기 · 주머니 비어 있음]" action={{ label: '길 걸으러 가기', onPress: () => router.push('/today') }} />
+          <EmptyState title="아직 받은 물건이 없어요" sub="길을 걸으면 물건이 생겨요." action={{ label: '길 걸으러 가기', onPress: () => router.push('/today') }} />
         )}
 
         {/* 놀거리: 받은 물건과 상관없이 항상 보인다 */}

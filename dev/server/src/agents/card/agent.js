@@ -27,7 +27,7 @@ export const PROMPT_SYSTEM = [
 ].join(' ');
 
 // 장면 틀 (창작 임시값, 팀 확정 전 [결정 필요]). 기록: brand/character/prompts.md "하랑이 카드 장면 틀". Claude 키가 없을 때 쓴다.
-const KIND_SCENE = { quiz: '퀴즈를 풀고 기뻐하는', photo: '기념사진을 찍는', receipt: '기념품을 산' };
+const KIND_SCENE = { quiz: '퀴즈를 풀고 기뻐하는', photo: '포즈를 잡고 사진을 찍는', game: '게임을 깨고 기뻐하는' };
 const THEME_SCENE = { history: '옛 골목과 근대 건물', culture: '전시와 공연', nature: '초록 나무와 공원' };
 export function cardPrompt(facts) {
   const theme = THEME_SCENE[facts.theme] ?? '대구 골목';

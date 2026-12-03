@@ -161,7 +161,8 @@ export async function sayToHarangi(text: string, context: TalkContext, position?
 // 미션 제출: 지휘자의 submission(코드 판정)으로 보내고, 꺼져 있으면 미션 API로 보낸다. 결과 모양은 미션 API와 같다.
 export async function submitMissionAnswer(
   ticketId: string,
-  payload: { answer: string } | { imageBase64: string },
+  // 게임은 낼 것이 없어서 빈 값({}). sim: 개발용 걷기 시뮬레이션 사진 (서버가 허락할 때만 의미가 있다)
+  payload: { answer: string } | { imageBase64: string; sim?: boolean } | Record<string, never>,
   context: TalkContext,
   position?: Position,
   onStep?: OnStep,
@@ -176,7 +177,9 @@ export async function submitMissionAnswer(
     if (r.code !== 'AGENT_OFF') return r;
     talkOff = true;
   }
-  return 'answer' in payload ? submitQuizAnswer(ticketId, payload.answer, position) : submitPhoto(ticketId, payload.imageBase64, position);
+  if ('answer' in payload) return submitQuizAnswer(ticketId, payload.answer, position);
+  if ('imageBase64' in payload) return submitPhoto(ticketId, payload.imageBase64, position, payload.sim);
+  return submitGameDone(ticketId, position);
 }
 
 // ---- 칩 명령 (command): 칩이 고른 지휘자 도구 하나를 AI 없이 실행한다 ----
@@ -279,16 +282,21 @@ export function cardImageFromResults(results: TalkToolResult[]): { base64: strin
 }
 
 // ---- 미션 ----
-export type MissionKind = 'quiz' | 'photo' | 'receipt';
-export type Mission = { ticketId: string; kind: MissionKind; explanation: string; task: string; submitsLeft: number };
+// 2026-12-03: 영수증 미션을 없애고 게임 미션을 넣었다 (사용자 결정, 팀 확인 전). 게임은 서버가 고른 게임을 깨면 도장을 받는다.
+export type MissionKind = 'quiz' | 'photo' | 'game';
+export type MissionGame = { id: string; mode: string; name: string };
+export type Mission = { ticketId: string; kind: MissionKind; game?: MissionGame | null; explanation: string; task: string; submitsLeft: number };
 export type MissionStart = { status: 'waiting'; fallback: boolean; mission: Mission; place: { id: string; name: string } };
 export type MissionSubmit = { status: 'stamped' | 'retry' | 'held'; code: string | null; stamp: { id: number } | null; submitsLeft: number | null };
 
 export const startMission = (placeId: string, position: Position) => call<MissionStart>('/mission/start', { placeId, position }, 'POST', 45000);
 export const submitQuizAnswer = (ticketId: string, answer: string, position?: Position) =>
   call<MissionSubmit>('/mission/submit', { ticketId, answer, ...(position ? { position } : {}) }, 'POST', 45000);
-export const submitPhoto = (ticketId: string, imageBase64: string, position?: Position) =>
-  call<MissionSubmit>('/mission/submit', { ticketId, imageBase64, ...(position ? { position } : {}) }, 'POST', 60000);
+export const submitPhoto = (ticketId: string, imageBase64: string, position?: Position, sim?: boolean) =>
+  call<MissionSubmit>('/mission/submit', { ticketId, imageBase64, ...(position ? { position } : {}), ...(sim ? { sim: true } : {}) }, 'POST', 60000);
+// 게임 미션: 낼 것 없이 "다 했어요"만 보낸다. 깬 판이 있는지는 서버가 순위표 기록에서 찾는다.
+export const submitGameDone = (ticketId: string, position?: Position) =>
+  call<MissionSubmit>('/mission/submit', { ticketId, ...(position ? { position } : {}) }, 'POST', 45000);
 export const askHint = (ticketId: string) => call<{ hint: string }>('/mission/hint', { ticketId });
 export const replayTask = (ticketId: string) => call<{ task: string }>('/mission/replay', { ticketId });
 

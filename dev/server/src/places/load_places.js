@@ -43,6 +43,7 @@ const ACCESS_COLUMNS = `
 const SQL_WITH_ACCESS = buildSql(ACCESS_COLUMNS);
 
 // 영수증 미션 가능 여부. alter_places_receipt_ok.sql을 실행한 DB에만 있다.
+// 2026-12-03에 영수증 미션을 없애서 미션은 이 값을 쓰지 않는다. 열은 DB에 남아 있어서 읽기만 그대로 둔다.
 const SQL_WITH_RECEIPT = buildSql(`${ACCESS_COLUMNS}
   p.receipt_ok       as "receiptOk",`);
 

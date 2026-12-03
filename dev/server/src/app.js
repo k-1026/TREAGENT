@@ -126,7 +126,9 @@ export function createApp({
   placeLoader ??= createPlaceLoader({ query });
   courseLoader ??= createCourseLoader({ query });
   // 실행 기록: DATABASE_URL이 있으면 DB(agent_runs 등)에, 없으면 서버 메모리에 쓴다. 에이전트와 관리자 화면이 같은 저장소를 본다.
-  const useDb = Boolean(process.env.DATABASE_URL);
+  // STORE_MODE=memory (개발 전용, 2026-12-03 사용자 결정): 장소·코스는 DB에서 읽고, 도장·게임 기록·실행 기록·장소 상태는 서버 메모리에만 둔다.
+  // 로컬에서 걷기 시뮬레이션을 돌려도 팀 DB에 아무것도 쓰지 않게 하려는 것이다. 배포 서버(Railway)에는 넣지 않는다.
+  const useDb = Boolean(process.env.DATABASE_URL) && process.env.STORE_MODE !== 'memory';
   const memoryStore = createMemoryRunStore();
   const loggedStore = createLoggedStore(useDb ? createPgRunStore({ query }) : memoryStore);
   // 에이전트: 키·모델 전환 풀 하나를 모두가 같이 쓴다. GOOGLE_API_KEYS와 GEMINI_MODELS(쉼표로 여러 개)가 없으면 LLM 에이전트는 꺼진다.
@@ -135,7 +137,10 @@ export function createApp({
   // 미니 게임 순위표: DATABASE_URL이 있으면 game_plays 표에, 없으면 서버 메모리에 쓴다.
   const boardStore = useDb ? createPgBoardStore({ query }) : createMemoryBoardStore();
   const aiPool = createPoolFromEnv();
-  const agents = createAgents({ pool: aiPool, stores: gameStores, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createHiggsfieldMcpGenFromEnv() ?? createImageGenFromEnv(), promptWriter: createClaudePromptWriterFromEnv() });
+  // 게임 미션: 미션을 받은 뒤 그 장소에서 깬 판을 순위표 기록에서 찾는다. 시뮬레이션 사진 통과는 로컬에서 MISSION_SIM_ALLOWED=1일 때만 (배포 서버에는 넣지 않는다).
+  const gameClears = (userId, placeId, since, game) => boardStore.hasClear({ userId, placeId, since, game });
+  const simPhoto = process.env.MISSION_SIM_ALLOWED === '1';
+  const agents = createAgents({ pool: aiPool, stores: gameStores, gameClears, simPhoto, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createHiggsfieldMcpGenFromEnv() ?? createImageGenFromEnv(), promptWriter: createClaudePromptWriterFromEnv() });
   composeRoute ??= createComposeRoute({ llm: createLlmFromEnv(), cache: createRouteCache(), courseAgent: agents.course });
   // 하랑이 대사와 오늘의 길 브리핑: 키와 모델이 없으면 makeModel이 null이라 고정 문장만 쓴다.
   harangiLine ??= createHarangiLine({ makeModel: createHarangiFactoryFromEnv(), cache: createRouteCache() });

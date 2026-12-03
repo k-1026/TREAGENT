@@ -19,7 +19,7 @@ export function RouteCard({ route, index, onPress }: { route: TodayRoute; index:
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontSize: 12, fontWeight: '800', color: COLOR.ink }}>{route.title}</Text>
         <Text style={{ fontSize: 12, color: COLOR.muted }}>
-          {route.places.length}곳 · {route.durationMin ? `약 ${route.durationMin}분` : '소요시간 확인 필요'}
+          {route.places.length}곳{route.durationMin ? ` · 약 ${route.durationMin}분` : ''}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {[...new Set(route.places.map((p) => p.type))].map((t) => (

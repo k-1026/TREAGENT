@@ -22,7 +22,7 @@ export default function SoonScreen() {
       />
       <View style={[styles.body, CONTENT]}>
         <View style={[pxBox(), styles.card]}>
-          <Text style={styles.text}>{`${what ?? '이 기능'}은(는) 아직 만들고 있어요. [임시 문구]`}</Text>
+          <Text style={styles.text}>{`${what ?? '이 기능'}은(는) 아직 만들고 있어요.`}</Text>
         </View>
       </View>
     </View>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GRAPHS } from '../src/admin/agent_graphs.js';
 
 test('에이전트 구조도 9개가 있다 (미션 3종, 장소 DB 갱신 2종)', () => {
-  assert.deepEqual(Object.keys(GRAPHS).sort(), ['card', 'chat', 'course', 'diary', 'mission_photo', 'mission_quiz', 'mission_receipt', 'place_db', 'place_db_update']);
+  assert.deepEqual(Object.keys(GRAPHS).sort(), ['card', 'chat', 'course', 'diary', 'mission_game', 'mission_photo', 'mission_quiz', 'place_db', 'place_db_update']);
 });
 
 test('모든 화살표와 되돌이가 같은 그래프의 노드를 가리킨다', () => {
@@ -51,7 +51,7 @@ test('모든 노드는 화살표로 이어지거나, 되돌이의 소진 노드�
   }
 });
 
-const MISSION = ['mission_quiz', 'mission_photo', 'mission_receipt'];
+const MISSION = ['mission_quiz', 'mission_photo', 'mission_game'];
 
 test('미션 3종은 도착 확인·종류 고르기(코드)로 시작하고, 퀴즈만 근거 조회·출제(AI)가 있으며, LLM 검토 노드가 없다', () => {
   for (const k of MISSION) {
@@ -72,23 +72,22 @@ test('미션 3종은 한 묶음(미션)이고, 다른 에이전트는 묶음이 
   for (const k of ['course', 'chat', 'diary', 'card', 'place_db']) assert.equal(GRAPHS[k].group, undefined, k);
 });
 
-test('도움말: 퀴즈는 힌트, 인증샷·영수증은 다시 보기이고 모두 코드(LLM 호출 없음)이며 흐름 화살표에는 없다', () => {
+test('도움말: 퀴즈는 힌트, 포즈 촬영·게임은 다시 보기이고 모두 코드(LLM 호출 없음)이며 흐름 화살표에는 없다', () => {
   const helpOf = (k) => GRAPHS[k].nodes.filter((n) => n.optional);
   assert.deepEqual(helpOf('mission_quiz').map((n) => [n.id, n.kind]), [['hint', 'code']]);
-  for (const k of ['mission_photo', 'mission_receipt']) assert.deepEqual(helpOf(k).map((n) => [n.id, n.kind]), [['replay', 'code']], k);
+  for (const k of ['mission_photo', 'mission_game']) assert.deepEqual(helpOf(k).map((n) => [n.id, n.kind]), [['replay', 'code']], k);
   for (const k of MISSION) {
     const [help] = helpOf(k);
     assert.ok(GRAPHS[k].edges.every((e) => e.from !== help.id && e.to !== help.id), k);
   }
 });
 
-test('종류마다 과제 확인이 다르다: 퀴즈는 코드 채점, 인증샷은 Gemini 사진 판정, 영수증은 Gemini 글자 읽기', () => {
+test('종류마다 과제 확인이 다르다: 퀴즈는 코드 채점, 포즈 촬영은 Gemini 사진 판정, 게임은 깬 판 조회(코드)', () => {
   const node = (k, id) => GRAPHS[k].nodes.find((n) => n.id === id);
   assert.match(node('mission_photo', 'submit_check').note, /EXIF/);
-  assert.match(node('mission_receipt', 'submit_check').note, /결제 정보/);
-  assert.deepEqual([node('mission_quiz', 'grade').kind, node('mission_photo', 'judge').kind, node('mission_receipt', 'read').kind], ['code', 'llm', 'llm']);
+  assert.deepEqual([node('mission_quiz', 'grade').kind, node('mission_photo', 'judge').kind, node('mission_game', 'game_check').kind], ['code', 'llm', 'code']);
   assert.match(node('mission_photo', 'judge').note, /포즈/);
-  assert.match(node('mission_receipt', 'read').note, /글자/);
+  assert.match(node('mission_game', 'game_check').note, /깬 판/);
 });
 
 test('미션의 되돌이는 모두 폴백으로 소진되고, 판정 확인 불통과는 다시 제출로 돌아간다', () => {

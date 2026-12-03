@@ -38,7 +38,7 @@ function readTalk(body) {
   return {
     text,
     position,
-    submission: submission && { ticketId: submission.ticketId, answer: submission.answer, imageBase64: submission.imageBase64 },
+    submission: submission && { ticketId: submission.ticketId, answer: submission.answer, imageBase64: submission.imageBase64, ...(submission.sim === true ? { sim: true } : {}) },
     command: command && { tool: command.tool, args: command.args ?? {} },
     context: { step, placeIds, ticketId, courseTitle, theme },
   };
@@ -64,17 +64,18 @@ export function createAgentsRouter({ agents, stores, placeLoader, orchestrator =
     if (allowedKinds !== undefined && !(Array.isArray(allowedKinds) && allowedKinds.every((k) => MISSION_KINDS.includes(k)))) return bad(res);
     const place = await findPlace(placeId);
     if (!place) return res.status(404).json({ error: 'NO_PLACE' });
-    // 종류(퀴즈·인증샷·영수증)는 미션 에이전트가 장소 값으로 정하고 무작위로 고른다. allowedKinds를 보내면 그 안에서만 고른다.
+    // 종류(퀴즈·포즈 촬영·게임)는 미션 에이전트가 장소 값으로 정하고 무작위로 고른다. allowedKinds를 보내면 그 안에서만 고른다.
     const r = await agents.mission.start({ place, position, allowedKinds: allowedKinds?.length ? allowedKinds : null, userKey: req.userId });
     if (!r.ok) return res.status(r.reason === 'GPS_OUT' || r.reason === 'NO_POSITION' ? 409 : 503).json({ error: r.reason });
     res.json({ status: r.status, fallback: r.fallback === true, mission: r.mission, place: publicPlace(place) });
   });
 
   router.post('/mission/submit', big, off('mission'), async (req, res) => {
-    const { ticketId, answer, imageBase64, position } = req.body ?? {};
+    const { ticketId, answer, imageBase64, position, sim } = req.body ?? {};
     if (typeof ticketId !== 'string' || !ID.test(ticketId)) return bad(res);
     if (position !== undefined && !isPos(position)) return bad(res);
-    const r = await agents.mission.submit({ ticketId, submission: { answer, imageBase64, position }, userKey: req.userId });
+    // sim: 개발용 걷기 시뮬레이션 표시. 서버가 MISSION_SIM_ALLOWED=1일 때만 의미가 있다 (mission/agent.js simPhoto)
+    const r = await agents.mission.submit({ ticketId, submission: { answer, imageBase64, position, sim: sim === true }, userKey: req.userId });
     if (!r.ok) return res.status(r.reason === 'NO_TICKET' ? 404 : 409).json({ error: r.reason });
     res.json({ status: r.status, code: r.code ?? null, stamp: r.stamp ? { id: r.stamp.stampId } : null, submitsLeft: r.submitsLeft ?? null });
   });

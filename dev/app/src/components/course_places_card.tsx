@@ -33,7 +33,7 @@ export function CoursePlacesCard({ route, selected = null, notes = [], tags = []
             {[...new Set(route.places.map((p) => p.type))].map((t) => (
               <Tag key={t} label={TYPE_LABEL[t] ?? t} tone={t === 'indoor' || t === 'exhibit' ? 'blue' : 'sage'} />
             ))}
-            {summary ? summary : <Tag label={route.durationMin ? `${route.durationMin}분` : '시간 확인 필요'} tone="yellow" />}
+            {summary ? summary : route.durationMin ? <Tag label={`${route.durationMin}분`} tone="yellow" /> : null}
           </View>
         </View>
       </View>
