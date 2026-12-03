@@ -6,6 +6,7 @@ import { SCENARIOS, runScenario, DEMO_DELAY_MS } from './scenarios.js';
 import { checkConsistency } from './run_reader.js';
 import { computeStats, parseRange, sinceOf } from './stats.js';
 import { computeE2eStats, readE2eLive, readE2eSets } from './e2e_stats.js';
+import { readHarnessLive, readHarnessRuns, readRalphState, summarizeHarness } from './harness_stats.js';
 import { describeUsers, restoreUsersFromRuns, DEMO_PREFIX } from './user_status.js';
 import { sameOriginOnly } from './admin_guard.js';
 import { sessionCookie, clearedCookie } from './admin_session.js';
@@ -29,7 +30,7 @@ const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이�
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
-export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, e2eDir = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
+export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, e2eDir = null, harnessDir = null, ralphStateFile = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
   const router = express.Router();
   const active = new Map(); // runId → run (아직 안 끝난 시나리오)
   let demoSeq = 0;
@@ -245,6 +246,19 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
     const since = sets[0]?.startedAt ?? null;
     const runs = since ? await reader.listForStats({ since, limit: 1000 }) : [];
     res.json({ dir: e2eDir ? 'set' : null, files, badLines, live: await readE2eLive(e2eDir, { now: now() }), ...computeE2eStats(sets, { runs }) });
+  });
+
+  // 하네스(전체 점검): scripts/harness.mjs가 harnessDir에 남긴 실행 기록과 ralph-loop 상태 파일을 읽는다 (읽기만).
+  router.get('/api/harness', async (req, res) => {
+    const { runs, bad } = await readHarnessRuns(harnessDir);
+    res.json({
+      dir: harnessDir ? 'set' : null,
+      badFiles: bad,
+      live: await readHarnessLive(harnessDir, { now: now() }),
+      ralph: await readRalphState(ralphStateFile),
+      runs: runs.map((r) => ({ runId: r.runId, label: r.label ?? null, startedAt: r.startedAt, endedAt: r.endedAt, ms: r.ms, allPass: Boolean(r.allPass), checks: r.checks })),
+      ...summarizeHarness(runs),
+    });
   });
 
   // 승인 대기: 장소 DB 갱신 후보 (미션 출제 검수와 주의 장소 설명 검수는 아직 없다)
