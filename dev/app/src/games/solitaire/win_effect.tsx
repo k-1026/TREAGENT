@@ -1,7 +1,7 @@
 /*
  * [win_effect.tsx] 다 모았을 때 나오는 완성 연출 (윈도 솔리테어 엔딩처럼)
  *
- *  - 기초 더미의 카드를 앞면 그대로 하나씩 튕겨 낸다. 카드는 중력을 받고, 바닥과 옆벽에 튕기며 판 전체를 돌아다닌다.
+ *  - 기초 더미의 카드를 앞면 그대로 튕겨 낸다. 같은 더미의 카드는 한 줄로 이어져 앞 카드를 따라 튕긴다 (렉 걸린 듯한 줄). 카드는 중력을 받고, 바닥과 옆벽에 튕기며 판 전체를 돌아다닌다.
  *  - 궤적은 마운트할 때 JS로 한 번 계산해 키프레임으로 만들고, 재생은 Animated(타이머 없음)로 한다.
  *    매번 같은 궤적이 나오도록 난수 대신 카드 순서로 정한 값(pseudo)을 쓴다.
  *  - 끝나도 마지막 자리에 남는다. 결과창은 이 시간(WIN_EFFECT_MS)이 지난 뒤 화면이 띄운다.
@@ -15,7 +15,8 @@ import { CardView } from './card';
 import { Card } from './engine';
 
 export const WIN_EFFECT_MS = 6000; // 연출 전체 시간. 이 뒤에 결과창을 띄운다
-const STAGGER_MS = 60; // 카드 한 장마다 출발을 늦추는 시간
+const PILE_STAGGER_MS = 120; // 기초 더미마다 출발을 늦추는 시간
+const CARD_STAGGER_MS = 45; // 같은 더미 안에서 카드 한 장마다 출발을 늦추는 시간 (뒤 카드가 앞 카드를 따라가 한 줄이 된다)
 const SAMPLE_MS = 40; // 궤적 키프레임 간격
 const GRAVITY = 2.4; // 중력 (판 높이 기준, 초당)
 const BOUNCE_FLOOR = 0.62; // 바닥에 튕길 때 남는 속도 비율
@@ -81,17 +82,21 @@ function trajectory(i: number, x0: number, y0: number, areaW: number, areaH: num
 export function WinEffect({ cards, w, h, areaW, areaH }: { cards: WinCard[]; w: number; h: number; areaW: number; areaH: number }) {
   const useNativeDriver = Platform.OS !== 'web';
 
+  // 같은 기초 더미의 카드는 같은 궤적을 따라 줄지어 간다 (궤적은 더미 순서로 정한다)
   const paths = useMemo(
-    () =>
-      cards.map((c, i) => {
-        const t = trajectory(i, c.x, c.y, areaW, areaH, w, h);
+    () => {
+      const piles = Array.from(new Set(cards.map((c) => c.pile)));
+      return cards.map((c) => {
+        const rank = piles.indexOf(c.pile);
+        const t = trajectory(rank, c.x, c.y, areaW, areaH, w, h);
         return {
-          delay: i * STAGGER_MS,
+          delay: rank * PILE_STAGGER_MS + c.index * CARD_STAGGER_MS,
           ts: t.ts,
           dx: t.xs.map((x) => x - c.x),
           dy: t.ys.map((y) => y - c.y),
         };
-      }),
+      });
+    },
     [cards, areaW, areaH, w, h],
   );
   const anims = useMemo(() => cards.map(() => new Animated.Value(0)), [cards]);
