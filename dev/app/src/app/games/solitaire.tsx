@@ -25,7 +25,6 @@ import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
 import { GameCover } from '../../games/shared/game_cover';
 import { HaraFace } from '../../games/shared/hara_face';
-import { useNavSpace } from '../../games/shared/nav_space';
 import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
@@ -39,6 +38,7 @@ import { useBoardPlay } from '../../games/shared/use_board_play';
 import { solitaireModeKey } from '../../games/shared/play_codes';
 import type { Mode } from '../../games/solitaire/engine';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const SOLITAIRE_TITLE = '혼자 카드놀이'; // [창작] 팀 결정 전
 const PAD = 12;

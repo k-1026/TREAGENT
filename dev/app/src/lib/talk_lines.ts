@@ -7,7 +7,7 @@ export type LineKey =
   | 'hello' | 'friends' | 'teamMade' | 'joined' | 'codeAsk' | 'joinedMe' | 'hostPicked' | 'teamChosen'
   | 'teamStart' | 'lobby' | 'notHost' | 'themeAgain' | 'who' | 'search' | 'found' | 'noMore' | 'none' | 'heading'
   | 'prep' | 'stamped' | 'later' | 'progress' | 'done' | 'cardBack' | 'aiRoute'
-  | 'startAsk' | 'startSet' | 'startFail' | 'startOther'
+  | 'startAsk' | 'startSet' | 'startFail' | 'startOther' | 'cardSay'
   | 'placeAsk' | 'placeDone' | 'offAsk' | 'offKeep' | 'wxAsk' | 'wxKeep' | 'closedAsk' | 'replanOk' | 'replanFail';
 
 export type LineVars = { theme?: string; companion?: string; name?: string; count?: number; place?: string; content?: string };
@@ -37,6 +37,8 @@ export const LINES: Record<LineKey, (v: LineVars) => readonly [string, string]> 
   progress: (v) => [`지금까지 이렇게 왔어요. ${v.content}`, `장부를 보니요, ${v.content}`],
   done: (v) => [`다 돌았어요! 오늘 도장 ${v.count}개를 모았어요. 완주 한 장을 만들어 뒀어요!`, `길을 끝까지 걸었어요! 도장은 ${v.count}개예요. 오늘 길을 카드 한 장에 담았어요!`],
   cardBack: () => ['카드 봤어요? 더 궁금한 거 있으면 물어봐 주세요!', '후훗, 오늘 한 장이 생겼네요. 더 이야기할까요?'],
+  // 2026-12-03 더함: 완주 카드 앞면 한마디 (trip_card_data.ts doneTrip)
+  cardSay: (v) => ['오늘 길, 끝까지 같이 걸어서 좋았어요!', `도장 ${v.count}개, 오늘도 차곡차곡 모았어요!`],
   // v2에서 더함: 지휘자(코스 도구)가 길 하나를 짜 왔을 때
   aiRoute: () => ['말한 대로 길 하나를 짜 봤어요! 이 길은 어때요?', '이야기 듣고 길을 하나 골라 왔어요. 볼래요?'],
   // v2에서 더함: 시작 위치를 대화로 고르기

@@ -76,7 +76,8 @@ export function RankShare(props: Props) {
     setBusy(true);
     setMsg(null);
     const r = await shareCardImage(cardRef, { base: `game_rank_${game}`, title: '내 순위 공유' });
-    if (r === 'unsupported' || r === 'failed') {
+    if (r === 'copied') setMsg('순위 카드 이미지를 복사했어요. 붙여 넣어 보내 주세요.');
+    else if (r === 'unsupported' || r === 'failed') {
       const t = await shareTextFallback(shareText(props));
       if (t === 'copied') setMsg('공유창을 열 수 없어서 순위 글을 복사했어요. 붙여 넣어 보내 주세요.');
       else if (t === 'failed') setMsg('공유하지 못했어요. 잠시 뒤 다시 해 주세요.');
