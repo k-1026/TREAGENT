@@ -12,6 +12,7 @@
  */
 import { ReactNode } from 'react';
 import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import type { Edge } from 'react-native-safe-area-context';
 import { COLOR } from '../lib/theme';
 
 // 개발용: 웹 주소에 ?fluid=1 을 붙이면 웹도 앱처럼 폭 상한 없이 펼친다 (폴더블·태블릿 화면을 웹 미리 보기로 확인할 때)
@@ -22,6 +23,10 @@ const WEB_MAX_WIDTH = 430;
 // 화면 폭 상한. 웹은 430, 앱은 사실상 없음 (Math.min(화면 폭, APP_MAX_WIDTH)이 화면 폭이 된다)
 export const APP_MAX_WIDTH = IS_WEB ? WEB_MAX_WIDTH : 100000;
 export const CONTENT_MAX_WIDTH = APP_MAX_WIDTH;
+
+// SafeAreaView(react-native-safe-area-context)에 줄 가장자리: 위쪽 상태 표시줄만 피한다.
+// 예전 RN 기본 SafeAreaView와 같게 아이폰에서만 위를 띄운다. 아래(네비게이션 바)는 _layout.tsx가 모든 화면에 둔다 (2026-12-04)
+export const TOP_EDGE: Edge[] = Platform.OS === 'ios' ? ['top'] : [];
 
 // 내용 영역: 웹은 앱 폭을 넘지 않고 가운데에 둔다. 앱은 화면 폭을 그대로 채운다
 export const CONTENT: ViewStyle = IS_WEB ? { width: '100%', maxWidth: WEB_MAX_WIDTH, alignSelf: 'center' } : { width: '100%' };

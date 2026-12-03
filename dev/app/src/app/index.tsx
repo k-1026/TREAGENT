@@ -101,7 +101,9 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width: winWidth, height: winHeight } = useWindowDimensions();
   const sceneW = Math.min(winWidth, APP_MAX_WIDTH);
-  const sceneH = winHeight;
+  // 실제로 차지한 높이 (안드로이드는 창 높이에 네비게이션 바 자리가 빠져 있어서, 재지 않으면 아래에 바탕색 띠가 보인다)
+  const [rootH, setRootH] = useState(0);
+  const sceneH = Math.max(rootH, winHeight);
   const k = sceneW / 390; // 목업 좌표 → 화면 좌표 배율
   const top = insets.top + 10;
 
@@ -264,7 +266,7 @@ export default function HomeScreen() {
   ];
 
   return (
-    <View style={styles.safe}>
+    <View style={styles.safe} onLayout={(e) => setRootH(e.nativeEvent.layout.height)}>
       {/* 방 그림 위 글자(배지·말풍선·라벨)는 그림 좌표에 맞춰 놓여 있어 글자 크기 설정을 따르지 않는다 */}
       <FontScaleCap max={1}>
       <View style={[styles.scene, { width: sceneW, height: sceneH }]}>

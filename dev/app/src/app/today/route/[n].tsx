@@ -1,12 +1,13 @@
 // 코스 브리핑 (주소: /today/route/0~2) — 목업 "코스 브리핑". 고른 길을 하랑이가 짧게 소개한다.
 import { router, useLocalSearchParams } from 'expo-router';
-import { Image, Pressable, SafeAreaView, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../../components/app_text';
 import { Tag } from '../../../components/chip';
 import { MODE_LABEL, TYPE_LABEL } from '../../../lib/labels';
 import { COLOR, pxBox } from '../../../lib/theme';
 import { useToday } from '../../../lib/today_context';
-import { CONTENT } from '../../../components/phone_column';
+import { CONTENT, TOP_EDGE } from '../../../components/phone_column';
 
 const HARANGI = require('../../../../assets/harangi_expressions.webp');
 const STAMP = require('../../../../assets/stamp_nungeum.webp');
@@ -20,7 +21,7 @@ export default function RouteBriefScreen() {
 
   if (!route) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: COLOR.cream, padding: 20, gap: 12 }}>
+      <SafeAreaView edges={TOP_EDGE} style={{ flex: 1, backgroundColor: COLOR.cream, padding: 20, gap: 12 }}>
         <Text style={{ color: COLOR.ink }}>길을 찾을 수 없어요.</Text>
         <Pressable onPress={() => router.replace('/today')}>
           <Text style={{ color: COLOR.red, fontWeight: '700' }}>오늘의 길 받으러 가기</Text>
@@ -36,7 +37,7 @@ export default function RouteBriefScreen() {
   const line = route.briefing?.text ?? route.reason;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: COLOR.cream }}>
+    <SafeAreaView edges={TOP_EDGE} style={{ flex: 1, backgroundColor: COLOR.cream }}>
       <ScrollView contentContainerStyle={[{ padding: 16, gap: 14 }, CONTENT]}>
         <View style={{ paddingHorizontal: 8, gap: 4 }}>
           <Text style={{ fontSize: 13, color: COLOR.muted, fontWeight: '700' }}>하랑이가 알려 줄게요</Text>

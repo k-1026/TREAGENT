@@ -7,6 +7,7 @@
  */
 import { router } from 'expo-router';
 import { Image, ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './app_text';
 import { COLOR } from '../lib/theme';
 
@@ -22,8 +23,10 @@ const TABS: { key: TabKey; label: string; icon: ImageSourcePropType; go: () => v
 ];
 
 export function BottomTab({ current }: { current: TabKey }) {
+  // 폰 네비게이션 바가 있으면 그만큼 탭을 올리고, 종이색 바탕은 바 뒤까지 잇는다 (2026-12-04)
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { height: BOTTOM_TAB_H + insets.bottom, paddingBottom: insets.bottom }]}>
       {TABS.map((t) => {
         const on = t.key === current;
         const color = on ? COLOR.ink : COLOR.muted;

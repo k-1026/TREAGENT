@@ -147,7 +147,10 @@ export function FirstMeetTutorial({
   // 폰 화면 크기: 앱 폭(최대 430)과 창 높이. 웹에서도 PhoneColumn과 같은 칸이 된다 (onLayout은 웹에서 창 폭을 돌려줘서 쓰지 않는다)
   const win = useWindowDimensions();
   const W = Math.min(win.width, APP_MAX_WIDTH);
-  const H = win.height;
+  // 높이는 실제로 차지한 높이와 창 높이 중 큰 값 (안드로이드는 창 높이에 네비게이션 바 자리가 빠져 있어서,
+  // 창 높이만 쓰면 배경이 바 위에서 끝나고 아래에 검은 띠가 보인다. 2026-12-04)
+  const [rootH, setRootH] = useState(0);
+  const H = Math.max(rootH, win.height);
 
   // 처음 상태는 첫 장면의 첫 줄 (능금이 굴러 들어오기 전: 하랑이는 아직 없다)
   const [si, setSi] = useState(0);
@@ -724,7 +727,7 @@ export function FirstMeetTutorial({
           ];
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={(e) => setRootH(e.nativeEvent.layout.height)}>
       {isHome ? (
         <Image
           source={BG_HOME}
