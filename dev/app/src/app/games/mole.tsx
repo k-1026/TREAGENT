@@ -34,6 +34,7 @@ import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
+import { GAME_TEXT } from '../../games/shared/game_text';
 
 const TITLE = '하랑이 숨바꼭질'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
@@ -147,7 +148,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: 6, alignItems: 'stretch', height: STATS_H - 12, paddingHorizontal: 12, alignSelf: 'stretch' },
   talk: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6 },
   face: { width: 34, height: 34, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
-  line: { flex: 1, fontSize: 12, fontWeight: '700', color: COLOR.ink },
+  line: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink, flex: 1 },
   pause: { width: 44, alignItems: 'center', justifyContent: 'center' },
   pauseText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   boardWrap: { borderRadius: 6 },

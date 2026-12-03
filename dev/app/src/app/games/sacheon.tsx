@@ -34,6 +34,7 @@ import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
+import { GAME_TEXT } from '../../games/shared/game_text';
 
 const SACHEON_TITLE = '대프리카 사천성'; // [창작] 팀 결정 전
 const HEAD_H = 100; // ScreenHead 높이
@@ -174,10 +175,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, padding: PAD, alignItems: 'center' },
   bodyCenter: { justifyContent: 'center' }, // 단계 고르기 상자를 화면 세로 가운데에
   panel: { width: '100%', maxWidth: 360, padding: 22, gap: 14, alignItems: 'stretch' },
-  panelTitle: { fontSize: 20, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  panelSub: { fontSize: 14, lineHeight: 20, color: COLOR.muted, textAlign: 'center' },
+  panelTitle: { ...GAME_TEXT.title, textAlign: 'center' },
+  panelSub: { ...GAME_TEXT.body, textAlign: 'center' },
   btn: { paddingVertical: 12, alignItems: 'center' },
-  btnText: { fontSize: 15, fontWeight: '700', color: COLOR.paper },
+  btnText: { ...GAME_TEXT.button, color: COLOR.paper },
   sizeRow: { flexDirection: 'row', gap: 12 },
   sizeBox: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },

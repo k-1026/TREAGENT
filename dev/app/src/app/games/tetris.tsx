@@ -33,6 +33,7 @@ import { useBoardPlay } from '../../games/shared/use_board_play';
 import { localSeed } from '../../games/shared/seeded_rand';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
+import { GAME_TEXT } from '../../games/shared/game_text';
 
 const HEAD_H = 100; // ScreenHead 높이
 const STATS_H = 64;
@@ -166,7 +167,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', justifyContent: 'space-evenly', paddingVertical: 8 },
   stats: { flexDirection: 'row', gap: 6, alignItems: 'stretch', height: STATS_H - 12 },
   next: { width: 70, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  nextLabel: { fontSize: 11, color: COLOR.muted },
+  nextLabel: { ...GAME_TEXT.small },
   pause: { width: 44, alignItems: 'center', justifyContent: 'center' },
   pop: { position: 'absolute', left: 0, right: 0, top: '26%', alignItems: 'center' },
   // 말풍선: 앱 공통 도트 상자처럼 진한 테두리 + 크림색 바탕
