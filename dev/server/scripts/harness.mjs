@@ -4,6 +4,7 @@
 // 사용 (dev/server에서, 서버를 먼저 켠다: node --env-file=.env.e2e src/index.js):
 //   node --env-file=.env.e2e scripts/harness.mjs --base http://127.0.0.1:3010
 //   선택: --sets 1 (E2E 세트 수)  --only unit,db_tables  --skip e2e  --out harness_results  --label 이름
+//   --upload: 끝난 뒤 결과 요약을 공유 DB(check_results)에 올린다. 배포된 관리자 화면에서 보인다. CHECK_RESULTS_DATABASE_URL이 필요하다.
 //   ralph-loop로 반복할 때 (Claude Code에서, 저장소 맨 위 폴더 기준):
 //     /ralph-loop:ralph-loop "dev/server에서 하네스를 돌리고, 실패한 점검이 있으면 원인을 고친 뒤 다시 돌린다. 모두 통과하면 <promise>HARNESS GREEN</promise>을 출력한다." --completion-promise "HARNESS GREEN" --max-iterations 5
 //     관리자 화면은 반복 상태를 .claude/ralph-loop.local.md에서 읽는다 (RALPH_STATE_FILE로 바꿀 수 있다).
@@ -21,6 +22,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { HARNESS_CHECKS } from '../src/admin/harness_stats.js';
+import { harnessRow, uploadCheckResults } from '../src/admin/check_results.js';
 
 const { values: args } = parseArgs({
   options: {
@@ -30,6 +32,7 @@ const { values: args } = parseArgs({
     skip: { type: 'string', default: '' },
     out: { type: 'string', default: process.env.HARNESS_RESULTS_DIR || 'harness_results' },
     label: { type: 'string', default: '' },
+    upload: { type: 'boolean', default: false },
   },
 });
 
@@ -238,7 +241,7 @@ async function checkE2e() {
   const dir = resolve(SERVER_DIR, process.env.E2E_RESULTS_DIR || 'e2e_results');
   await mkdir(dir, { recursive: true });
   const before = new Set(await readdir(dir));
-  const r = await run(process.execPath, ['scripts/e2e_full_flow.mjs', '--base', args.base, '--sets', String(Math.max(1, Number(args.sets) || 1)), '--label', 'harness', '--out', dir], {
+  const r = await run(process.execPath, ['scripts/e2e_full_flow.mjs', '--base', args.base, '--sets', String(Math.max(1, Number(args.sets) || 1)), '--label', 'harness', '--out', dir, ...(args.upload ? ['--upload'] : [])], {
     cwd: SERVER_DIR,
     timeoutMs: 30 * 60_000,
   });
@@ -347,6 +350,14 @@ async function main() {
   console.log(`\n결과: ${tried.filter((c) => c.result === 'pass').length}/${tried.length} 통과${checks.length > tried.length ? ` (건너뜀 ${checks.length - tried.length})` : ''}`);
   console.log(allPass ? '전체 통과' : '실패한 점검이 있습니다. 관리자 화면 하네스 탭에서 이유를 확인합니다.');
   console.log(`관리자 화면: ${args.base}/admin/#/harness`);
+  if (args.upload) {
+    try {
+      const { added, skipped } = await uploadCheckResults(process.env.CHECK_RESULTS_DATABASE_URL, [harnessRow(record)]);
+      console.log(`공유 DB에 결과 요약을 올렸습니다 (추가 ${added}${skipped ? `, 이미 있음 ${skipped}` : ''}).`);
+    } catch (e) {
+      console.log(`결과 요약 업로드 실패: ${e?.message ?? e?.code ?? 'ERROR'} (로컬 기록은 남아 있습니다)`);
+    }
+  }
   process.exit(allPass ? 0 : 1);
 }
 

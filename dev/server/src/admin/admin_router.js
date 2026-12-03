@@ -7,6 +7,7 @@ import { checkConsistency } from './run_reader.js';
 import { computeStats, parseRange, sinceOf } from './stats.js';
 import { computeE2eStats, readE2eLive, readE2eSets } from './e2e_stats.js';
 import { readHarnessLive, readHarnessRuns, readRalphState, summarizeHarness } from './harness_stats.js';
+import { mergeByKey } from './check_results.js';
 import { describeUsers, restoreUsersFromRuns, DEMO_PREFIX } from './user_status.js';
 import { sameOriginOnly } from './admin_guard.js';
 import { sessionCookie, clearedCookie } from './admin_session.js';
@@ -30,7 +31,7 @@ const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이�
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
-export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, e2eDir = null, harnessDir = null, ralphStateFile = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
+export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, storeKind, limits, presence, presenceConfig, ai = {}, placeStatus = null, ruleStatus = null, e2eDir = null, harnessDir = null, ralphStateFile = null, checkReader = null, delayMs = DEMO_DELAY_MS, now = Date.now, toolcallEval = readRounds, agentEval = readLive, agentEvalSummary = readSummary }) {
   const router = express.Router();
   const active = new Map(); // runId → run (아직 안 끝난 시나리오)
   let demoSeq = 0;
@@ -241,22 +242,30 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
 
   // 전체 흐름 점검(E2E): scripts/e2e_full_flow.mjs가 e2eDir에 남긴 jsonl을 읽어 단계별 통과·막힘·시간을 낸다.
   //   단계 시간대에 시작한 에이전트 실행 기록을 이어 붙여, 어느 노드에서 왜 실패했는지 함께 보여 준다.
+  //   공유 DB(check_results)에 올라간 세트도 합친다 (배포 서버에는 결과 파일이 없으므로 DB가 유일한 출처다).
   router.get('/api/e2e', async (req, res) => {
-    const { sets, badLines, files } = await readE2eSets(e2eDir);
+    const fromFiles = await readE2eSets(e2eDir);
+    const dbSets = checkReader ? await checkReader.e2eSets().catch(() => []) : [];
+    const sets = mergeByKey(fromFiles.sets, dbSets, (s) => `${s.runId}#${s.setNo}`).sort((a, b) => String(a.startedAt).localeCompare(String(b.startedAt))).slice(-500);
+    const { badLines, files } = fromFiles;
     const since = sets[0]?.startedAt ?? null;
     const runs = since ? await reader.listForStats({ since, limit: 1000 }) : [];
-    res.json({ dir: e2eDir ? 'set' : null, files, badLines, live: await readE2eLive(e2eDir, { now: now() }), ...computeE2eStats(sets, { runs }) });
+    res.json({ dir: e2eDir ? 'set' : null, files, badLines, db: Boolean(checkReader), dbSets: sets.filter((s) => s.source === 'db').length, live: await readE2eLive(e2eDir, { now: now() }), ...computeE2eStats(sets, { runs }) });
   });
 
   // 하네스(전체 점검): scripts/harness.mjs가 harnessDir에 남긴 실행 기록과 ralph-loop 상태 파일을 읽는다 (읽기만).
   router.get('/api/harness', async (req, res) => {
-    const { runs, bad } = await readHarnessRuns(harnessDir);
+    const fromFiles = await readHarnessRuns(harnessDir);
+    const dbRuns = checkReader ? await checkReader.harnessRuns().catch(() => []) : [];
+    const runs = mergeByKey(fromFiles.runs, dbRuns, (r) => r.runId).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt))).slice(0, 30);
+    const bad = fromFiles.bad;
     res.json({
       dir: harnessDir ? 'set' : null,
+      db: Boolean(checkReader), // 공유 DB의 점검 결과 요약도 읽는지
       badFiles: bad,
       live: await readHarnessLive(harnessDir, { now: now() }),
       ralph: await readRalphState(ralphStateFile),
-      runs: runs.map((r) => ({ runId: r.runId, label: r.label ?? null, startedAt: r.startedAt, endedAt: r.endedAt, ms: r.ms, allPass: Boolean(r.allPass), checks: r.checks })),
+      runs: runs.map((r) => ({ runId: r.runId, label: r.label ?? null, source: r.source ?? 'file', startedAt: r.startedAt, endedAt: r.endedAt, ms: r.ms, allPass: Boolean(r.allPass), checks: r.checks })),
       ...summarizeHarness(runs),
     });
   });

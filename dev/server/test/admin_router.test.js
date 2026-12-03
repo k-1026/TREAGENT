@@ -16,12 +16,12 @@ import { createPresence } from '../src/admin/presence.js';
 const LIMITS = { maxLlmCalls: 8, deadlineMs: 5000, llmTimeoutMs: 30, maxLoopAttempts: 2, dailyMax: 30 };
 const PRESENCE_CFG = { windowMs: 60_000, recentMs: 600_000, maxUsers: 50 };
 
-async function start({ auth = createAdminAuth({}), guard = createAdminGuard({ auth, devOpen: true }), delayMs = 0, innerStore, e2eDir = null, harnessDir = null, ralphStateFile = null, presence = createPresence({ secret: 'test-secret', config: PRESENCE_CFG }) } = {}) {
+async function start({ auth = createAdminAuth({}), guard = createAdminGuard({ auth, devOpen: true }), delayMs = 0, innerStore, e2eDir = null, harnessDir = null, ralphStateFile = null, checkReader = null, presence = createPresence({ secret: 'test-secret', config: PRESENCE_CFG }) } = {}) {
   const inner = innerStore ?? createMemoryRunStore();
   const loggedStore = createLoggedStore(inner);
   const recorder = createRecorder({ store: loggedStore });
   const app = express();
-  app.use('/admin', createAdminRouter({ guard, auth, reader: createMemoryRunReader(inner), recorder, loggedStore, storeKind: 'memory', limits: LIMITS, presence, presenceConfig: PRESENCE_CFG, delayMs, e2eDir, harnessDir, ralphStateFile }));
+  app.use('/admin', createAdminRouter({ guard, auth, reader: createMemoryRunReader(inner), recorder, loggedStore, storeKind: 'memory', limits: LIMITS, presence, presenceConfig: PRESENCE_CFG, delayMs, e2eDir, harnessDir, ralphStateFile, checkReader }));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/admin`;
@@ -434,5 +434,30 @@ test('하네스: /api/harness는 실행 기록과 ralph-loop 상태를 돌려준
     assert.deepEqual([r.body.total, r.body.ralph, r.body.live], [0, null, null]);
   } finally {
     await empty.close();
+  }
+});
+
+test('점검 결과 공유 DB: 결과 파일이 없는 배포 서버에서도 DB에 올라온 하네스·E2E 결과가 보인다', async () => {
+  const at = new Date().toISOString();
+  const checkReader = {
+    harnessRuns: async () => [{ runId: 'db-run', label: null, startedAt: at, endedAt: at, ms: 5, allPass: true, checks: [{ id: 'unit', result: 'pass', ms: 5 }], source: 'db' }],
+    e2eSets: async () => [{ runId: 'db-e2e', model: 'm', setNo: 1, startedAt: at, ms: 10, fullPass: true, steps: [{ step: 'signup', result: 'pass', startedAt: at, endedAt: at, ms: 10, calls: [] }], source: 'db' }],
+  };
+  const s = await start({ checkReader });
+  try {
+    const hn = await s.get('/api/harness');
+    assert.deepEqual([hn.body.db, hn.body.runs.map((r) => [r.runId, r.source])], [true, [['db-run', 'db']]]);
+    const e = await s.get('/api/e2e');
+    assert.deepEqual([e.body.totals.sets, e.body.dbSets], [1, 1]);
+  } finally {
+    await s.close();
+  }
+  // DB 읽기가 실패해도(표가 아직 없음 등) 화면은 빈 결과로 열린다
+  const broken = await start({ checkReader: { harnessRuns: async () => { throw new Error('relation does not exist'); }, e2eSets: async () => { throw new Error('x'); } } });
+  try {
+    assert.equal((await broken.get('/api/harness')).status, 200);
+    assert.equal((await broken.get('/api/e2e')).body.totals.sets, 0);
+  } finally {
+    await broken.close();
   }
 });

@@ -4,6 +4,7 @@
 // 사용 (dev/server에서):
 //   node --env-file=.env scripts/e2e_full_flow.mjs --base http://localhost:3000 --sets 10
 //   선택: --label lite  --out e2e_results  --photo 사진.jpg  --timeout 90000
+//   --upload: 끝난 뒤 세트 결과를 공유 DB(check_results)에 올린다. 배포된 관리자 화면에서 보인다. CHECK_RESULTS_DATABASE_URL이 필요하다.
 //   사진이 없으면 포즈 촬영 미션은 시뮬레이션 사진(sim)으로 낸다. 서버를 MISSION_SIM_ALLOWED=1로 켜야 AI 판정 없이 통과한다.
 //
 // 지키는 것
@@ -16,12 +17,14 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { E2E_STEPS } from '../src/admin/e2e_stats.js';
+import { e2eRow, uploadCheckResults } from '../src/admin/check_results.js';
 
 const { values: args } = parseArgs({
   options: {
     base: { type: 'string', default: 'http://localhost:3000' },
     sets: { type: 'string', default: '10' },
     label: { type: 'string', default: '' },
+    upload: { type: 'boolean', default: false },
     out: { type: 'string', default: process.env.E2E_RESULTS_DIR || 'e2e_results' },
     photo: { type: 'string', default: process.env.E2E_PHOTO_PATH || '' },
     timeout: { type: 'string', default: '90000' },
@@ -379,6 +382,7 @@ async function main() {
   console.log(`모델 ${model} · ${SETS}세트 · 키 ${keys?.length ?? '?'}짝 → ${file}`);
   if (!fixtures.photo) console.log('사진 파일이 없어서 포즈 촬영 미션은 시뮬레이션 사진(sim)으로 냅니다 (서버 MISSION_SIM_ALLOWED=1 필요).');
 
+  const done = []; // --upload 때 공유 DB에 올릴 세트들
   for (let setNo = 1; setNo <= SETS; setNo += 1) {
     console.log(`세트 ${setNo}/${SETS}`);
     const startedAt = new Date().toISOString();
@@ -388,11 +392,20 @@ async function main() {
     const steps = await runSet(setNo, fixtures);
     const row = { runId, label: args.label || null, model, base: args.base, setNo, startedAt, endedAt: new Date().toISOString(), ms: Math.round(performance.now() - t0), fullPass: steps.every((s) => s.result === 'pass'), note: keyStatusNote, steps };
     await appendFile(file, `${JSON.stringify(row)}\n`);
+    done.push(row);
   }
   live.done = true;
   live.current = null;
   await writeLive();
   if (keyStatusNote) console.log(keyStatusNote);
+  if (args.upload) {
+    try {
+      const { added, skipped } = await uploadCheckResults(process.env.CHECK_RESULTS_DATABASE_URL, done.map(e2eRow));
+      console.log(`공유 DB에 세트 결과를 올렸습니다 (추가 ${added}${skipped ? `, 이미 있음 ${skipped}` : ''}).`);
+    } catch (e) {
+      console.log(`세트 결과 업로드 실패: ${e?.message ?? e?.code ?? 'ERROR'} (로컬 기록은 남아 있습니다)`);
+    }
+  }
   console.log(`끝. 관리자 화면 ${args.base}/admin/#/e2e 에서 확인합니다.`);
 }
 
