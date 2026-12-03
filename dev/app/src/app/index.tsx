@@ -47,6 +47,7 @@ import { ROOM_ENGINE_LABEL, setRoomEngine, useRoomEngine, type RoomEngine } from
 import { COLOR, pxBox } from '../lib/theme';
 import { getRoom, saveRoom } from '../lib/server_api';
 import { useHomeWeather } from '../lib/use_home_weather';
+import { useRoomSkyPref, type RoomSkyPref } from '../lib/room_sky_pref';
 import { useToday } from '../lib/today_context';
 import { ROOM_LOCKED, ROOM_MAX_ITEMS, type RoomAnchors, type RoomEditAction, type RoomEvent, type RoomItem, type RoomItemKind, type RoomWeather } from '../room3d/protocol';
 
@@ -132,9 +133,13 @@ export default function HomeScreen() {
       alive = false;
     };
   }, []);
+  // 방 바깥 연출: 자동(날씨·시간) 또는 꾸미기에서 직접 고른 값 (이 기기에만 저장)
+  const [skyPref, setSkyPref] = useRoomSkyPref();
+  const skyBefore = useRef<RoomSkyPref>('auto'); // 꾸미기를 시작할 때 값 (되돌리기용)
   const edit = (action: RoomEditAction) => {
     setEditAction((p) => ({ n: (p?.n ?? 0) + 1, action }));
     setEditNote(null);
+    if (action === 'cancel') setSkyPref(skyBefore.current); // 바깥 연출도 꾸미기 전으로
     if (action === 'cancel' || action === 'done') {
       setEditing(false);
       setPicked(null);
@@ -274,7 +279,7 @@ export default function HomeScreen() {
           <Room3D
             width={sceneW}
             height={sceneH}
-            weather={roomWeather(s.room, hw.hour)}
+            weather={skyPref === 'auto' ? roomWeather(s.room, hw.hour) : skyPref}
             doorReady={ready}
             departing={depart === 'going'}
             controlsHidden={depart !== 'idle' || editing}
@@ -379,7 +384,12 @@ export default function HomeScreen() {
 
         {/* 꾸미기 (왼쪽 아래). 나가지 않기·여행 지도 보기가 있을 때는 숨긴다 */}
         {use3D && !editing && !ready && !nextShown && depart === 'idle' ? (
-          <Pressable onPress={() => setEditing(true)} accessibilityLabel="방 꾸미기" style={[styles.mark, styles.bottomBtn, { bottom: bottomGap }]}>
+          <Pressable
+            onPress={() => {
+              skyBefore.current = skyPref;
+              setEditing(true);
+            }}
+            accessibilityLabel="방 꾸미기" style={[styles.mark, styles.bottomBtn, { bottom: bottomGap }]}>
             <Text style={[styles.markText, { fontSize: 15 }]}>꾸미기</Text>
           </Pressable>
         ) : null}
@@ -407,6 +417,8 @@ export default function HomeScreen() {
             onAdd={(kind) => edit(`add:${kind}`)}
             onCancel={() => edit('cancel')}
             onDone={() => edit('done')}
+            sky={skyPref}
+            onSky={setSkyPref}
           />
         ) : null}
 
