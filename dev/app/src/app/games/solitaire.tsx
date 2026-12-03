@@ -38,6 +38,7 @@ import { useBoardPlay } from '../../games/shared/use_board_play';
 import { solitaireModeKey } from '../../games/shared/play_codes';
 import type { Mode } from '../../games/solitaire/engine';
 import { COLOR, pxBox } from '../../lib/theme';
+import { useNavSpace } from '../../games/shared/nav_space';
 
 const SOLITAIRE_TITLE = '혼자 카드놀이'; // [창작] 팀 결정 전
 const PAD = 12;
