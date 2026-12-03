@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TREAGENT 설계서</title>
+<meta name="description" content="TREAGENT 시스템 아키텍처·화면·DB·API 설계서를 피그마처럼 페이지와 레이어로 넘겨 보는 캔버스">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* 레이아웃: 피그마 편집기 모양. 위 막대(파일 이름·확대) / 왼쪽 패널(페이지·레이어) / 가운데 캔버스(프레임) / 오른쪽 패널(선택한 레이어 정보).
+   캔버스 안 프레임은 종이라서 화면 테마와 상관없이 늘 밝은 색이다. 패널과 캔버스 바탕만 테마를 따른다. */
+:root{
+  --ui:#ffffff; --ui2:#f5f5f5; --uiLine:#e5e5e5; --uiText:#1e1e1e; --uiMuted:#757575; --sel:#0d99ff; --selSoft:#e5f4ff;
+  --canvas:#e9e6e1; --frameLabel:#6b6b6b;
+  /* 프레임 안 (항상 밝음) */
+  --pBg:#ffffff; --pInk:#1d2939; --pMuted:#667085; --pLine:#e4e7ec; --pRed:#d03a2f; --pCream:#f2f4f7;
+  --appF:#eaf1fb; --appS:#2f6fd6; --appT:#123a7a; --srvF:#e7f4f1; --srvS:#1f8a7a; --srvT:#0d4d44;
+  --dbF:#eef0f3; --dbS:#5b6675; --dbT:#2a313b; --extF:#fff4e5; --extS:#d98a1c; --extT:#6b4208;
+  --aiF:#f1edfb; --aiS:#6a4fc9; --aiT:#34237a; --perF:#f5f5f5; --perS:#8a8a8a; --perT:#333333;
+  --zone:#c9d0da; --arrow:#475467;
+  --get:#2e7d4f; --post:#b4561c; --put:#3456a8;
+  --f-body:"Noto Sans KR",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --ui:#2c2c2c; --ui2:#383838; --uiLine:#444; --uiText:#f0f0f0; --uiMuted:#a8a8a8; --sel:#0d99ff; --selSoft:#18324a;
+  --canvas:#1e1e1e; --frameLabel:#a8a8a8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ui:#2c2c2c; --ui2:#383838; --uiLine:#444; --uiText:#f0f0f0; --uiMuted:#a8a8a8; --sel:#0d99ff; --selSoft:#18324a;
+  --canvas:#1e1e1e; --frameLabel:#a8a8a8; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--canvas);color:var(--uiText);font-family:var(--f-body);font-size:12px;overflow:hidden}
+.app{height:100%;display:grid;grid-template-rows:44px 1fr;grid-template-columns:248px 1fr 260px;grid-template-areas:"top top top" "left canvas right"}
+.top{grid-area:top;background:var(--ui);border-bottom:1px solid var(--uiLine);display:flex;align-items:center;gap:10px;padding-block:0;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));min-width:0}
+.top .logo{width:22px;height:22px;border-radius:5px;background:var(--pRed);display:grid;place-items:center;color:#fff;font-weight:900;font-size:12px;flex:none}
+.top .file{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.top .file span{color:var(--uiMuted);font-weight:400}
+.top .sp{flex:1}
+.zoom{display:flex;align-items:center;gap:2px;flex:none}
+.zoom button,.iconbtn{font:inherit;background:transparent;color:var(--uiText);border:1px solid transparent;border-radius:5px;height:28px;min-width:28px;padding:0 8px;cursor:pointer}
+.zoom button:hover,.iconbtn:hover{background:var(--ui2)}
+.zoom button:focus-visible,.iconbtn:focus-visible,.lay:focus-visible,.pg:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+.zoom .pct{min-width:54px;font-variant-numeric:tabular-nums}
+.left{grid-area:left;background:var(--ui);border-right:1px solid var(--uiLine);overflow:auto;display:flex;flex-direction:column}
+.right{grid-area:right;background:var(--ui);border-left:1px solid var(--uiLine);overflow:auto;padding:12px 14px;display:grid;align-content:start;gap:12px}
+.sec{padding:10px 8px 6px;display:grid;gap:2px}
+.sec h3{margin:0 6px 6px;font-size:11px;font-weight:700;color:var(--uiText)}
+.sec+.sec{border-top:1px solid var(--uiLine)}
+.pg,.lay{font:inherit;color:var(--uiText);background:transparent;border:0;text-align:left;width:100%;padding:5px 8px;border-radius:5px;cursor:pointer;display:flex;gap:7px;align-items:center;min-width:0}
+.pg:hover,.lay:hover{background:var(--ui2)}
+.pg[aria-current="true"]{font-weight:700;background:var(--ui2)}
+.pg .n{color:var(--uiMuted);font-family:var(--f-mono);font-size:11px;width:14px}
+.lay{padding-block:4px}
+.lay .ic{width:14px;flex:none;color:var(--uiMuted);font-family:var(--f-mono);font-size:11px;text-align:center}
+.lay .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lay.child{padding-left:30px;color:var(--uiMuted)}
+.lay.sel{background:var(--selSoft);color:var(--uiText)}
+.lay.frame{font-weight:600}
+.right h4{margin:0;font-size:11px;font-weight:700}
+.right .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:12px}
+.right .kv span:nth-child(odd){color:var(--uiMuted)}
+.right p{margin:0;line-height:1.55;color:var(--uiText)}
+.right code{font-family:var(--f-mono);font-size:11px;word-break:break-all}
+.right .src{display:grid;gap:3px}
+.right .tip{color:var(--uiMuted);font-size:11.5px;line-height:1.5}
+.canvas{grid-area:canvas;position:relative;overflow:hidden;cursor:grab;touch-action:none;background:var(--canvas) radial-gradient(circle,rgba(127,127,127,.25) 1px,transparent 1.2px) 0 0/22px 22px}
+.canvas.drag{cursor:grabbing}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;gap:140px;align-items:flex-start;padding:120px}
+.frame{position:relative;flex:none}
+.frame>.flabel{position:absolute;left:0;top:-26px;font-size:15px;color:var(--frameLabel);white-space:nowrap;font-weight:500}
+.frame>.flabel b{color:var(--uiText)}
+.paper{background:var(--pBg);color:var(--pInk);box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.06);font-size:14px;line-height:1.5}
+.frame.sel>.paper{box-shadow:0 0 0 2px var(--sel)}
+.hl{outline:3px solid var(--sel)!important;outline-offset:4px;border-radius:6px}
+.pad{padding:36px 40px 40px}
+.fh{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:2px solid var(--pInk);padding-bottom:12px;margin-bottom:22px}
+.fh h2{margin:0;font-size:26px;font-weight:900;letter-spacing:-.01em}
+.fh .meta{font-size:12px;color:var(--pMuted);text-align:right;font-family:var(--f-mono)}
+.fnote{font-size:13px;color:var(--pMuted);margin:14px 0 0}
+.mono{font-family:var(--f-mono)}
+/* 블록도 */
+svg.bd{display:block;font-family:var(--f-body)}
+svg.bd .zone{fill:#f8f9fb;stroke:var(--zone);stroke-width:1.2}
+svg.bd .zt{font-size:14px;font-weight:700;fill:#344054}
+svg.bd .t{font-size:15px;font-weight:700;text-anchor:middle}
+svg.bd .s{font-size:12.5px;text-anchor:middle}
+svg.bd .ar{fill:none;stroke:var(--arrow);stroke-width:1.6}
+svg.bd .al{font-size:12px;fill:var(--pMuted)}
+svg.bd g rect,svg.bd g polygon{stroke-width:1.5}
+svg.bd .app rect,svg.bd .app polygon{fill:var(--appF);stroke:var(--appS)} svg.bd .app text{fill:var(--appT)}
+svg.bd .srv rect,svg.bd .srv polygon{fill:var(--srvF);stroke:var(--srvS)} svg.bd .srv text{fill:var(--srvT)}
+svg.bd .db rect,svg.bd .db polygon{fill:var(--dbF);stroke:var(--dbS)} svg.bd .db text{fill:var(--dbT)}
+svg.bd .ext rect,svg.bd .ext polygon{fill:var(--extF);stroke:var(--extS)} svg.bd .ext text{fill:var(--extT)}
+svg.bd .ai rect,svg.bd .ai polygon{fill:var(--aiF);stroke:var(--aiS)} svg.bd .ai text{fill:var(--aiT)}
+svg.bd .per rect,svg.bd .per polygon{fill:var(--perF);stroke:var(--perS)} svg.bd .per text{fill:var(--perT)}
+svg.bd .ink rect{fill:var(--pInk);stroke:var(--pInk)} svg.bd .ink text{fill:#fff}
+/* 표 */
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+table.t th{background:var(--pCream);text-align:left;font-weight:700;padding:8px 10px;border-bottom:1.5px solid var(--pInk);white-space:nowrap}
+table.t td{padding:8px 10px;border-bottom:1px solid var(--pLine);vertical-align:top}
+table.t td.m{font-family:var(--f-mono);font-size:12.5px}
+.mt{display:inline-block;font:700 11px var(--f-mono);padding:2px 7px;border-radius:4px;color:#fff;min-width:44px;text-align:center}
+.mt.GET{background:var(--get)}.mt.POST{background:var(--post)}.mt.PUT{background:var(--put)}.mt.SDK{background:var(--dbS)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid;margin:1px 2px 1px 0;white-space:nowrap}
+.tag.a{border-color:var(--aiS);background:var(--aiF);color:var(--aiT)}
+.tag.s{border-color:var(--srvS);background:var(--srvF);color:var(--srvT)}
+.tag.o{border-color:var(--dbS);background:var(--dbF);color:var(--dbT)}
+.tag.p{border-color:var(--perS);background:var(--perF);color:var(--perT)}
+/* ERD */
+.erd{position:relative}
+.erd svg.rel{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.ent{position:absolute;width:270px;background:var(--pBg);border:1.5px solid var(--pInk);border-radius:8px;overflow:hidden;font-size:12.5px}
+.ent.ghost{border-style:dashed;opacity:.85}
+.ent .eh{background:var(--pInk);color:#fff;padding:7px 10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ent.ghost .eh{background:var(--dbF);color:var(--dbT)}
+.ent .eh b{font-family:var(--f-mono);font-size:13px}
+.ent .eh span{font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .r{display:grid;grid-template-columns:1fr auto auto;gap:6px;padding:3px 10px;border-top:1px solid var(--pLine);align-items:center}
+.ent .r .c{font-family:var(--f-mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ent .r .y{font-family:var(--f-mono);font-size:11px;color:var(--pMuted)}
+.ent .r .k{font:700 10px var(--f-mono);padding:0 5px;border-radius:3px}
+.ent .r .k.PK{background:#fde7a6;color:#6b4a00}.ent .r .k.FK{background:var(--appF);color:var(--appT)}.ent .r .k.LR{background:var(--dbF);color:var(--dbT)}.ent .r .k.UQ{background:var(--srvF);color:var(--srvT)}
+.ent .more{padding:4px 10px;color:var(--pMuted);font-size:11.5px;border-top:1px solid var(--pLine)}
+.legendrow{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px;color:var(--pMuted);align-items:center;margin-top:16px}
+.legendrow i{display:inline-block;width:14px;height:14px;border-radius:3px;border:1.5px solid;vertical-align:-2px;margin-right:5px}
+.legendrow .ln{width:26px;height:0;border:0;border-top:2px solid var(--arrow);border-radius:0}
+.legendrow .ln.d{border-top-style:dashed}
+.domgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.dom{border:1.5px dashed var(--zone);border-radius:12px;padding:14px;display:grid;gap:8px;align-content:start}
+.dom h4{margin:0;font-size:15px}
+.dom .chips{display:flex;flex-wrap:wrap;gap:6px}
+.dom .chips span{font-family:var(--f-mono);font-size:12px;padding:3px 8px;border-radius:5px;background:var(--dbF);border:1px solid var(--dbS);color:var(--dbT)}
+.dom p{margin:0;font-size:12.5px;color:var(--pMuted)}
+.rules{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.rules li{border-left:4px solid var(--pRed);background:var(--pCream);padding:8px 12px;border-radius:0 6px 6px 0;font-size:13.5px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+/* 화면 흐름 보드 */
+.board{position:relative}
+.board svg.links{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.lane{position:absolute;border-radius:12px;border:1.5px dashed var(--zone)}
+.lane b{position:absolute;top:8px;left:14px;font-size:14px;font-weight:900}
+.scr{position:absolute;width:156px;display:grid;gap:4px}
+.scr .no{position:absolute;left:-11px;top:-11px;width:28px;height:28px;border-radius:50%;background:var(--pRed);color:#fff;font:700 13px var(--f-mono);display:grid;place-items:center;z-index:2;box-shadow:0 0 0 2px #fff}
+.phone{height:338px;border:2px solid var(--pInk);border-radius:16px;background:var(--pCream);overflow:hidden}
+.phone img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.phone.ph{display:grid;place-items:center;background:repeating-linear-gradient(135deg,var(--pCream) 0 10px,#fff 10px 20px)}
+.phone.ph span{font-size:12px;color:var(--pMuted);font-weight:700;background:#fff;border:1px dashed var(--zone);border-radius:6px;padding:8px;text-align:center}
+.scr.key .phone{box-shadow:0 0 0 3px var(--pRed)}
+.scr .nm{font-weight:900;font-size:14px;line-height:1.25;margin-top:2px}
+.scr .pt{font:500 11px var(--f-mono);color:var(--pMuted);word-break:break-all}
+.scr .ds{font-size:11.5px;color:var(--pMuted);line-height:1.35}
+.board.dim .scr{opacity:.25}.board.dim .scr.on{opacity:1}
+.board.dim path.e{opacity:.06}.board.dim path.e.on{opacity:1;stroke-width:2.6}
+/* 피그마형 화면 설계 보드: 기능마다 어두운 섹션 띠, 왼쪽 메모지, 안에 화면 프레임 */
+.uib{display:grid;gap:90px;padding:4px 0}
+.uirow{display:grid;gap:10px}
+.uitag{justify-self:start;background:#1d2939;color:#fff;font-weight:700;font-size:22px;padding:6px 16px;border-radius:8px;margin-left:236px}
+.uiwrap{display:flex;gap:30px;align-items:flex-start}
+.sticky{width:206px;flex:none;background:#fde9a8;color:#3b3220;padding:14px 14px 16px;font-size:13px;line-height:1.55;box-shadow:0 2px 6px rgba(0,0,0,.2);border-radius:2px}
+.sticky b{display:block;font-size:14px;margin-bottom:6px}
+.sticky ul{margin:0;padding-left:16px}
+.sticky.sm{width:150px;font-size:12px;padding:10px 12px}
+.band{background:#e9ebee;border:1px solid #d5d9df;border-radius:6px;padding:46px 44px 44px;display:flex;gap:70px;align-items:flex-start}
+.frame.sel .band{box-shadow:0 0 0 3px var(--sel)}
+.ug{display:grid;gap:16px;align-content:start}
+.ugt{justify-self:start;background:#fff;color:#1d2939;border:1px solid #c9d0da;font-weight:700;font-size:17px;padding:6px 13px;border-radius:7px}
+.ugs{display:flex;gap:20px;align-items:flex-start}
+.uiscr{display:grid;gap:7px;width:190px}
+.uiscr .un{color:#475467;font:500 12.5px var(--f-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uiscr .un em{font-style:normal;color:#0b6fb8}
+.uph{width:190px;height:411px;background:#fff;border-radius:3px;overflow:hidden;position:relative;box-shadow:0 1px 3px rgba(16,24,40,.12),0 0 0 1px rgba(16,24,40,.06)}
+.uph>img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.wf{position:absolute;inset:0;display:flex;flex-direction:column;gap:7px;padding:10px 12px 0;font-size:10px;color:#333;line-height:1.35}
+.w-bar{margin:-10px -12px 2px;padding:9px 12px;border-bottom:1px solid #eee;font-weight:700;font-size:11px}
+.w-logo{margin:46px 0 18px;text-align:center;font-weight:900;font-size:15px;color:var(--pRed)}
+.w-logo span{display:block;width:34px;height:34px;border-radius:50%;background:var(--pRed);margin:0 auto 6px;opacity:.85}
+.w-h{font-weight:800;font-size:13px}
+.w-t{font-size:9px;color:#777}
+.w-l{display:grid;gap:4px}.w-l i{height:6px;background:#e6e6e6;border-radius:3px}.w-l i:last-child{width:60%}
+.w-i span{display:block;font-size:8.5px;color:#666;margin-bottom:2px}.w-i div{height:22px;border:1px solid #cfcfcf;border-radius:4px}
+.w-i.e div{border-color:var(--pRed)}.w-i em{display:block;font-style:normal;color:var(--pRed);font-size:8.5px;margin-top:2px}
+.w-b{background:var(--pRed);color:#fff;font-weight:700;text-align:center;border-radius:6px;padding:6px 0}
+.w-b2{border:1px solid #bbb;color:#444;text-align:center;border-radius:6px;padding:5px 0}
+.w-chips{display:flex;flex-wrap:wrap;gap:4px}.w-chips span{border:1px solid #d9b7b2;background:#fff4f2;border-radius:10px;padding:2px 7px;font-size:9px}
+.w-card{display:flex;gap:7px;border:1px solid #e3e3e3;border-radius:6px;padding:6px}.w-card i{width:34px;height:34px;background:#e9e3d9;border-radius:4px;flex:none}.w-card b{display:block;font-size:9.5px}.w-card span{font-size:8.5px;color:#888}
+.w-map{height:200px;margin:-10px -12px 0;background:#e6eee3;position:relative}
+.w-sheet{margin:auto -12px 0;background:#fff;border-radius:12px 12px 0 0;box-shadow:0 -2px 8px rgba(0,0,0,.12);padding:10px 12px 14px;display:grid;gap:6px}
+.w-sheet b{font-size:11px}
+.w-bl,.w-br{max-width:78%;padding:5px 8px;border-radius:9px;font-size:9px}
+.w-bl{background:#f4ece0;align-self:flex-start;border-top-left-radius:2px}.w-br{background:var(--pRed);color:#fff;align-self:flex-end;border-top-right-radius:2px}
+.w-tab{margin:auto -12px 0;border-top:1px solid #eee;height:34px;display:flex;justify-content:space-around;align-items:center}.w-tab i{width:14px;height:14px;border-radius:4px;background:#ddd}
+.w-img{height:90px;background:#ece7df;border-radius:6px;display:grid;place-items:center;color:#999;font-size:9px}
+.w-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.w-grid i{aspect-ratio:1;background:#efe9e0;border-radius:5px}
+.w-room{height:240px;margin:-10px -12px 0;background:linear-gradient(#f6e7cf,#e9cfa6);display:grid;place-items:center;color:#8a6a3c;font-size:10px}
+.w-stamp{width:64px;height:64px;border-radius:50%;border:3px solid var(--pRed);color:var(--pRed);display:grid;place-items:center;font-weight:900;margin:6px auto;transform:rotate(-12deg)}
+.w-sp{flex:1}
+.mo{position:absolute;inset:0;background:rgba(20,20,20,.6);display:grid;place-items:center}
+.pop{background:#fff;border-radius:10px;width:142px;padding:12px 11px 11px;text-align:center;display:grid;gap:6px;font-size:9px;color:#555}
+.pop b{font-size:11px;color:#222}.pop i{font-style:normal;background:var(--pRed);color:#fff;border-radius:5px;padding:5px 0;font-weight:700}
+/* 시퀀스 다이어그램 */
+svg.sq{display:block;font-family:var(--f-body)}
+svg.sq .life{stroke:#9a938a;stroke-dasharray:5 5;stroke-width:1.2}
+svg.sq .msg{fill:none;stroke:var(--pInk);stroke-width:1.5}
+svg.sq .ret{fill:none;stroke:var(--pMuted);stroke-width:1.4;stroke-dasharray:6 4}
+svg.sq .ml{font-size:12.5px;fill:var(--pInk);text-anchor:middle}
+svg.sq .no{font:600 11px var(--f-mono);fill:var(--pRed)}
+svg.sq .frag{fill:rgba(251,239,220,.35);stroke:#8c8579;stroke-width:1.3}
+svg.sq .fl{font:700 12px var(--f-mono);fill:var(--pInk)}
+svg.sq .note rect{fill:#fde9a8;stroke:#c9a64a}
+svg.sq .note text{font-size:12px;fill:#3b3220;text-anchor:middle}
+
+svg.bd .tool rect,svg.bd .tool polygon{fill:#fff8db;stroke:#c9a227} svg.bd .tool text{fill:#5c4a00}
+.tgrid{display:flex;gap:28px;align-items:flex-start}
+.tspec{flex:none;width:440px;border:1px solid var(--pLine);border-radius:4px;background:#fff}
+.tsh{background:#1d2939;color:#fff;padding:12px 14px;border-radius:4px 4px 0 0}
+.tsh b{display:block;font:700 14px var(--f-mono);margin-top:6px;word-break:break-all}
+.tsh small{display:block;color:#c7d0dd;font-size:12px;margin-top:2px}
+.tchip{display:inline-block;font:700 10px var(--f-mono);background:#fff8db;color:#5c4a00;border:1px solid #c9a227;border-radius:3px;padding:0 6px}
+.tsr{padding:9px 14px;border-top:1px solid var(--pLine);font-size:12.5px}
+.tsr .tsk{font-weight:700;color:#344054;margin-bottom:3px}
+.tsr p{margin:0}.tsr ul{margin:0;padding-left:16px}.tsr li{margin:1px 0}
+.tfig{margin:0;flex:none}.tfig img.v3{display:block;height:auto;border:1px solid var(--pLine);border-radius:4px;background:#fff}
+.tfig figcaption{font-size:12px;color:var(--pMuted);margin-top:8px}
+.admg{display:grid;grid-template-columns:repeat(2,760px);gap:28px;padding:28px;background:#eceef1;border-radius:4px}
+.adm{background:#fff;border:1px solid #d0d5dd;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,40,.08)}
+.adm .bar{display:flex;gap:2px;align-items:center;background:#1d2939;color:#fff;padding:8px 12px;font-size:10.5px;white-space:nowrap}
+.adm .bar b{margin-right:8px;font-size:12px}.adm .bar i{flex:1}
+.adm .bar span{padding:2px 5px;border-radius:3px;color:#c7d0dd}
+.adm .bar span.on{background:#fff;color:#1d2939;font-weight:700}
+.adm .body{padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;height:300px;align-content:start;overflow:hidden}
+.adm .cd{border:1px solid #d0d5dd;border-radius:4px;background:#f8f9fb;padding:8px;font-size:11.5px;color:#344054;font-weight:600;box-sizing:border-box}
+.adm .cd small{display:block;font-weight:400;color:#667085;margin-top:3px}
+.adm img.shot{display:block;width:100%;height:auto;border-bottom:1px solid #e4e7ec}
+.adm .cap{padding:8px 14px;border-top:1px solid #e4e7ec;font-size:12px;color:#475467}
+/* 좁은 화면: 오른쪽 패널을 숨기고 왼쪽 패널은 접는다 */
+.tgl{display:none}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr;grid-template-areas:"top" "canvas"}
+  .right{display:none}
+  .left{position:absolute;z-index:5;top:44px;bottom:0;left:0;width:min(280px,85vw);box-shadow:4px 0 16px rgba(0,0,0,.2);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .left[data-closed="true"]{display:none}
+  .tgl{display:inline-block}
+  .top .file span{display:none}
+}
+@media (prefers-reduced-motion:reduce){.world{transition:none!important}}
+</style>
+</head>
+<body>
+<template id="assetList"><i data-src="assets/design_screens/signup_taken.jpg"></i><i data-src="assets/design_screens/signup_code.jpg"></i><i data-src="assets/design_screens/find_id_code.jpg"></i><i data-src="assets/design_screens/forgot_new_password.jpg"></i><i data-src="assets/design_screens/set_username.jpg"></i><i data-src="assets/design_screens/set_username_error.jpg"></i><i data-src="assets/design_screens/today_safety.jpg"></i><i data-src="assets/design_screens/team_code.jpg"></i><i data-src="assets/design_screens/team_route.jpg"></i><i data-src="assets/design_screens/trip_card_done.jpg"></i><i data-src="assets/design_screens/mission_arrive.jpg"></i><i data-src="assets/design_screens/mission_quiz.jpg"></i><i data-src="assets/design_screens/mission_photo.jpg"></i><i data-src="assets/design_screens/mission_stamp.jpg"></i><!-- 사이트 빌드가 함께 복사할 그림 목록 (화면에는 그리지 않음) --><i data-src="assets/design_screens/card_flip.jpg"></i><i data-src="assets/design_screens/chat.jpg"></i><i data-src="assets/design_screens/course_detail.jpg"></i><i data-src="assets/design_screens/courses.jpg"></i><i data-src="assets/design_screens/courses_list.jpg"></i><i data-src="assets/design_screens/cutscene.jpg"></i><i data-src="assets/design_screens/find_id.jpg"></i><i data-src="assets/design_screens/forgot_password.jpg"></i><i data-src="assets/design_screens/games.jpg"></i><i data-src="assets/design_screens/guide.jpg"></i><i data-src="assets/design_screens/home.jpg"></i><i data-src="assets/design_screens/ledger.jpg"></i><i data-src="assets/design_screens/login_error.jpg"></i><i data-src="assets/design_screens/tutorial_input.jpg"></i><i data-src="assets/design_screens/admin_dashboard.jpg"></i><i data-src="assets/design_screens/admin_agents.jpg"></i><i data-src="assets/design_screens/admin_db.jpg"></i><i data-src="assets/design_screens/admin_status.jpg"></i><i data-src="assets/design_screens/admin_ai.jpg"></i><i data-src="assets/design_screens/admin_test.jpg"></i><i data-src="assets/design_screens/admin_e2e.jpg"></i><i data-src="assets/design_screens/home_decorate.jpg"></i><i data-src="assets/design_screens/me_delete.jpg"></i><i data-src="assets/design_screens/ledger_trips.jpg"></i><i data-src="assets/design_screens/ledger_album.jpg"></i><i data-src="assets/design_screens/login.jpg"></i><i data-src="assets/design_screens/me.jpg"></i><i data-src="assets/design_screens/mole.jpg"></i><i data-src="assets/design_screens/pouch.jpg"></i><i data-src="assets/design_screens/reroute.jpg"></i><i data-src="assets/design_screens/signup.jpg"></i><i data-src="assets/design_screens/title.jpg"></i><i data-src="assets/design_screens/today.jpg"></i><i data-src="assets/design_screens/today_brief.jpg"></i><i data-src="assets/design_screens/today_page.jpg"></i><i data-src="assets/design_screens/today_routes.jpg"></i><i data-src="assets/design_screens/today_theme.jpg"></i><i data-src="assets/design_screens/travel.jpg"></i><i data-src="assets/design_screens/travel_map.jpg"></i><i data-src="assets/design_screens/trip_card.jpg"></i><i data-src="assets/design_screens/tutorial.jpg"></i><i data-src="assets/design_screens/weather.jpg"></i><i data-src="../../plan/spec/agent_architecture_v3_images/agent_orchestrator_v3.svg"></i><i data-src="../../plan/spec/agent_architecture_v3_images/agent_course_v3.svg"></i><i data-src="../../plan/spec/agent_architecture_v3_images/agent_mission_v3.svg"></i><i data-src="../../plan/spec/agent_architecture_v3_images/agent_chat_v3.svg"></i><i data-src="../../plan/spec/agent_architecture_v3_images/agent_diary_v3.svg"></i><i data-src="../../plan/spec/agent_architecture_v3_images/agent_card_v3.svg"></i><i data-src="../../plan/spec/agent_architecture_v3_images/agent_place_db_v3.svg"></i></template>
+
+<div class="app">
+  <div class="top">
+    <button class="iconbtn tgl" id="tgl" aria-label="레이어 패널 열고 닫기">☰</button>
+    <div class="logo" aria-hidden="true">T</div>
+    <div class="file">TREAGENT 설계서 <span>/ 2026-12-03 코드 기준 · 팀 확인 전 초안</span></div>
+    <div class="sp"></div>
+    <div class="zoom" role="group" aria-label="확대">
+      <button id="zout" aria-label="축소">−</button>
+      <button id="zpct" class="pct" aria-label="100%로">100%</button>
+      <button id="zin" aria-label="확대">+</button>
+      <button id="zfit" title="Shift+1">전체 보기</button>
+      <button id="zsel" title="Shift+2">선택 맞춤</button>
+    </div>
+  </div>
+  <nav class="left" id="left" aria-label="페이지와 레이어">
+    <div class="sec"><h3>페이지</h3><div id="pages"></div></div>
+    <div class="sec"><h3>레이어</h3><div id="layers"></div></div>
+  </nav>
+  <main class="canvas" id="canvas" aria-label="캔버스"><div class="world" id="world"></div></main>
+  <aside class="right" id="right" aria-live="polite"></aside>
+</div>
+
+<script>
+(function(){
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ================= 블록도 그리기 ================= */
+let SVGN=0;
+function bd(w,h,items){
+  const id='m'+(++SVGN);
+  let o=`<svg class="bd" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--arrow)"/></marker></defs>`;
+  items.forEach(it=>{
+    if(it.z){const [x,y,ww,hh,l]=it.z;o+=`<g data-layer="${esc(l)}" data-kind="구역"><rect class="zone" x="${x}" y="${y}" width="${ww}" height="${hh}" rx="4"/><text class="zt" x="${x+16}" y="${y+26}">${esc(l)}</text></g>`;}
+    else if(it.b||it.d){const isD=!!it.d;const [x,y,ww,hh,cls,t,...ls]=it.b||it.d;const lh=17,tot=(t?22:0)+ls.length*lh;let ty=y+(hh-tot)/2+16;if(!t)ty-=22;
+      o+=`<g class="${cls}" data-layer="${esc(t||ls[0])}" data-kind="${isD?'판단':'상자'}">`;
+      o+=isD?`<polygon points="${x+ww/2},${y} ${x+ww},${y+hh/2} ${x+ww/2},${y+hh} ${x},${y+hh/2}"/>`:`<rect x="${x}" y="${y}" width="${ww}" height="${hh}" rx="${it.pill?hh/2:3}"/>`;
+      if(t)o+=`<text class="t" x="${x+ww/2}" y="${ty}">${esc(t)}</text>`;
+      ls.forEach((l,i)=>{o+=`<text class="s" x="${x+ww/2}" y="${ty+(t?21:22)+i*lh}">${esc(l)}</text>`;});o+='</g>';}
+    else if(it.a){o+=`<polyline class="ar" points="${it.a.map(p=>p.join(',')).join(' ')}" marker-end="url(#${id})"${it.dash?' stroke-dasharray="5 4"':''}/>`;
+      if(it.l){const [lx,ly,tx,an]=it.l;o+=`<text class="al" x="${lx}" y="${ly}"${an?` text-anchor="${an}"`:''}>${esc(tx)}</text>`;}}
+    else if(it.legend){let x=it.x||30;const y=it.legend;
+      (it.keys||[['','요청·데이터 흐름'],['app','앱'],['srv','서버 코드'],['ai','AI'],['db','Supabase · 저장소'],['ext','외부 서비스'],['per','사람']]).forEach(([c,t])=>{
+        if(!c){o+=`<line x1="${x}" y1="${y}" x2="${x+26}" y2="${y}" class="ar" marker-end="url(#${id})"/><text class="al" x="${x+34}" y="${y+4}">${t}</text>`;x+=34+t.length*12+24;}
+        else{o+=`<g class="${c}"><rect x="${x}" y="${y-8}" width="16" height="16" rx="3"/></g><text class="al" x="${x+24}" y="${y+4}">${t}</text>`;x+=24+t.length*12+26;}});}
+  });
+  return o+'</svg>';
+}
+const head=(t,meta)=>`<div class="fh"><h2>${esc(t)}</h2><div class="meta">${meta}</div></div>`;
+
+/* ================= 1. 시스템 아키텍처 ================= */
+const A_OVERALL=()=>`<div class="paper pad">${head('전체 구성도','ARCH-01 · 앱 · Supabase · 서버 · 외부 서비스')}${bd(1000,760,[
+  {z:[20,16,960,206,'앱 · 폰은 Expo Go, 웹은 Vercel (React Native + Expo SDK 58)']},
+  {b:[40,54,920,58,'app','화면 25개','title · login · 홈(3D 방) · today · travel · ledger · trip_card · games …']},
+  {b:[45,142,200,58,'app','supabase.ts','로그인 · 가입만']},
+  {b:[400,142,220,58,'app','server_api.ts · agents_api.ts','그 밖의 모든 요청']},
+  {b:[755,142,200,58,'app','location.ts','위치 확인 · 기기 안에서만']},
+  {a:[[145,112],[145,140]]},{a:[[510,112],[510,140]]},{a:[[855,112],[855,140]]},
+  {z:[20,262,250,420,'Supabase']},
+  {b:[40,300,210,62,'db','Auth','이메일 · 비밀번호 · 메일 코드']},
+  {b:[40,378,210,188,'db','PostgreSQL','테이블 28개 (DB 설계서)','profiles · places · courses','parties · party_routes','agent_stamps (추가만)','agent_runs · agent_run_steps']},
+  {b:[40,582,210,82,'db','접근 규칙','DB는 서버만 접속','앱은 Auth만 직접']},
+  {z:[300,262,420,420,'서버 · Railway (Express)']},
+  {b:[320,300,380,50,'srv','미들웨어','요청 기록 · CORS · 로그인 토큰 · 문지기 입구·출구']},
+  {b:[320,362,380,62,'srv','라우트 (API 설계서)','/weather · /recommend · /courses · /walk · /parties','/agents · /games · /room · /place-status · /admin']},
+  {b:[320,436,380,50,'srv','규칙 (decideMode)','날씨 → 모드: 탐험 · 그늘 · 실내 · 안전 · 보류']},
+  {b:[320,498,380,50,'srv','날씨 어댑터 · 길 안내','호출 · 정리 · 캐시 / 보행·대중교통 경로']},
+  {b:[320,560,380,62,'ai','AI 에이전트 (LangGraph)','지휘자 → 도구 8개 → 에이전트 5종','검증(코드) → 문지기 출구 → 실행 기록']},
+  {b:[320,634,380,36,'per','관리자 화면 /admin · 실행 기록과 장소 상태']},
+  {z:[750,262,230,420,'외부 서비스']},
+  {b:[770,488,190,40,'ext','기상청 API','격자 단위 날씨']},
+  {b:[770,534,190,40,'ext','T맵 API','보행·대중교통 길 · 지도']},
+  {b:[770,580,190,40,'ext','Gemini API','길 구성 · 대사 · 일기']},
+  {b:[770,626,190,40,'ext','Tavily','웹 검색 (출처 표시)']},
+  {a:[[145,200],[145,298]],l:[155,252,'로그인·가입']},
+  {a:[[510,200],[510,298]],l:[520,252,'서버 호출 (Authorization: Bearer 토큰)']},
+  {a:[[320,393],[252,393]],l:[286,385,'SQL','middle']},
+  {a:[[700,515],[768,508]]},{a:[[700,530],[768,554]]},{a:[[700,585],[768,600]]},{a:[[700,600],[768,646]]},
+  {legend:722},
+])}</div>`;
+
+const A_LAYER=()=>{const rows=[
+  ['표현 계층','app',['홈 (3D 방)','오늘의 길','여행 지도','장부 · 카드','게임 주머니','계정 화면']],
+  ['앱 상태 · 서비스','app',['Auth · Account','Profile · Place','Today · TripTalk','server_api','agents_api','location · walk_nav']],
+  ['API 입구 (미들웨어)','srv',['요청 기록','CORS','requireLogin','문지기 입구','문지기 출구','하루 상한']],
+  ['응용 계층 (라우트)','srv',['/account · /profile','/weather · /recommend','/courses · /walk','/parties','/agents','/games · /room · /admin']],
+  ['도메인 계층','ai',['rules · decideMode','places · 장소 고르기','ai · 길 구성','agents · 지휘자 5종','games · 판 다시 계산','party · 일행 규칙']],
+  ['인프라 어댑터','ext',['weather · kma_client','tmap · 보행/대중교통','gemini_llm','search · tavily','*_store (Postgres)','메모리 저장 (예비)']],
+  ['데이터 · 외부','db',['Supabase Auth','PostgreSQL','기상청','T맵','Gemini','Tavily']],
+];
+ const it=[];rows.forEach((r,i)=>{const y=20+i*104;it.push({z:[20,y,1060,84,`${i+1}. ${r[0]}`]});
+   r[2].forEach((t,j)=>it.push({b:[230+j*140,y+20,128,46,r[1],'',t]}));
+   if(i<rows.length-1)it.push({a:[[150,y+84],[150,y+104]]});});
+ it.push({legend:760,keys:[['','위에서 아래로만 부른다'],['app','앱'],['srv','서버 코드'],['ai','도메인 (AI 포함)'],['ext','어댑터'],['db','데이터 · 외부']]});
+ return `<div class="paper pad">${head('계층 구조 (레이어드 아키텍처)','ARCH-02 · 7계층')}${bd(1100,780,it)}
+ <ul class="rules" style="margin-top:14px"><li>위 계층은 바로 아래 계층만 부릅니다. 앱은 4계층(라우트)부터 아래를 직접 부르지 않습니다.</li><li>좌표·비밀 키는 6계층 어댑터에서만 외부로 나갑니다. 좌표는 저장하지 않습니다.</li></ul></div>`;};
+
+const A_APP=()=>`<div class="paper pad">${head('앱 모듈','ARCH-03 · dev/app/src')}${bd(1100,700,[
+  {z:[20,16,1060,180,'app/ · 화면 (Expo Router, 파일 = 주소)']},
+  {b:[40,56,160,58,'app','계정','title · login · signup','find_id · forgot_password']},
+  {b:[215,56,160,58,'app','첫 진입','set_username · tutorial']},
+  {b:[390,56,160,58,'app','홈과 둘레','index(홈) · weather · me','chat · today_page · pouch']},
+  {b:[565,56,160,58,'app','길 고르기','today · courses','course/[id] · reroute']},
+  {b:[740,56,160,58,'app','여행 · 기록','travel · cutscene','ledger · trip_card']},
+  {b:[915,56,145,58,'app','놀이','games/ · guide','6종 게임']},
+  {b:[40,128,1020,48,'per','_layout.tsx · 로그인 게이트','로그인 → 아이디 → 프로필 순서로 확인해 알맞은 화면으로 보냄']},
+  {z:[20,216,520,250,'components/ · 공용 부품']},
+  {b:[40,256,230,46,'app','room_3d* · room_edit_bar','3D 방 그리기 · 꾸미기']},
+  {b:[290,256,230,46,'app','talk_panel · live_mission','하랑이 대화 · 미션']},
+  {b:[40,314,230,46,'app','tmap_view · travel_sheets','지도 · 여행 아래 시트']},
+  {b:[290,314,230,46,'app','first_meet_tutorial','첫 만남 연출']},
+  {b:[40,372,230,46,'app','star_menu · bottom_tab','메뉴 · 아래 탭']},
+  {b:[290,372,230,46,'app','trip_card · route_card','카드 · 길 카드']},
+  {z:[560,216,520,250,'lib/ · 상태와 서버 연결']},
+  {b:[580,256,230,46,'srv','*_context.tsx','Auth · Account · Profile · Place · Today · TripTalk']},
+  {b:[830,256,230,46,'srv','server_api.ts','계정 · 날씨 · 길 · 일행 · 방']},
+  {b:[580,314,230,46,'ai','agents_api.ts','지휘자 · 대화 · 미션 · 일기 · 카드']},
+  {b:[830,314,230,46,'srv','games_api.ts','게임 시작 · 끝 · 순위']},
+  {b:[580,372,230,46,'db','supabase.ts','로그인 · 가입 (Auth만)']},
+  {b:[830,372,230,46,'app','location · walk_nav','위치 · 걷는 길 계산 (기기 안)']},
+  {z:[20,486,1060,150,'games/ · 미니 게임 (화면은 app/games/)']},
+  {b:[40,526,150,46,'app','stairs','계단 오르기']},{b:[205,526,150,46,'app','tetris','테트리스']},{b:[370,526,150,46,'app','mole','숨바꼭질']},
+  {b:[535,526,150,46,'app','sacheon','사천성']},{b:[700,526,150,46,'app','card_flip','창고 정리']},{b:[865,526,195,46,'app','solitaire','카드놀이']},
+  {b:[40,584,1020,40,'srv','','shared/ · 공통 판 · 순위표 · 안내 · 서버가 보낸 씨앗으로 판을 두고, 점수는 서버가 다시 계산']},
+  {legend:668,keys:[['app','화면 · 부품'],['srv','상태 · 서버 연결'],['ai','AI 호출'],['db','Supabase'],['per','게이트']]},
+])}</div>`;
+
+const A_SRV=()=>`<div class="paper pad">${head('서버 모듈','ARCH-04 · dev/server/src')}${bd(1100,660,[
+  {z:[20,16,1060,110,'입구 · app.js']},
+  {b:[40,54,1020,52,'srv','app.js · 미들웨어 순서','requestLogger → CORS(GET·POST·PUT) → requireLogin → gate.in → gate.out → dailyLimit → 라우터']},
+  {z:[20,146,340,470,'routes/ · 라우터']},
+  {b:[40,186,300,40,'srv','account.js · profile.js','']},{b:[40,236,300,40,'srv','weather · recommend · courses','']},
+  {b:[40,286,300,40,'srv','walk · place_status','']},{b:[40,336,300,40,'srv','parties.js','']},
+  {b:[40,386,300,40,'ai','agents.js','']},{b:[40,436,300,40,'srv','games.js · room.js','']},{b:[40,486,300,40,'per','admin/admin_router.js','']},
+  {b:[40,546,300,50,'srv','auth/','require_login · verify_token · rate_limiter']},
+  {z:[380,146,340,470,'도메인 · 규칙']},
+  {b:[400,186,300,50,'srv','rules/','decide_mode · rule_config (28℃ · 33℃ 임시값)']},
+  {b:[400,246,300,50,'srv','places/ · courses/','장소 불러오기 · 고르기 · 길 만들기']},
+  {b:[400,306,300,50,'ai','ai/','compose_route · 브리핑 · 실패 때 대체 길']},
+  {b:[400,366,300,50,'ai','agents/','지휘자 · 코스 · 미션 · 대화 · 일기 · 카드 · 장소 DB']},
+  {b:[400,426,300,50,'srv','gate/','문지기 (위험한 말 · 금칙어 · 좌표 숨김)']},
+  {b:[400,486,300,50,'srv','games/','board_rules · replay (점수 다시 계산)']},
+  {b:[400,546,300,50,'srv','party/ · profile/ · room/ · account/','규칙과 저장소']},
+  {z:[740,146,340,470,'어댑터 · 저장소']},
+  {b:[760,186,300,50,'ext','weather/','kma_client · kma_grid · cache · normalize']},
+  {b:[760,246,300,50,'ext','tmap/','pedestrian · transit · poi_search']},
+  {b:[760,306,300,50,'ai','ai/gemini_llm · agents/common','모델 짝 바꾸기 · 비용 한도 · 기록']},
+  {b:[760,366,300,50,'ext','search/tavily.js','웹 검색 (공식 사이트 먼저)']},
+  {b:[760,426,300,50,'db','*_store.js','Postgres 저장 · 없으면 메모리']},
+  {b:[760,486,300,50,'db','agents/common/recorder','실행 기록 (추가만)']},
+  {b:[760,546,300,50,'per','admin/','통계 · 시나리오 · 장소 상태 · 승인']},
+  {a:[[190,126],[190,144]]},{a:[[360,380],[378,380]]},{a:[[720,380],[738,380]]},
+])}</div>`;
+
+const A_DEPLOY=()=>`<div class="paper pad">${head('배포 · 운영 구성','ARCH-06 · .github/workflows · Vercel · Railway')}${bd(1000,560,[
+  {z:[20,16,960,170,'GitHub 저장소 · 브랜치']},
+  {b:[40,60,170,56,'per','작업 브랜치','<타입>/<영역>-<설명>']},
+  {b:[260,60,170,56,'srv','dev','개발 작업이 모임']},
+  {b:[480,60,200,56,'srv','main','최종 (시연 · 제출 · 배포)']},
+  {b:[730,60,230,56,'srv','presentation','발표 자료만']},
+  {a:[[210,88],[258,88]],l:[234,80,'PR · 승인 1명','middle']},
+  {a:[[430,88],[478,88]],l:[454,140,'매일 18:00 자동 승격','middle']},
+  {a:[[845,116],[845,150],[580,150],[580,118]],dash:1,l:[712,170,'사람이 PR · 승인','middle']},
+  {z:[20,216,960,200,'main에 병합되면 자동 배포']},
+  {b:[40,262,280,70,'app','Vercel · 웹 앱','expo export --platform web → dist','EXPO_PUBLIC_* 값은 빌드 때 들어감']},
+  {b:[360,262,280,70,'srv','Railway · 서버','Dockerfile (Root: dev/server)','비밀 값은 Railway Variables']},
+  {b:[680,262,280,70,'per','GitHub Pages · 문서','모든 .html → 목차 자동','deploy-pages.yml']},
+  {a:[[580,118],[580,200],[180,200],[180,260]]},{a:[[580,200],[500,200],[500,260]]},{a:[[580,200],[820,200],[820,260]]},
+  {b:[40,350,920,48,'db','Supabase','DB 구조는 migrations/ SQL 파일로만 바꾸고, SQL Editor에서 순서대로 실행 (이미 올린 파일은 고치지 않음)']},
+  {z:[20,436,960,100,'비밀 값 위치']},
+  {b:[40,470,440,48,'app','앱 (.env · Vercel)','공개 키만: Supabase URL · anon key · T맵 앱 키 등']},
+  {b:[520,470,440,48,'srv','서버 (.env · Railway)','기상청 · T맵 · Gemini · Tavily · service role · 관리자']},
+])}</div>`;
+
+/* ================= 2. 화면설계서 ================= */
+const SCR=[
+ {n:1,c:0,r:0,nm:'타이틀',p:'/title',img:'title',d:'로그인 전 첫 화면',key:1,api:'—'},
+ {n:2,c:1,r:0,nm:'로그인',p:'/login',img:'login',d:'아이디 또는 이메일 + 비밀번호, 구글',key:1,api:'POST /account/login · Auth signInWithPassword'},
+ {n:3,c:0,r:1,nm:'회원가입',p:'/signup',img:'signup',d:'메일 코드로 이메일 확인',api:'POST /account/username/check · Auth signUp · verifyOtp'},
+ {n:4,c:1,r:1,nm:'아이디 찾기',p:'/find_id',img:'find_id',d:'메일 코드로 본인 확인',api:'Auth signInWithOtp · verifyOtp · GET /account/username'},
+ {n:5,c:1,r:2,nm:'비밀번호 찾기',p:'/forgot_password',img:'forgot_password',d:'메일 코드로 확인 후 새 비밀번호',api:'Auth resetPasswordForEmail · verifyOtp · updateUser'},
+ {n:6,c:0,r:2,nm:'아이디 정하기',p:'/set_username',d:'아이디 없는 계정이 로그인하면 한 번만',api:'POST /account/username'},
+ {n:7,c:0,r:3,nm:'첫 만남',p:'/tutorial',img:'tutorial',d:'프로필이 없을 때 하랑이 첫 만남',key:1,api:'POST /profile/check · PUT /profile'},
+ {n:8,c:2,r:0,nm:'홈 (3D 방)',p:'/',img:'home',d:'문 · 장부 · 게임 상자, ★ 메뉴, 날씨 배지',key:1,api:'POST /weather · GET·PUT /room · GET /profile'},
+ {n:9,c:2,r:1,nm:'날씨',p:'/weather',img:'weather',d:'지금 기온·기준 시, 할 수 있는 것',api:'POST /weather'},
+ {n:10,c:2,r:2,nm:'내 정보',p:'/me',img:'me',d:'호칭·지역·알림·글자 크기·탈퇴',api:'POST /account/delete · Auth signOut'},
+ {n:11,c:3,r:0,nm:'하랑이와 대화',p:'/chat',img:'chat',d:'묻고 답하기. 근거 없으면 모른다고 답함',ai:1,api:'POST /agents/chat'},
+ {n:12,c:3,r:1,nm:'오늘 페이지',p:'/today_page',img:'today_page',d:'오늘 걸을 장소 3칸과 도장 자리',api:'—'},
+ {n:13,c:3,r:2,nm:'주머니',p:'/pouch',img:'pouch',d:'모은 물건 (일부 준비 중)',api:'—'},
+ {n:14,c:4,r:0,nm:'오늘의 길',p:'/today',img:'today',d:'대화로 위치 → 테마 → 동행 → 길 3개 → 브리핑',ai:1,key:1,api:'POST /agents/talk · POST /recommend · /parties/*'},
+ {n:15,c:4,r:1,nm:'모든 길',p:'/courses',img:'courses_list',d:'중구 코스 목록',api:'GET /courses'},
+ {n:16,c:4,r:2,nm:'코스 상세',p:'/course/[id]',img:'course_detail',d:'코스의 장소와 안내',api:'POST /courses/:id/route'},
+ {n:17,c:4,r:3,nm:'경로 변경',p:'/reroute',img:'reroute',d:'날씨·운영 변경 때 새 길을 제안만 함',api:'[확인 필요]'},
+ {n:18,c:5,r:0,nm:'여행 지도',p:'/travel',img:'travel_map',d:'T맵 길 안내 + 하랑이 대화, 미션·도장도 여기서',ai:1,key:1,api:'POST /walk · GET /place-status · POST /weather/mode · POST /agents/talk · GET /agents/stamps'},
+ {n:19,c:5,r:1,nm:'짝맞추기',p:'/games/card_flip',img:'card_flip',d:'장소 도착 창의 [짝맞추기 하기]',api:'POST /games/start · finish'},
+ {n:20,c:5,r:2,nm:'컷씬',p:'/cutscene',img:'cutscene',d:'첫 완주 때 재생, 앨범에 담김',key:1,api:'—'},
+ {n:21,c:6,r:0,nm:'장부',p:'/ledger',img:'ledger',d:'지도 · 내 여행 · 앨범',key:1,api:'—'},
+ {n:22,c:6,r:1,nm:'내 여행 카드',p:'/trip_card',img:'trip_card',d:'9:16 카드 앞뒤, 저장·공유',key:1,api:'POST /agents/diary'},
+ {n:23,c:7,r:0,nm:'게임 주머니',p:'/games',img:'games',d:'하랑이 미니 게임 6개',api:'—'},
+ {n:24,c:7,r:1,nm:'게임 페이지',p:'/games/guide',img:'guide',d:'하는 법과 순위표, [시작하기]',api:'GET /games/board'},
+ {n:25,c:7,r:2,nm:'게임 6종',p:'/games/mole 외 5개',img:'mole',d:'숨바꼭질·오르기·테트리스·사천성·창고 정리·카드놀이',api:'POST /games/start · finish'},
+];
+const EDG=[[1,2],[1,3],[2,3],[2,4],[2,5],[3,2,1],[4,2,1],[5,2,1],[2,6,1],[2,7,1],[6,7,1],[2,8,1],[7,8],
+ [8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[8,15],[8,17],[8,18],[8,21],[8,23],[9,14],[10,14],[10,7,1],[12,14],[13,14],[13,23],
+ [14,8,1],[14,18],[15,16],[15,14],[16,14,1],[17,18],[17,8,1],[18,19],[18,20],[18,22],[20,22],[20,21],[21,22],[21,20,1],[21,14,1],[22,21,1],[23,24],[24,25]];
+
+/* IA 트리 */
+const IA={t:'대프리카 앱',c:[
+ {t:'로그인 전',c:[{t:'1 타이틀'},{t:'2 로그인',c:[{t:'4 아이디 찾기'},{t:'5 비밀번호 찾기'}]},{t:'3 회원가입'}]},
+ {t:'첫 진입',c:[{t:'6 아이디 정하기'},{t:'7 첫 만남'}]},
+ {t:'8 홈 (3D 방)',c:[{t:'방 안',c:[{t:'문 → 길찾기 · 출발'},{t:'탁자 위 책 → 21 장부'},{t:'게임 상자 → 23 게임'}]},{t:'9 날씨 (배지)'},{t:'★ 메뉴',c:[{t:'10 내 정보'},{t:'11 하랑이와 대화'},{t:'12 오늘 페이지'},{t:'13 주머니'}]}]},
+ {t:'길 고르기',c:[{t:'14 오늘의 길 (대화)',c:[{t:'시작 위치'},{t:'테마 · 동행'},{t:'길 3개 · 브리핑'},{t:'친구와 함께'}]},{t:'15 모든 길',c:[{t:'16 코스 상세'}]},{t:'17 경로 변경'}]},
+ {t:'여행',c:[{t:'18 여행 지도',c:[{t:'길 안내 (T맵)'},{t:'하랑이 대화 · 미션'},{t:'도장'},{t:'19 짝맞추기'}]},{t:'20 컷씬'},{t:'22 완주 카드'}]},
+ {t:'21 장부',c:[{t:'지도 (구·군)'},{t:'내 여행 → 22 카드'},{t:'앨범 → 20 컷씬'}]},
+ {t:'23 게임 주머니',c:[{t:'24 게임 페이지',c:[{t:'25 게임 6종'},{t:'순위표'}]}]},
+]};
+function S_IA(){
+  const LW=210,LH=40,X0=30;let leaf=0;const nodes=[],links=[];
+  (function lay(n,d,par){n.d=d;if(n.c){n.c.forEach(ch=>lay(ch,d+1,n));n.y=(n.c[0].y+n.c[n.c.length-1].y)/2;}else{n.y=30+leaf*LH;leaf++;}
+    nodes.push(n);if(par)links.push([par,n]);})(IA,0,null);
+  const W=X0+6*LW,H=50+leaf*LH;
+  let s=`<svg class="bd" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  links.forEach(([p,c])=>{const x1=X0+p.d*LW+170,y1=p.y,x2=X0+c.d*LW,y2=c.y,mx=x1+(x2-x1)/2;s+=`<path d="M${x1},${y1} H${mx} V${y2} H${x2}" fill="none" stroke="var(--arrow)" stroke-width="1.4"/>`;});
+  nodes.forEach(n=>{const cls=n.d===0?'ink':n.d===1?'app':/^\d/.test(n.t)?'srv':'db';const x=X0+n.d*LW;
+    s+=`<g class="${cls}" data-layer="${esc(n.t)}" data-kind="IA 노드"><rect x="${x}" y="${n.y-15}" width="170" height="30" rx="6"/><text class="s" style="font-size:13px;font-weight:${n.d<2?700:500}" x="${x+85}" y="${n.y+5}">${esc(n.t)}</text></g>`;});
+  return `<div class="paper pad">${head('정보 구조도 (IA)','SCR-01 · 화면 번호는 화면 목록과 같음')}${s}</svg>
+  <div class="legendrow"><span><i style="background:var(--appF);border-color:var(--appS)"></i>1단계 메뉴</span><span><i style="background:var(--srvF);border-color:var(--srvS)"></i>화면 (번호)</span><span><i style="background:var(--dbF);border-color:var(--dbS)"></i>화면 안의 영역 · 기능</span></div></div>`;
+}
+
+function S_FLOW(){
+  const C0=210,C1=560,C2=840,R=i=>40+i*78,W=290;const it=[];
+  const P=(i,cls,t,s,col=C0,w=W,pill)=>{it.push({b:[col-w/2,R(i)-26,w,52,cls,t,...(s?[s]:[])],pill});};
+  const D=(i,t,col=C0)=>{it.push({d:[col-130,R(i)-32,260,64,'per','',t]});};
+  const ar=(pts,l,dash)=>it.push({a:pts,l,dash});
+  P(0,'ink','앱 열기','',C0,200,1);ar([[C0,R(0)+26],[C0,R(1)-34]]);
+  D(1,'로그인 되어 있나?');ar([[C0+130,R(1)],[C1-142,R(1)]],[C0+150,R(1)-8,'아니오']);
+  P(1,'app','1 타이틀 → 2 로그인 · 3 가입','Supabase Auth',C1,280);ar([[C1,R(1)+26],[C1,R(2)-6],[C0+134,R(2)-6]]);
+  ar([[C0,R(1)+32],[C0,R(2)-34]],[C0+8,R(1)+52,'예']);
+  D(2,'아이디가 있나?');ar([[C0+130,R(2)+6],[C1-142,R(2)+6]],[C0+150,R(2)+26,'아니오']);
+  P(2,'app','6 아이디 정하기','',C1,280);
+  ar([[C0,R(2)+32],[C0,R(3)-34]],[C0+8,R(2)+52,'예']);
+  D(3,'프로필이 있나?');ar([[C0+130,R(3)],[C1-142,R(3)]],[C0+150,R(3)-8,'아니오']);
+  P(3,'app','7 첫 만남','닉네임 · 나이대 저장',C1,280);ar([[C1,R(3)+26],[C1,R(4)],[C0+147,R(4)]]);
+  ar([[C0,R(3)+32],[C0,R(4)-28]],[C0+8,R(3)+52,'예']);
+  P(4,'app','8 홈 (3D 방)','날씨 배지 · ★ 메뉴 · 문');ar([[C0,R(4)+26],[C0,R(5)-28]],[C0+8,R(4)+44,'문 · 길찾기']);
+  P(5,'app','14 오늘의 길 (하랑이 대화)','시작 위치 → 테마 → 동행');ar([[C0+147,R(5)],[C1-142,R(5)]],[C0+156,R(5)-8,'위치 없음']);
+  P(5,'app','시작 위치 고르기','현재 위치 / 중구',C1,280);
+  ar([[C0,R(5)+26],[C0,R(6)-28]]);
+  P(6,'srv','서버: 날씨 → 모드 판정','탐험 · 그늘 · 실내 · 안전 · 보류');ar([[C0,R(6)+26],[C0,R(7)-34]]);
+  D(7,'길을 권해도 되나?');ar([[C0+130,R(7)],[C1-142,R(7)]],[C0+150,R(7)-8,'안전 · 보류']);
+  P(7,'per','이유 안내 · 실내 · 쉼터 제안','출발을 권하지 않음',C1,280);ar([[C1+140,R(7)],[C2+40,R(7)],[C2+40,R(4)],[C0+147,R(4)]],[C2+48,R(5),'홈으로'],1);
+  ar([[C0,R(7)+32],[C0,R(8)-28]],[C0+8,R(7)+52,'예']);
+  P(8,'ai','길 3개 → 하나 고르기 → 출발','코스 설계 에이전트 · 홈 문으로 나감');ar([[C0,R(8)+26],[C0,R(9)-28]]);
+  P(9,'app','18 여행 지도: 다음 장소로 걷기','T맵 길 안내 · 위치는 기기 안에서만');ar([[C0,R(9)+26],[C0,R(10)-34]]);
+  D(10,'장소 운영 중 · 날씨 그대로?');ar([[C0+130,R(10)],[C1-142,R(10)]],[C0+150,R(10)-8,'아니오']);
+  P(10,'per','17 새 길 제안','바꾸기 / 유지 (자동 변경 없음)',C1,280);ar([[C1,R(10)-26],[C1,R(9)],[C0+147,R(9)]],[C1+8,R(9)+40,'고른 길로']);
+  ar([[C0,R(10)+32],[C0,R(11)-34]],[C0+8,R(10)+52,'예']);
+  D(11,'장소에 도착했나?');ar([[C0-130,R(11)],[C0-190,R(11)],[C0-190,R(9)],[C0-147,R(9)]],[C0-186,R(10)+4,'아니오']);
+  ar([[C0,R(11)+32],[C0,R(12)-28]],[C0+8,R(11)+52,'예 (반경 안)']);
+  P(12,'app','미션 (퀴즈 · 인증 사진)','여행 지도 대화 안에서');ar([[C0,R(12)+26],[C0,R(13)-34]]);
+  D(13,'통과했나?');ar([[C0+130,R(13)],[C1-142,R(13)]],[C0+150,R(13)-8,'아니오']);
+  P(13,'per','힌트 · 다시 하기','영수증 3번 실패 → 쉬운 퀴즈',C1,280);ar([[C1,R(13)-26],[C1,R(12)],[C0+147,R(12)]]);
+  ar([[C0,R(13)+32],[C0,R(14)-28]],[C0+8,R(13)+52,'예']);
+  P(14,'srv','서버가 도장 기록','판정은 코드 · 장부는 추가만');ar([[C0,R(14)+26],[C0,R(15)-34]]);
+  D(15,'남은 장소가 있나?');ar([[C0-130,R(15)],[C0-210,R(15)],[C0-210,R(9)+10],[C0-147,R(9)+10]],[C0-206,R(14),'예']);
+  ar([[C0,R(15)+32],[C0,R(16)-28]],[C0+8,R(15)+52,'아니오 · 완주']);
+  P(16,'ai','20 컷씬 (첫 완주) · 22 완주 카드','하랑이 카드 · 일기 에이전트');ar([[C0,R(16)+26],[C0,R(17)-24]]);
+  P(17,'ink','21 장부에 기록','',C0,200,1);
+  it.push({legend:R(17)+64,keys:[['ink','시작 · 끝'],['app','화면'],['srv','서버 처리'],['ai','AI 처리'],['per','판단 · 사람 선택']]});
+  return `<div class="paper pad">${head('플로우차트 (이용자 흐름)','SCR-02 · 시작부터 완주까지')}${bd(1000,R(17)+90,it)}</div>`;
+}
+
+function S_BOARD(){
+  const CW=214,RH=470,OX=36,OY=62,PW=156,PH=338;
+  const lanes=[['시작 · 계정',0,1,3],['홈과 둘레',2,3,2],['길 고르기',4,4,3],['여행',5,5,2],['기록',6,6,1],['놀이',7,7,2]];
+  const W0=OX+8*CW+10,H0=OY+4*RH;
+  let h=`<div class="board" id="flowBoard" style="width:${W0}px;height:${H0}px">`;
+  lanes.forEach(([t,c0,c1,r1])=>{h+=`<div class="lane" style="left:${OX+c0*CW-24}px;top:${OY-44}px;width:${(c1-c0+1)*CW-8}px;height:${(r1+1)*RH+6}px"><b>${t}</b></div>`;});
+  SCR.forEach(s=>{const ph=s.img?`<div class="phone"><img src=${JSON.stringify("assets/design_screens/"+s.img+".jpg")} alt="${esc(s.nm)} 화면"></div>`:`<div class="phone ph"><span>아이디가 있는 계정은<br>열리지 않는 화면</span></div>`;
+    h+=`<div class="scr${s.key?' key':''}" data-n="${s.n}" data-layer="${s.n} ${esc(s.nm)}" data-kind="화면" style="left:${OX+s.c*CW}px;top:${OY+s.r*RH}px"><span class="no">${s.n}</span>${ph}<div class="nm">${esc(s.nm)}</div><div class="pt">${esc(s.p)}</div>${s.ai?'<div><span class="tag a">AI</span></div>':''}<div class="ds">${esc(s.d)}</div></div>`;});
+  const pos={};SCR.forEach(s=>pos[s.n]={x:OX+s.c*CW,y:OY+s.r*RH,c:s.c});const oc={},ic={};
+  let p=`<svg class="links" width="${W0}" height="${H0}"><defs><marker id="fah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--pInk)"/></marker><marker id="fahm" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="var(--pMuted)"/></marker></defs>`;
+  EDG.forEach(([a,t,back])=>{const A=pos[a],B=pos[t];let sx,sy,tx,ty,c1,c2;const k=(oc[a]=(oc[a]||0)+1),m=(ic[t]=(ic[t]||0)+1);const oa=((k%9)-4)*12,ob=((m%5)-2)*12;
+    if(B.c>A.c){sx=A.x+PW;sy=A.y+PH/2+oa;tx=B.x;ty=B.y+PH/2+ob;const d=Math.max(40,(tx-sx)*.45);c1=sx+d;c2=tx-d;}
+    else if(B.c<A.c){sx=A.x;sy=A.y+PH/2+oa;tx=B.x+PW;ty=B.y+PH/2+ob;const d=Math.max(40,(sx-tx)*.45);c1=sx-d;c2=tx+d;}
+    else{sx=A.x+PW;sy=A.y+PH/2+oa;tx=B.x+PW;ty=B.y+PH/2+ob;c1=sx+42;c2=tx+42;}
+    p+=`<path class="e" data-a="${a}" data-t="${t}" d="M${sx},${sy} C${c1},${sy} ${c2},${ty} ${tx},${ty}" fill="none" stroke="${back?'var(--pMuted)':'var(--pInk)'}" stroke-width="1.5"${back?' stroke-dasharray="5 4"':''} marker-end="url(#${back?'fahm':'fah'})"/>`;});
+  h+=p+'</svg></div>';
+  return `<div class="paper pad">${head('화면 흐름도 (실제 화면)','SCR-03 · 개발 서버 웹 화면 캡처 390×844')}${h}
+  <div class="legendrow"><span><i style="background:var(--pRed);border-color:var(--pRed);border-radius:50%"></i>화면 번호</span><span><i style="border-color:var(--pRed)"></i>시연 경로 화면</span><span><span class="tag a">AI</span>서버 에이전트를 부름</span><span><i class="ln" style="border-top-color:var(--pInk)"></i>앞으로 가는 이동</span><span><i class="ln d"></i>되돌아가는 이동 · 자동 이동</span><span>화면에 마우스를 올리면 그 화면의 이동만 보입니다</span></div>
+  <p class="fnote">로그인이 필요한 화면은 2026-12-03 배포 웹(main 기준)에서 캡처했고, 닉네임은 [호칭]으로 가렸습니다. 날씨·날짜 자리의 [○] 표시는 앱의 임시 표시입니다. 2-1 입력 오류는 실제 계정으로 틀린 로그인을 시도하지 않고, 같은 오류 상자를 쓰는 소셜 로그인 실패 문구(/login?error=1)로 캡처했습니다. 7-1 닉네임 · 7-2 나이대는 한 입력 카드에 함께 있고, 저장하지 않는 개발용 미리보기(/tutorial_preview, 로컬 개발 빌드)에서 캡처했습니다. 틀린 아이디·비밀번호일 때는 '아이디(이메일) 또는 비밀번호를 확인해 주세요.'가 나옵니다 (dev/app/src/app/login.tsx:42). 18-1~18-4는 2026-12-03 배포 웹에서 실제 계정으로 맑은날 문화길을 진행하며 캡처했습니다. 컴퓨터에서는 걸을 수 없어 브라우저가 알려 주는 위치를 장소 좌표로 바꿔 도착시켰고, 퀴즈 정답을 내 도장 1개가 실제로 기록됐습니다. 미션은 별도 화면이 아니라 여행 지도의 하랑이 대화 안에서 진행되고, 미션 종류(퀴즈·인증샷)는 서버가 장소마다 고릅니다. 18-3은 사진을 올리기 전 화면입니다. 3-1 · 3-2 · 4-1 · 5-1 · 6 · 6-1은 이 PC의 개발 빌드(localhost)에서 캡처했고, 계정을 만들거나 메일을 보내지 않도록 서버 응답(아이디 중복 · 코드 보냄 · 아이디 없는 계정 · 이미 쓰는 아이디)만 흉내 냈습니다. 화면과 문구는 실제 코드 그대로입니다. 3-3 가입 완료 창과 6-1 정하기 확인 창은 지금 앱에 없습니다: 가입 코드를 확인하면 바로 다음 화면으로 가고, 아이디는 [가입 마치기]를 누르면 바로 저장됩니다. 14-4는 배포 웹에서 추천 응답만 '안전 우선'으로 바꿔 캡처했습니다 (실제 날씨 아님). 안전 · 보류일 때는 별도 창이 아니라 하랑이 대화에 안내가 붙습니다. 14-5 · 14-6은 배포 웹에서 실제로 팀을 만들고 방장이 길을 고른 화면이며, 닉네임은 [호칭], 초대 코드는 예시 값으로 가렸습니다. 22는 맑은날 문화길을 마친 뒤의 완주 카드입니다. 20 컷씬의 그림 자리는 코드에 아직 일러스트가 없어 그대로입니다 (dev/app/src/app/cutscene.tsx). 같은 장소에서 처음 받은 퀴즈가 다른 장소(대구콘서트하우스)를 묻는 경우가 있었습니다 [확인 필요].</p></div>`;
+}
+function S_LIST(){
+  return `<div class="paper pad">${head('화면 목록','SCR-04 · 25개 + 이어지지 않는 화면')}<table class="t"><thead><tr><th>ID</th><th>화면</th><th>경로</th><th>주요 기능</th><th>부르는 API</th></tr></thead><tbody>${
+  SCR.map(s=>`<tr data-layer="${s.n} ${esc(s.nm)}" data-kind="표 행"><td class="m">SCR-${String(s.n).padStart(2,'0')}</td><td><b>${esc(s.nm)}</b>${s.ai?' <span class="tag a">AI</span>':''}${s.key?' <span class="tag p">시연</span>':''}</td><td class="m">${esc(s.p)}</td><td>${esc(s.d)}</td><td class="m" style="font-size:12px">${esc(s.api)}</td></tr>`).join('')}</tbody></table>
+  <h3 style="margin:26px 0 8px;font-size:17px">코드에는 있지만 지금 이동이 이어지지 않는 화면 <span class="mono" style="font-size:12px;color:var(--pMuted)">[결정 필요]</span></h3>
+  <table class="t"><tbody>${[
+  ['/today/routes · /today/route/[n]','길 3개 · 코스 브리핑. 지금은 14 오늘의 길 대화 안에서 보여 줌'],['/mission','미션 단계 화면. 지금은 18 여행 지도 대화 안에서 함'],
+  ['/welcome','닉네임·나이대 입력. 지금 게이트는 7 첫 만남으로 보냄'],['/location · /location_setting · /district','위치 확인·구군 고르기. 지금은 14 오늘의 길에서 정함'],
+  ['/team · /team/create · /team/join · /team/[id]','친구와 함께. 지금은 14 오늘의 길 대화에서 시작'],['/soon','준비 중 안내 (여러 화면에서 옴)'],
+  ['/games/board','예전 순위표 주소 → 24 게임 페이지로 넘김'],['/map_test · /badge_preview · /tutorial_preview','개발용 확인 화면']
+  ].map(r=>`<tr><td class="m" style="width:38%">${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ================= 3. DB 설계서 ================= */
+const T={
+ 'auth.users':['Supabase Auth 계정',[['id','uuid','PK']],1],
+ account_usernames:['로그인 아이디',[['user_id','uuid','PK FK'],['username','text',''],['created_at','timestamptz','']]],
+ profiles:['닉네임 · 나이대',[['user_id','uuid','PK FK'],['nickname','text',''],['age_group','text',''],['created_at','timestamptz',''],['updated_at','timestamptz','']]],
+ room_layouts:['3D 방 배치',[['user_id','uuid','PK FK'],['items','jsonb',''],['updated_at','timestamptz','']]],
+ places:['장소 (중구)',[['id','text','PK'],['name','text',''],['district','text',''],['address','text',''],['place_kind','text',''],['lat · lng','double',''],['type','text',''],['indoor','boolean',''],['mode_allowed','text[]',''],['open_hour · close_hour','smallint',''],['closed_weekdays','smallint[]',''],['hours_text · closed_text','text',''],['fee_type · fee_detail','text',''],['contact · website','text',''],['status','text','운영 상태'],['status_updated_at','timestamptz',''],['verify_state · verified_at','text · date',''],['source · source_ref','text',''],['caution · note','text',''],['role','text','기본 visit'],['permission_state','text',''],['fee_estimated · receipt_ok','boolean',''],['coord_source · coord_checked_at','text · date',''],['zone · route_order','text · smallint',''],['stairs · slope · rest_spots','text','접근성'],['edu_fit · access_note','text',''],['access_source · access_checked_at','text · date',''],['created_at · updated_at','timestamptz','']]],
+ place_mode_fit:['날씨 모드별 장소 적합도',[['place_id','text','PK FK'],['mode','text','PK'],['fit','text',''],['is_estimated','boolean',''],['usage_role · usage_text','text',''],['note','text',''],['created_at','timestamptz','']]],
+ place_status_log:['운영 상태 바뀐 기록',[['id','bigint','PK'],['place_id','text','FK'],['from_status · to_status','text',''],['operator','text',''],['changed_at','timestamptz','']]],
+ place_stories:['장소 이야기 문장',[['id','text','PK'],['place_id','text','LR'],['sentence','text',''],['source_ids','text[]','LR'],['caution','boolean','주의 소재'],['status','text',''],['note','text',''],['checked_at','date',''],['created_at','timestamptz','']]],
+ story_sources:['이야기 출처',[['id','text','PK'],['title','text',''],['url','text',''],['kind','text',''],['checked_at','date',''],['created_at','timestamptz','']]],
+ place_areas:['장소가 속한 권역',[['place_id','text','PK LR'],['area','text','']]],
+ area_neighbors:['이웃 권역',[['area','text','PK'],['neighbor','text','PK']]],
+ food_spots:['먹거리 장소',[['id','text','PK'],['name','text',''],['area · dong','text','LR'],['address · menu','text',''],['hours_text','text',''],['open_min · close_min','smallint',''],['break1/2 시작·끝','smallint',''],['closed_text','text',''],['designation · story','text',''],['source_url','text',''],['permission_state','text',''],['checked_at','date',''],['created_at · updated_at','timestamptz','']]],
+ courses:['코스',[['id','text','PK'],['title','text',''],['theme','text',''],['district','text',''],['duration_min','smallint',''],['start_place_id','text','LR'],['published','boolean',''],['note','text',''],['created_at · updated_at','timestamptz','']]],
+ course_routes:['코스의 모드별 장소 순서',[['id','bigint','PK'],['course_id','text','FK'],['type','text','UQ'],['ordered_place_ids','text[]','LR'],['note','text',''],['created_at','timestamptz','']]],
+ parties:['친구와 함께 (일행)',[['id','uuid','PK'],['host_user_id','uuid','FK'],['invite_code','text',''],['companion · theme','text',''],['zone · variant','text',''],['started_at · expires_at','timestamptz',''],['created_at','timestamptz','']]],
+ party_members:['일행 구성원',[['party_id','uuid','PK FK'],['user_id','uuid','PK FK'],['age_group','text',''],['role','text','host · member'],['joined_at','timestamptz','']]],
+ party_routes:['일행의 길 (버전)',[['id','bigint','PK'],['party_id','uuid','FK'],['mode','text','UQ'],['version','integer','UQ'],['title · reason','text',''],['picker','text',''],['place_ids','text[]','LR'],['created_at','timestamptz','']]],
+ party_route_candidates:['일행 후보 길 묶음',[['id','bigint','PK'],['party_id','uuid','FK'],['mode · set_no · idx','text · int','UQ'],['title · reason','text',''],['picker','text',''],['place_ids','text[]','LR'],['created_at','timestamptz','']]],
+ agent_stamps:['도장 장부 (추가만)',[['id','bigint','PK'],['user_id','text','LR UQ'],['place_id','text','LR UQ'],['kind','text',''],['ticket_id','text',''],['created_at','timestamptz','']]],
+ agent_submissions:['미션 제출 기록',[['id','bigint','PK'],['user_id','text','LR'],['place_id','text','LR'],['kind','text',''],['image_hash','text','원본 대신'],['passed','boolean',''],['reason_code','text',''],['created_at','timestamptz','']]],
+ agent_diaries:['하랑이 일기',[['id','bigint','PK'],['user_id','text','LR'],['trip_ref','text',''],['body','text',''],['source','text','AI · 틀'],['created_at','timestamptz','']]],
+ agent_cards:['하랑이 카드',[['id','bigint','PK'],['user_id','text','LR'],['trip_ref','text',''],['place_id','text','LR'],['caption','text',''],['stamped','boolean',''],['image_mime · image_data','text',''],['source','text',''],['created_at','timestamptz','']]],
+ game_plays:['미니 게임 판 기록',[['id','bigint','PK'],['user_id','uuid','FK'],['game · mode','text',''],['place_id','text','LR'],['on_site','boolean','도착 확인'],['cleared','boolean',''],['score','integer','서버 계산'],['duration_ms · moves','integer',''],['ticket_id','uuid',''],['created_at','timestamptz','']]],
+ agent_runs:['에이전트 실행 1회',[['id','uuid','PK'],['agent','text',''],['started_at','timestamptz',''],['actor_key','text','가린 값'],['created_at','timestamptz','']]],
+ agent_run_steps:['실행 단계 (추가만)',[['id','bigint','PK'],['run_id','uuid','FK UQ'],['seq','integer','UQ'],['node · kind','text',''],['attempt · duration_ms','integer',''],['input_summary · prompt · output','jsonb',''],['model · prompt_version','text',''],['verdict · reason_code','text',''],['llm_calls · *_tokens','integer',''],['created_at','timestamptz','']]],
+ agent_run_ends:['실행 끝 결과',[['run_id','uuid','PK FK'],['ended_at','timestamptz',''],['outcome','text',''],['fallback_reason','text',''],['created_at','timestamptz','']]],
+ place_candidates:['새 장소 후보 (승인 전)',[['id','uuid','PK'],['name · type · district','text',''],['source_url','text',''],['lat · lng','double',''],['open_hour · close_hour','smallint',''],['caution','text',''],['status · status_reason','text','승인 상태'],['created_at · updated_at','timestamptz','']]],
+ place_updates:['장소 정보 변경 후보',[['id','uuid','PK'],['place_id','text','LR'],['field','text',''],['old_value · new_value','text',''],['source_url','text',''],['status · status_reason','text','승인 상태'],['created_at · updated_at','timestamptz','']]],
+};
+const GHOST=new Set();
+function ent(name,ghost){const [ko,cols]=T[name];const show=ghost?cols.filter(c=>c[2].includes('PK')):cols;
+  return `<div class="ent${ghost?' ghost':''}" data-t="${name}" data-layer="${name}" data-kind="${ghost?'참조 테이블':'테이블'}"><div class="eh"><b>${name}</b><span>${esc(ghost?'다른 모듈 · '+ko:ko)}</span></div>${
+   show.map(([c,y,k])=>{const ks=k.split(' ').filter(x=>['PK','FK','LR','UQ'].includes(x));const rest=k.split(' ').filter(x=>!['PK','FK','LR','UQ'].includes(x)).join(' ');
+    return `<div class="r"><span class="c" title="${esc(rest)}">${esc(c)}</span><span class="y">${esc(y)}</span><span>${ks.map(x=>`<span class="k ${x}">${x}</span>`).join(' ')}</span></div>`;}).join('')}${ghost&&cols.length>show.length?`<div class="more">열 ${cols.length}개 중 키만 표시</div>`:''}</div>`;}
+// 모듈 ERD: cols = [[테이블,…],…], ghosts = 다른 모듈 테이블, rel = [from,to,실선 FK여부,라벨]
+function erd(cols,ghosts,rel,w){
+  return {html:`<div class="erd" data-erd='${JSON.stringify({cols,rel})}' style="width:${w}px">${cols.map(c=>c.map(t=>ent(t,ghosts.includes(t))).join('')).join('')}</div>`};}
+function layoutErd(root){
+  root.querySelectorAll('.erd').forEach(e=>{
+    const {cols,rel}=JSON.parse(e.dataset.erd);const CWID=270,GAP=110,VG=34;let maxH=0;const box={};
+    cols.forEach((c,ci)=>{let y=0;c.forEach(t=>{const el=e.querySelector(`.ent[data-t="${t}"]`);el.style.left=(ci*(CWID+GAP))+'px';el.style.top=y+'px';box[t]={x:ci*(CWID+GAP),y,w:CWID,h:el.offsetHeight,c:ci};y+=el.offsetHeight+VG;});maxH=Math.max(maxH,y);});
+    e.style.height=maxH+'px';
+    let s=`<svg class="rel" width="${e.offsetWidth}" height="${maxH}"><defs><marker id="crow${e.dataset.i||''}" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M0,6 L11,6 M11,1 L4,6 L11,11" fill="none" stroke="var(--arrow)" stroke-width="1.4"/></marker></defs>`;
+    const oc={};
+    rel.forEach(([a,b,fk,l])=>{const A=box[a],B=box[b];if(!A||!B)return;const k=(oc[a+b]=(oc[a+b]||0));const ya=A.y+22+(oc[a]=(oc[a]||0)+1)*8,yb=B.y+22;let d;
+      if(A.c===B.c){const x=A.x+A.w;d=`M${x},${ya} C${x+60},${ya} ${x+60},${yb} ${x},${yb}`;}
+      else if(A.c>B.c){const x1=A.x,x2=B.x+B.w,m=(x1+x2)/2;d=`M${x1},${ya} C${m},${ya} ${m},${yb} ${x2},${yb}`;}
+      else{const x1=A.x+A.w,x2=B.x,m=(x1+x2)/2;d=`M${x1},${ya} C${m},${ya} ${m},${yb} ${x2},${yb}`;}
+      s+=`<path d="${d}" fill="none" stroke="var(--arrow)" stroke-width="1.5"${fk?'':' stroke-dasharray="5 4"'} marker-start="url(#crow${e.dataset.i||''})"><title>${esc(a+' → '+b+(l?' · '+l:''))}</title></path>`;});
+    e.insertAdjacentHTML('beforeend',s+'</svg>');
+  });
+}
+const ERD_LEG=`<div class="legendrow"><span><span class="k PK" style="font:700 10px var(--f-mono);padding:0 5px;border-radius:3px;background:#fde7a6;color:#6b4a00">PK</span> 기본 키</span><span><span style="font:700 10px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--appF);color:var(--appT)">FK</span> 외래 키 (DB가 막음)</span><span><span style="font:700 10px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--dbF);color:var(--dbT)">LR</span> 논리 참조 (코드가 맞춤)</span><span><span style="font:700 10px var(--f-mono);padding:0 5px;border-radius:3px;background:var(--srvF);color:var(--srvT)">UQ</span> 함께 겹치지 않음</span><span><i class="ln"></i>FK 관계 (갈래 끝 = 여러 개 쪽)</span><span><i class="ln d"></i>논리 참조</span><span><i style="border-style:dashed;border-color:var(--pInk)"></i>다른 모듈 테이블</span></div>`;
+const DOMS=[
+ ['계정 · 프로필','D-02',['auth.users','account_usernames','profiles','room_layouts'],'Supabase Auth 계정 하나에 아이디 · 프로필 · 방 배치가 하나씩 붙습니다.'],
+ ['장소 · 코스','D-03',['places','place_mode_fit','place_status_log','place_stories','story_sources','place_areas','area_neighbors','food_spots','courses','course_routes'],'규칙 엔진과 길 만들기가 읽는 원본 자료. 운영자가 상태를 바꿉니다.'],
+ ['친구와 함께','D-04',['parties','party_members','party_routes','party_route_candidates'],'일행이 같은 길을 보도록 길을 버전으로 저장합니다.'],
+ ['여행 기록 · 게임','D-05',['agent_stamps','agent_submissions','agent_diaries','agent_cards','game_plays'],'도장은 (이용자, 장소)마다 한 번, 추가만 합니다.'],
+ ['실행 기록 · 운영','D-06',['agent_runs','agent_run_steps','agent_run_ends','place_candidates','place_updates'],'에이전트의 모든 단계와 사람 승인을 기다리는 후보.'],
+];
+const D_ALL=()=>`<div class="paper pad">${head('ERD 전체 (도메인 지도)','DB-01 · Supabase PostgreSQL · 테이블 28개')}
+ <div class="domgrid">${DOMS.map(([n,id,ts,p])=>`<div class="dom" data-layer="${n}" data-kind="도메인"><h4>${n} <span class="mono" style="font-size:12px;color:var(--pMuted)">${id}</span></h4><div class="chips">${ts.map(t=>`<span>${t}</span>`).join('')}</div><p>${p}</p></div>`).join('')}
+ <div class="dom" style="border-color:var(--pRed)"><h4>도메인을 잇는 관계</h4><ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.7">
+ <li><b class="mono">auth.users</b> → profiles · account_usernames · room_layouts · parties · party_members · game_plays (FK)</li>
+ <li><b class="mono">places</b> ← place_mode_fit · place_status_log (FK)</li>
+ <li><b class="mono">places</b> ← 코스 · 일행 길 · 도장 · 카드 · 게임의 place_id (논리 참조, 장소 id 텍스트)</li>
+ <li>agent_* 의 user_id는 text라서 auth.users와 논리 참조</li></ul></div></div>
+ <ul class="rules" style="margin-top:18px"><li>앱은 DB에 직접 접속하지 않습니다. 서버만 service role로 읽고 씁니다.</li><li>이용자 좌표는 어느 테이블에도 저장하지 않습니다. places의 lat · lng는 장소 좌표입니다.</li><li>도장 · 실행 단계는 추가만 합니다 (고치거나 지우지 않음). 방문 중복은 (user_id, place_id) 고유 제약으로 막습니다.</li><li>구조 변경은 dev/supabase/migrations/ 에 새 SQL 파일로만 추가합니다.</li></ul></div>`;
+const D_MOD=(i)=>{const L=[
+ [[['auth.users'],['account_usernames','profiles','room_layouts']],['auth.users'],[['account_usernames','auth.users',1],['profiles','auth.users',1],['room_layouts','auth.users',1]],660],
+ [[['courses','course_routes','story_sources','place_stories'],['places'],['place_mode_fit','place_status_log','place_areas','area_neighbors','food_spots']],[],[['course_routes','courses',1],['courses','places',0,'start_place_id'],['course_routes','places',0,'ordered_place_ids'],['place_stories','places',0],['place_stories','story_sources',0,'source_ids'],['place_mode_fit','places',1],['place_status_log','places',1],['place_areas','places',0],['area_neighbors','place_areas',0,'area'],['food_spots','place_areas',0,'area']],1040],
+ [[['auth.users'],['parties','party_members'],['party_routes','party_route_candidates'],['places']],['auth.users','places'],[['parties','auth.users',1,'host_user_id'],['party_members','parties',1],['party_members','auth.users',1],['party_routes','parties',1],['party_route_candidates','parties',1],['party_routes','places',0,'place_ids'],['party_route_candidates','places',0,'place_ids']],1430],
+ [[['auth.users'],['agent_stamps','agent_submissions','agent_diaries','agent_cards','game_plays'],['places']],['auth.users','places'],[['agent_stamps','auth.users',0],['agent_submissions','auth.users',0],['agent_diaries','auth.users',0],['agent_cards','auth.users',0],['game_plays','auth.users',1],['agent_stamps','places',0],['agent_submissions','places',0],['agent_cards','places',0],['game_plays','places',0]],1040],
+ [[['agent_runs'],['agent_run_steps','agent_run_ends'],['place_candidates','place_updates'],['places']],['places'],[['agent_run_steps','agent_runs',1],['agent_run_ends','agent_runs',1],['place_updates','places',0]],1430],
+ ][i];const d=DOMS[i];const e=erd(L[0],L[1],L[2],L[3]);
+ return `<div class="paper pad" style="min-width:${L[3]+80}px">${head(d[0],`DB-0${i+2} · 테이블 ${d[2].filter(t=>t!=='auth.users').length}개`)}<p style="margin:-8px 0 20px;color:var(--pMuted)">${esc(d[3])}</p>${e.html}${ERD_LEG}</div>`;};
+
+/* ================= 4. API 설계서 ================= */
+const API=[
+ ['계정 · 프로필','/account · /profile · Supabase Auth','API-02',[
+  ['POST','/account/username/check','없음 (횟수 제한)','{ username }','{ available }','3 회원가입'],
+  ['POST','/account/login','없음 (횟수 제한 · 캡차)','{ username, password, captchaToken? }','{ accessToken, refreshToken } · 없는 아이디와 틀린 비밀번호는 같은 답','2 로그인'],
+  ['GET','/account/username','로그인','—','{ username | null }','4 아이디 찾기'],
+  ['POST','/account/username','로그인','{ username }','{ username } · 409 USERNAME_TAKEN · USERNAME_LOCKED','6 아이디 정하기'],
+  ['POST','/account/delete','로그인','— (계정은 토큰에서만)','{ deleted: true }','10 내 정보'],
+  ['GET','/profile','로그인','—','프로필 · 404 PROFILE_NOT_FOUND → 첫 만남으로','앱 시작 (게이트)'],
+  ['POST','/profile/check','로그인','{ nickname }','{ available }','7 첫 만남'],
+  ['PUT','/profile','로그인','{ nickname?, ageGroup }','프로필 · 409 NICKNAME_TAKEN · NICKNAME_LOCKED','7 첫 만남'],
+  ['SDK','Supabase Auth','—','signUp · signInWithPassword · signInWithOtp · verifyOtp · resetPasswordForEmail · updateUser','세션 (access · refresh 토큰)','2~5 계정 화면'],
+ ]],
+ ['날씨 · 길','/weather · /recommend · /courses · /walk · /place-status','API-03',[
+  ['POST','/weather','로그인','{ latitude, longitude }','지금 기온 · 기준 시(hour) · 모드 · 못 읽으면 unavailable','8 홈 · 9 날씨'],
+  ['POST','/weather/mode','로그인','{ latitude, longitude, previousMode? }','{ mode, reason, hour, baseTime } · 날씨 불가면 UNKNOWN','18 여행 지도'],
+  ['POST','/recommend','로그인 · 문지기 출구','{ latitude, longitude, district?, previousMode?, ageGroup?, theme?, companion?, zone?, variant?, refresh?, excludePlaceIds?, briefing?, count? }','오늘의 길 (장소 순서 · 모드 · 고른 이유 · 하랑이 브리핑)','14 오늘의 길'],
+  ['GET','/courses','로그인','—','게시된 코스 목록 (장소 유형 포함)','15 모든 길'],
+  ['POST','/courses/:id/route','로그인','{ latitude, longitude, previousMode? }','이 코스의 오늘 길','16 코스 상세'],
+  ['POST','/walk','로그인','{ placeIds[], latitude?, longitude?, mode?: walk | transit }','구간별 경로 (legs · legEnds)','18 여행 지도'],
+  ['GET','/place-status?ids=J05,J11','로그인','쿼리 ids (장소 번호만)','{ places: [{ id, status: open | paused | unknown }] }','18 여행 지도'],
+ ]],
+ ['친구와 함께','/parties (라우터 안에서 로그인 확인 · 문지기 출구)','API-04',[
+  ['POST','/parties','로그인','{ ageGroup, companion?, theme?, zone?, variant? }','일행 + 초대 코드','14 오늘의 길 (친구와 함께)'],
+  ['POST','/parties/join','로그인','{ inviteCode, ageGroup }','일행 · 409 PARTY_FULL · 410 PARTY_EXPIRED','14'],
+  ['GET','/parties/:id','로그인 (구성원)','—','일행 정보 (다른 사람 id 없음, 초대 코드는 방장만)','14'],
+  ['POST','/parties/:id/candidates','로그인 (방장)','{ latitude, longitude, district?, previousMode?, briefing?, more? }','후보 길 최대 3개 (묶음 번호 setNo)','14'],
+  ['POST','/parties/:id/route','로그인 (방장 · 시작 전)','{ mode, setNo, index }','고른 길 (새 버전) · 409 STALE_CANDIDATES','14'],
+  ['POST','/parties/:id/recommend','로그인 (구성원)','{ latitude, longitude, district?, previousMode?, briefing? }','같은 일행 · 같은 모드면 저장된 같은 길','14'],
+  ['POST','/parties/:id/start','로그인 (방장)','—','시작 처리 · 409 ALREADY_STARTED','14'],
+  ['POST','/parties/:id/refresh','로그인','{ latitude, longitude, routeVersion, district?, previousMode?, briefing? }','새 길 (새 버전) · 409 STALE_ROUTE · REFRESH_LIMIT','18 여행 지도'],
+ ]],
+ ['에이전트','/agents (로그인 → 문지기 입구 → 문지기 출구 → 하루 상한)','API-05',[
+  ['POST','/agents/talk','로그인','{ text (1~200자) | submission | command: { tool, args } } + 위치 · 사진은 코드가 에이전트에만 넘김','{ reply, results[], 생각 단계 } · AGENT_TALK=on일 때만','14 오늘의 길 · 18 여행 지도'],
+  ['POST','/agents/chat','로그인','{ question, placeIds? }','답 + 근거 종류 · 근거 없으면 모른다고 답함','11 하랑이와 대화'],
+  ['POST','/agents/mission/start','로그인','{ placeId, position, allowedKinds? }','{ ticketId, 장소 설명 · 과제 } (정답은 보내지 않음)','18 (지휘자 꺼짐 때)'],
+  ['POST','/agents/mission/submit','로그인','{ ticketId, answer? | imageBase64?, position }','판정 · 도장 (서버가 계산)','18'],
+  ['POST','/agents/mission/hint','로그인','{ ticketId }','힌트 (코드)','18'],
+  ['POST','/agents/mission/replay','로그인','{ ticketId }','과제 다시','18'],
+  ['GET','/agents/stamps','로그인','—','내 도장 목록','18'],
+  ['POST','/agents/diary','로그인','장소 id · 길 이름 · 날짜 (방문 사실은 도장 장부로 정함)','하랑이 일기 · 실패하면 틀 일기','22 내 여행 카드'],
+  ['POST','/agents/card','로그인','{ tripRef, … }','여행 하나에 카드 한 장 (있으면 저장된 것)','18 완주'],
+ ]],
+ ['게임 · 방 · 상태','/games · /room · /health','API-06',[
+  ['POST','/games/start','로그인','{ game, mode, placeId?, position? }','{ ticketId, seed, onSite }','19 · 25 게임'],
+  ['POST','/games/finish','로그인','{ ticketId, log, times? }','{ score, cleared, durationMs, moves } (앱 점수는 받지 않음)','19 · 25'],
+  ['GET','/games/board?game=&mode=&place=&period=','로그인','쿼리','{ top: [{ rank, name, score, … }], me }','24 게임 페이지'],
+  ['GET','/room','로그인','—','{ items | null }','8 홈'],
+  ['PUT','/room','로그인','{ items: [{ id, kind, x, z, rot }] }','{ items }','8 홈 (꾸미기)'],
+  ['GET','/health','없음','—','서버 상태','배포 확인'],
+ ]],
+ ['관리자','/admin/api (관리자 전용 로그인 · 세션)','API-07',[
+  ['POST','/admin/api/login · logout','관리자 아이디·비밀번호','{ username, password }','세션 쿠키','관리자 화면'],
+  ['GET','/admin/api/runs · /runs/:id','관리자','—','실행 기록 목록 · 한 건의 단계','관리자 화면'],
+  ['GET','/admin/api/stats · /e2e · /presence','관리자','—','통계 · 흐름 점검 · 접속 현황','관리자 화면'],
+  ['POST','/admin/api/try/:agent','관리자','에이전트 입력','에이전트 시험 실행','관리자 화면'],
+  ['GET · POST','/admin/api/place-status (/:id · /history)','관리자','{ status }','장소 운영 상태 바꾸기 · 기록','관리자 화면'],
+  ['GET · POST','/admin/api/place-db/candidates · discover · refresh · decide · manual','관리자','후보 · 승인 결정','장소 DB 갱신 후보와 사람 승인','관리자 화면'],
+  ['GET · POST','/admin/api/golden · scenarios · agent-eval · toolcall-eval','관리자','—','평가 세트 실행 · 결과','관리자 화면'],
+ ]],
+];
+const API_ALL=()=>{const it=[];
+  it.push({z:[20,16,960,110,'앱 · server_api.ts · agents_api.ts · games_api.ts']});
+  it.push({b:[40,54,920,52,'app','Authorization: Bearer <Supabase 액세스 토큰>','좌표는 본문(body)으로만 · Content-Type: application/json']});
+  it.push({a:[[500,106],[500,146]]});
+  it.push({z:[20,146,960,96,'서버 입구 (app.js)']});
+  it.push({b:[40,182,920,46,'srv','','요청 기록 → CORS (GET · POST · PUT) → requireLogin → 문지기 입구·출구 (/agents) → 하루 상한 (설정 때만)']});
+  const g=[['계정 · 프로필','/account · /profile',9,'srv'],['날씨 · 길','/weather · /recommend · /courses · /walk · /place-status',7,'srv'],['친구와 함께','/parties',8,'srv'],['에이전트','/agents',9,'ai'],['게임 · 방','/games · /room · /health',6,'srv'],['관리자','/admin/api',30,'per']];
+  g.forEach((x,i)=>{const col=i%3,row=Math.floor(i/3);const X=40+col*310,Y=290+row*110;it.push({b:[X,Y,290,80,x[3],`${x[0]} (${x[2]})`,x[1]]});});
+  it.push({a:[[500,242],[500,282]]});
+  it.push({legend:540,keys:[['app','앱'],['srv','서버 라우트'],['ai','AI 에이전트'],['per','관리자 전용']]});
+  return `<div class="paper pad">${head('API 지도','API-01 · 경로 그룹 6개 · 기준 주소는 Railway 서버')}${bd(1000,560,it)}
+  <div class="cols2" style="margin-top:20px"><div><h3 style="margin:0 0 8px;font-size:17px">공통 규칙</h3><ul class="rules">
+  <li>인증: Supabase 로그인 토큰을 Authorization 헤더로 보냅니다. /health와 /account의 아이디 확인 · 아이디 로그인만 로그인 없이 열립니다.</li>
+  <li>메서드는 GET · POST · PUT만 씁니다 (CORS 허용). 지우기도 POST로 합니다 (/account/delete).</li>
+  <li>좌표 · 아이디 · 닉네임은 주소(URL)에 넣지 않고 본문으로 보냅니다.</li>
+  <li>응답에 정답 · 장소 좌표 · 계정 식별자를 넣지 않습니다.</li></ul></div>
+  <div><h3 style="margin:0 0 8px;font-size:17px">오류 응답 <span class="mono" style="font-size:12px">{ "error": "CODE" }</span></h3><table class="t"><tbody>
+  ${[['400','INVALID_INPUT','입력 형식이 틀림 (입력값은 되돌려 주지 않음)'],['401','UNAUTHORIZED','로그인 토큰 없음 · 만료'],['403','NOT_HOST','방장만 할 수 있음'],['404','NOT_FOUND · PROFILE_NOT_FOUND','없음'],['409','STALE_ROUTE · STALE_CANDIDATES · *_TAKEN · *_LOCKED','오래된 화면 · 이미 있음'],['410','PARTY_EXPIRED · TICKET_EXPIRED','시간이 지남'],['422','TOO_FAST · COORD_NOT_FOUND','판정할 수 없음'],['429','TOO_MANY_ATTEMPTS · TOO_MANY_REFRESHES','횟수 초과'],['503','AGENT_OFF','AI 키 없음 · 스위치 꺼짐']].map(r=>`<tr><td class="m">${r[0]}</td><td class="m" style="font-size:11.5px">${r[1]}</td><td>${r[2]}</td></tr>`).join('')}
+  </tbody></table></div></div></div>`;};
+const API_MOD=i=>{const [n,base,id,rows]=API[i];return `<div class="paper pad">${head(n,`${id} · ${esc(base)}`)}<table class="t"><thead><tr><th style="width:70px">메서드</th><th>경로</th><th>인증</th><th>요청</th><th>응답</th><th>부르는 화면</th></tr></thead><tbody>${
+  rows.map(r=>`<tr data-layer="${esc(r[0]+' '+r[1])}" data-kind="엔드포인트"><td>${r[0].split(' · ').map(m=>`<span class="mt ${m}">${m}</span>`).join(' ')}</td><td class="m"><b>${esc(r[1])}</b></td><td style="white-space:nowrap">${esc(r[2])}</td><td class="m" style="font-size:12px">${esc(r[3])}</td><td style="font-size:12.5px">${esc(r[4])}</td><td style="font-size:12.5px">${esc(r[5])}</td></tr>`).join('')}</tbody></table>
+  <p class="fnote">근거: dev/server/src/routes/ 각 파일의 경로 주석${i===5?' · admin/admin_router.js':''}. 요청 · 응답의 세부 필드는 코드 주석 기준이며 전체 스키마 문서는 아직 없습니다 [확인 필요].</p></div>`;};
+
+/* ================= 추가: C4 컨텍스트 · 표준 레이어 · 피그마형 화면 보드 · 시퀀스 ================= */
+const A_CTX=()=>`<div class="paper pad">${head('시스템 컨텍스트 다이어그램 (C4 Level 1)','ARCH-00 · 누가 쓰고, 무엇과 이어지나')}${bd(1100,500,[
+  {b:[40,60,230,90,'per','이용자 (여행자)','대구 중구를 걷는 사람','폰 · 웹 브라우저'],pill:0},
+  {b:[40,320,230,90,'per','운영자','장소 운영 상태 · 실행 기록 관리']},
+  {b:[390,160,320,170,'ink','대프리카 앱 (TREAGENT)','날씨에 맞춰 걷는 길을 권하고','미션 · 도장 · 카드로 여행을 남김','','[Expo 앱 + Express 서버]']},
+  {b:[840,30,230,70,'db','Supabase','로그인 · 데이터베이스']},
+  {b:[840,115,230,70,'ext','기상청 API','격자 단위 날씨']},
+  {b:[840,200,230,70,'ext','T맵 API','보행 · 대중교통 길 · 지도']},
+  {b:[840,285,230,70,'ext','Gemini API','길 구성 · 대사 · 사진 판정']},
+  {b:[840,370,230,70,'ext','Tavily','웹 검색 (출처 표시)']},
+  {a:[[270,105],[330,105],[330,215],[388,215]],l:[336,160,'길 고르기 · 여행 기록 [HTTPS]']},
+  {a:[[270,365],[330,365],[330,280],[388,280]],l:[336,330,'관리자 화면 /admin']},
+  {a:[[710,190],[775,190],[775,65],[838,65]]},{a:[[710,215],[790,215],[790,150],[838,150]]},
+  {a:[[710,240],[838,235]]},{a:[[710,265],[790,265],[790,320],[838,320]]},{a:[[710,290],[775,290],[775,405],[838,405]]},
+  {legend:478,keys:[['per','사람'],['ink','우리 시스템'],['db','Supabase'],['ext','외부 서비스'],['','요청 방향']]},
+])}<p class="fnote">C4 모델의 1단계 그림입니다. 2단계(컨테이너)는 ARCH-01 전체 구성도, 3단계(컴포넌트)는 ARCH-03 · 04 · 05 모듈 그림이 맡습니다.</p></div>`;
+
+const A_LAYER2=()=>{
+  const L=[['1','표현 계층','Presentation','app',['홈 (3D 방)','오늘의 길','여행 지도','장부 · 카드','미니 게임','계정 화면']],
+   ['2','앱 서비스 계층','Client Service','app',['Auth · Profile 상태','Today · TripTalk 상태','server_api','agents_api','games_api','위치 · 걷는 길']],
+   ['3','API 게이트웨이 계층','Middleware','srv',['요청 기록','CORS','토큰 확인','문지기 입구','문지기 출구','하루 상한']],
+   ['4','응용 계층','Routes','srv',['/account · /profile','/weather · /recommend','/courses · /walk','/parties','/agents','/games · /room']],
+   ['5','도메인 계층','Domain · AI','ai',['규칙 엔진 · decideMode','장소 고르기','길 구성 (AI)','지휘자 · 에이전트','게임 판 · 다시 계산','일행 규칙']],
+   ['6','인프라 계층','Adapters','ext',['기상청 어댑터','T맵 어댑터','Gemini 어댑터','Tavily 어댑터','저장소 · *_store','실행 기록 · recorder']],
+   ['7','데이터 계층','Data · External','db',['Supabase Auth','PostgreSQL','기상청 API','T맵 API','Gemini API','Tavily API']]];
+  const W=1180,T=20,H=86,G=12,BX=262,BW=700,CX=BX+BW+22,HH=T+7*(H+G)+6;const Y=i=>T+i*(H+G);
+  let s=`<svg class="bd" width="${W}" height="${HH}" viewBox="0 0 ${W} ${HH}"><defs><marker id="lyA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--arrow)"/></marker></defs>`;
+  [['클라이언트 · Expo 앱',0,1],['서버 · Railway',2,5],['데이터 · 외부',6,6]].forEach(([t,a,b])=>{const y1=Y(a)+4,y2=Y(b)+H-4,m=(y1+y2)/2;
+    s+=`<path d="M40,${y1} H32 V${y2} H40" fill="none" stroke="var(--pInk)" stroke-width="1.6"/><text class="s" style="font-weight:700" transform="rotate(-90 20 ${m})" x="20" y="${m+4}">${t}</text>`;});
+  L.forEach(([n,ko,en,c,cs],i)=>{const y=Y(i);
+    s+=`<g class="${c}" data-layer="${n}. ${ko}" data-kind="계층"><rect x="52" y="${y}" width="190" height="${H}" rx="3" style="fill:#1d2939;stroke:#1d2939"/><text class="t" style="fill:#fff" x="147" y="${y+38}">${n}. ${ko}</text><text class="s" style="fill:#c7d0dd" x="147" y="${y+58}">${en}</text>`;
+    s+=`<rect x="${BX}" y="${y}" width="${BW}" height="${H}" rx="3" style="fill:#f4f6f9;stroke:#c9d0da"/><rect x="${BX}" y="${y}" width="6" height="${H}" style="fill:var(--${c}S);stroke:none"/>`;
+    const cw=(BW-32-50)/6;cs.forEach((t,j)=>{const x=BX+16+j*(cw+10);const ls=t.split(' · ');
+      s+=`<rect x="${x}" y="${y+18}" width="${cw}" height="50" rx="3" style="fill:#fff"/>`+ls.map((l,k)=>`<text class="s" style="font-size:12px" x="${x+cw/2}" y="${y+43-(ls.length-1)*8+k*16+4}">${esc(l)}</text>`).join('');});
+    s+='</g>';});
+  s+=`<line x1="${BX-10}" y1="${T+4}" x2="${BX-10}" y2="${HH-14}" class="ar" marker-end="url(#lyA)"/>`;
+  [['보안 · 토큰 · 문지기 · 좌표 숨김',1,5,'per'],['관측 · 요청 기록 · 실행 기록',2,5,'srv'],['설정 · .env · Railway Variables',1,5,'db']].forEach(([t,a,b,c],j)=>{const x=CX+j*64,y1=Y(a),y2=Y(b)+H,m=(y1+y2)/2;
+    s+=`<g class="${c}" data-layer="${esc(t.split(' · ')[0])} (공통 관심사)" data-kind="공통 관심사"><rect x="${x}" y="${y1}" width="56" height="${y2-y1}" rx="3" style="fill:#eef1f5;stroke:#98a2b3"/><text class="s" style="font-weight:700;font-size:13px;fill:#344054" transform="rotate(-90 ${x+28} ${m})" x="${x+28}" y="${m+5}">${esc(t)}</text></g>`;});
+  s+=`<text class="al" x="${CX+94}" y="${T+12}" text-anchor="middle">공통 관심사</text></svg>`;
+  return `<div class="paper pad">${head('계층 구조 (레이어드 아키텍처)','ARCH-02 · 7계층 · 공통 관심사 3개')}${s}
+  <ul class="rules" style="margin-top:16px"><li>위 계층은 바로 아래 계층만 부릅니다 (가운데 화살표). 앱(1 · 2계층)은 4계층 아래를 직접 부르지 않습니다.</li><li>오른쪽 세로 막대는 여러 계층에 걸친 공통 관심사입니다: 보안, 관측(기록), 설정.</li><li>좌표 · 비밀 키는 6계층 어댑터에서만 밖으로 나갑니다. 이용자 좌표는 저장하지 않습니다.</li></ul></div>`;};
+
+/* --- 피그마형 화면 보드 --- */
+function wire(spec){return `<div class="wf">${spec.map(x=>{const k=x.split(':')[0],v=x.slice(k.length+1);const [a,b]=v.split('|');
+  switch(k){case 'bar':return `<div class="w-bar">‹&nbsp; ${esc(v)}</div>`;case 'logo':return `<div class="w-logo"><span></span>대프리카</div>`;
+  case 'h':return `<div class="w-h">${esc(v)}</div>`;case 't':return `<div class="w-t">${esc(v)}</div>`;case 'l':return '<div class="w-l"><i></i><i></i><i></i></div>';
+  case 'i':return `<div class="w-i"><span>${esc(v)}</span><div></div></div>`;case 'ie':return `<div class="w-i e"><span>${esc(a)}</span><div></div><em>${esc(b)}</em></div>`;
+  case 'b':return `<div class="w-b">${esc(v)}</div>`;case 'b2':return `<div class="w-b2">${esc(v)}</div>`;
+  case 'chips':return `<div class="w-chips">${v.split(',').map(c=>`<span>${esc(c)}</span>`).join('')}</div>`;
+  case 'card':return `<div class="w-card"><i></i><div><b>${esc(a)}</b><span>${esc(b||'')}</span></div></div>`;
+  case 'map':return `<div class="w-map"><svg width="190" height="200"><path d="M30,170 C60,120 70,140 95,100 S140,60 160,30" fill="none" stroke="#d03a2f" stroke-width="3" stroke-dasharray="6 4"/><circle cx="30" cy="170" r="6" fill="#3456a8"/><circle cx="95" cy="100" r="7" fill="#d03a2f"/><circle cx="160" cy="30" r="7" fill="#d03a2f"/></svg></div>`;
+  case 'sheet':return `<div class="w-sheet"><b>${esc(a)}</b>${b?`<span class="w-t">${esc(b)}</span>`:''}<div class="w-l"><i></i><i></i></div></div>`;
+  case 'bl':return `<div class="w-bl">${esc(v)}</div>`;case 'br':return `<div class="w-br">${esc(v)}</div>`;
+  case 'tab':return '<div class="w-tab"><i></i><i></i><i></i><i></i></div>';case 'img':return `<div class="w-img">${esc(v||'이미지')}</div>`;
+  case 'grid':return '<div class="w-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div>';case 'room':return `<div class="w-room">${esc(v||'3D 방')}</div>`;
+  case 'stamp':return `<div class="w-stamp">${esc(v||'도장')}</div>`;default:return '<div class="w-sp"></div>';}}).join('')}</div>`;}
+function phone(s){let h='';if(s.img)h=`<img src=${JSON.stringify("assets/design_screens/"+s.img+".jpg")} alt="${esc(s.n)} 화면">`;else h=wire(s.w||[]);
+  if(s.m){const [t,p,b]=s.m.split('|');h+=`<div class="mo"><div class="pop"><b>${esc(t)}</b>${p?`<span>${esc(p)}</span>`:''}${b?`<i>${esc(b)}</i>`:''}</div></div>`;}
+  return `<div class="uiscr" data-layer="${esc(s.n)}" data-kind="화면"><div class="un">${s.img?'<em>●</em> ':''}${esc(s.n)}</div><div class="uph">${h}</div></div>`;}
+const UI=[
+ {tag:'시작 · 로그인',note:['로그인 전 화면','아이디 또는 이메일 + 비밀번호, 구글','계정 찾기는 메일 코드로 본인 확인','API: POST /account/login · Supabase Auth'],g:[
+  {t:'타이틀',s:[{n:'1 타이틀',img:'title'}]},
+  {t:'로그인',s:[{n:'2 로그인',img:'login'},{n:'2-1 입력 오류',img:'login_error',w:['logo','i:아이디 또는 이메일','ie:비밀번호|[오류 안내 문구]','b:로그인','t:아이디 찾기 · 비밀번호 찾기 · 회원가입']},{n:'2-2 로그인 중',w:['logo','i:아이디 또는 이메일','i:비밀번호','b:로그인'],m:'로그인 중||'}]},
+  {t:'계정 찾기',s:[{n:'4 아이디 찾기',img:'find_id'},{n:'4-1 메일 코드',img:'find_id_code',w:['bar:아이디 찾기','t:메일로 받은 코드를 넣는 단계','i:메일 코드','b:확인']},{n:'5 비밀번호 찾기',img:'forgot_password'},{n:'5-1 새 비밀번호',img:'forgot_new_password',w:['bar:비밀번호 찾기','i:새 비밀번호','i:새 비밀번호 확인','b:바꾸기']}]}]},
+ {tag:'회원가입 · 첫 진입',note:['게이트 순서: 로그인 → 아이디 → 프로필','아이디는 한 번만 정함','API: /account/username(/check) · /profile(/check) · PUT /profile'],g:[
+  {t:'회원가입',s:[{n:'3 회원가입',img:'signup'},{n:'3-1 아이디 중복',img:'signup_taken',w:['bar:회원가입','ie:아이디|이미 쓰는 아이디 안내','i:이메일','i:비밀번호','b:다음']},{n:'3-2 메일 확인',img:'signup_code',w:['bar:회원가입','t:메일로 받은 코드를 넣는 단계','i:메일 코드','b:확인']},{n:'3-3 가입 완료 (앱에 없음)',w:['bar:회원가입','l'],m:'가입 완료|로그인 화면으로 이동|확인'}]},
+  {t:'아이디 정하기',s:[{n:'6 아이디 정하기',img:'set_username',w:['bar:아이디 정하기','t:아이디 없는 계정이 로그인했을 때 한 번만','i:아이디','b:정하기']},{n:'6-1 아이디 오류',img:'set_username_error',w:['bar:아이디 정하기','i:아이디','b:정하기']}]},
+  {t:'첫 만남',note:'프로필이 없으면 게이트가 이곳으로 보냄',s:[{n:'7 첫 만남',img:'tutorial'},{n:'7-1 닉네임',img:'tutorial_input',w:['room:하랑이 첫 만남','bl:하랑이가 이름을 묻는 대사','i:닉네임','b:다음']},{n:'7-2 나이대',img:'tutorial_input',w:['room:하랑이 첫 만남','bl:나이대를 묻는 대사','chips:[나이대 선택지 1],[선택지 2],[선택지 3]','b:시작하기']}]}]},
+ {tag:'홈 (3D 방)',note:['문 → 오늘의 길 · 책 → 장부 · 상자 → 게임','★ 메뉴: 내 정보 · 대화 · 오늘 페이지 · 주머니','API: POST /weather · GET/PUT /room · GET /profile'],g:[
+  {t:'홈',s:[{n:'8 홈',img:'home'},{n:'8-1 ★ 메뉴 열림',img:'home',m:'★ 메뉴|내 정보 · 하랑이와 대화 · 오늘 페이지 · 주머니|닫기'},{n:'8-2 방 꾸미기',img:'home_decorate',w:['room:3D 방 (꾸미기 모드)','t:물건을 끌어 옮기고 돌림','chips:옮기기,돌리기,넣기','b:저장 (PUT /room)']}]},
+  {t:'날씨 · 내 정보',s:[{n:'9 날씨',img:'weather',w:['bar:날씨','h:지금 기온 · 기준 시','l','card:지금 할 수 있는 것|모드에 따라 바뀜','card:쉬어 갈 곳|실내 · 그늘']},{n:'10 내 정보',img:'me',w:['bar:내 정보','card:호칭|닉네임','card:지역|구 · 군','card:알림 · 글자 크기|','sp','b2:로그아웃','t:계정 지우기']},{n:'10-1 탈퇴 확인',img:'me_delete',w:['bar:내 정보','l']}]},
+  {t:'★ 메뉴 화면',s:[{n:'11 하랑이와 대화',img:'chat',w:['bar:하랑이와 대화','bl:무엇이든 물어봐','br:이용자 질문','bl:근거가 있으면 답, 없으면 모른다고 답함','sp','i:']},{n:'12 오늘 페이지',img:'today_page',w:['bar:오늘 페이지','h:오늘 걸을 장소','card:장소 1|도장 자리','card:장소 2|도장 자리','card:장소 3|도장 자리']},{n:'13 주머니',img:'pouch',w:['bar:주머니','grid','t:일부 준비 중']}]}]},
+ {tag:'오늘의 길',note:['하랑이 대화로 길을 고름','시작 위치 → 테마 → 동행 → 길 3개 → 브리핑','안전 · 보류 모드면 출발을 권하지 않음','API: /agents/talk · /recommend · /parties/*'],g:[
+  {t:'대화로 고르기',s:[{n:'14 시작 위치',img:'today',w:['bar:오늘의 길','bl:어디서 출발할까?','chips:현재 위치,중구','sp','i:']},{n:'14-1 테마 · 동행',img:'today_theme',w:['bar:오늘의 길','bl:오늘은 어떤 길?','chips:역사,문화,자연','bl:누구랑 걸어?','chips:혼자,친구와 함께,가족']},{n:'14-2 길 3개',img:'today_routes',w:['bar:오늘의 길','bl:이런 길은 어때?','card:길 A|장소 3곳 · 걷는 시간','card:길 B|장소 3곳 · 걷는 시간','card:길 C|장소 3곳 · 걷는 시간']},{n:'14-3 브리핑',img:'today_brief',w:['bar:오늘의 길','bl:하랑이 브리핑 (고른 이유)','map','b:출발하기']}]},
+  {t:'날씨 판정',note:'서버 decideMode 결과가 안전 · 보류일 때',s:[{n:'14-4 안전 안내',img:'today_safety',w:['bar:오늘의 길','bl:','l']}]},
+  {t:'친구와 함께',s:[{n:'14-5 초대 코드',img:'team_code',w:['bar:친구와 함께','h:초대 코드','img:코드 표시','t:방장만 코드를 봄','b2:코드 넣고 들어가기']},{n:'14-6 같은 길',img:'team_route',w:['bar:친구와 함께','bl:방장이 고른 길','card:같은 길|버전 1','b:함께 출발']}]},
+  {t:'모든 길',s:[{n:'15-0 위치 정하기 전',img:'courses'},{n:'15 모든 길',img:'courses_list',w:['bar:모든 길','card:코스 1|테마 · 시간','card:코스 2|테마 · 시간','card:코스 3|테마 · 시간','card:코스 4|테마 · 시간']},{n:'16 코스 상세',img:'course_detail',w:['bar:코스 상세','map','h:코스 이름','l','b:이 길로 가기']}]}]},
+ {tag:'여행',note:['T맵 길 안내 + 하랑이 대화','도착 반경 안에서 미션','도장은 서버가 판정 · 기록 (추가만)','API: /walk · /place-status · /weather/mode · /agents/talk · /agents/stamps'],g:[
+  {t:'길 안내',s:[{n:'18-0 길 고르기 전',img:'travel'},{n:'18 여행 지도',img:'travel_map',w:['map','sheet:다음 장소까지|걷는 시간 · 남은 거리','bl:하랑이 한마디']},{n:'18-1 장소 도착',img:'mission_arrive',w:['map','sheet:다음 장소까지|']},{n:'17 경로 변경 제안',img:'reroute',w:['map','sheet:다음 장소까지|'],m:'새 길을 찾았어요|운영 중단 · 날씨 변화 때 제안만|바꾸기'}]},
+  {t:'미션',s:[{n:'18-2 퀴즈',img:'mission_quiz',w:['bar:미션','bl:장소 설명 · 퀴즈','chips:보기 1,보기 2,보기 3','sp','b2:힌트']},{n:'18-3 사진 인증',img:'mission_photo',w:['bar:미션','bl:이런 사진을 찍어 줘','img:카메라 미리보기','b:사진 보내기']},{n:'18-4 도장',img:'mission_stamp',w:['bar:미션','l']}]},
+  {t:'장소 놀이',s:[{n:'19 짝맞추기',img:'card_flip'}]}]},
+ {tag:'기록',note:['첫 완주 때 컷씬 → 카드','장부: 지도 · 내 여행 · 앨범','API: POST /agents/diary · /agents/card'],g:[
+  {t:'완주',s:[{n:'20 컷씬',img:'cutscene',w:['room:완주 컷씬','bl:하랑이 대사','sp','b2:건너뛰기']},{n:'22 내 여행 카드',img:'trip_card_done'}]},
+  {t:'장부',s:[{n:'21 장부 · 지도',img:'ledger',w:['bar:장부','chips:지도,내 여행,앨범','img:구 · 군 지도','t:다녀온 곳 표시']},{n:'21-1 내 여행',img:'ledger_trips',w:['bar:장부','chips:지도,내 여행,앨범','card:여행 1|날짜 · 장소 수','card:여행 2|날짜 · 장소 수']},{n:'21-2 앨범',img:'ledger_album',w:['bar:장부','chips:지도,내 여행,앨범','grid','grid']}]}]},
+ {tag:'놀이',note:['하랑이 미니 게임 6종','점수는 서버가 log로 다시 계산','API: /games/start · finish · board'],g:[
+  {t:'게임 고르기',s:[{n:'23 게임 주머니',img:'games'},{n:'24 게임 페이지',img:'guide'}]},
+  {t:'플레이',s:[{n:'25 숨바꼭질',img:'mole'},{n:'25-1 결과',img:'mole',m:'결과|점수 · 순위 (서버 계산)|다시 하기'}]}]},
+];
+function S_UI(){return `<div class="uib">${UI.map(r=>`<div class="uirow" data-layer="${esc(r.tag)}" data-kind="섹션"><div class="uitag">${esc(r.tag)}</div><div class="uiwrap"><div class="sticky"><b>${esc(r.tag)}</b><ul>${r.note.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div><div class="band">${
+  r.g.map(g=>`${g.note?`<div class="sticky sm">${esc(g.note)}</div>`:''}<div class="ug" data-layer="${esc(r.tag+' / '+g.t)}" data-kind="그룹"><div class="ugt">${esc(g.t)}</div><div class="ugs">${g.s.map(phone).join('')}</div></div>`).join('')}</div></div></div>`).join('')}
+  <div class="sticky" style="width:auto;max-width:900px;margin-left:236px"><b>보는 법</b><ul><li><b style="display:inline;color:#0b6fb8">●</b> 표시가 붙은 프레임은 실제 앱 캡처입니다 (개발 서버 웹, 390×844).</li><li>회색 와이어는 코드 기준으로 그린 구조입니다. 실제 문구 · 모양과 다를 수 있습니다 ([ ] 안은 자리 표시).</li><li>로그인해야 보이는 화면은 캡처 후 바꿔 넣습니다.</li></ul></div></div>`;}
+
+/* --- UML 시퀀스 다이어그램 --- */
+function seq(parts,steps,W){
+  const n=parts.length,M=100,sp=(W-2*M)/(n-1),X={};parts.forEach(([id],i)=>X[id]=M+i*sp);
+  let y=104,no=0,b='';const fr=[];
+  steps.forEach(st=>{const k=st[0];
+    if(k==='alt'||k==='opt'){fr.push({y0:y-6,k,l:st[1],el:[]});y+=24;return;}
+    if(k==='else'){fr[fr.length-1].el.push([y,st[1]]);y+=26;return;}
+    if(k==='end'){const f=fr.pop();b=`<rect class="frag" x="34" y="${f.y0}" width="${W-68}" height="${y-f.y0}" rx="4"/><path d="M34,${f.y0} h${f.k.length*9+24} v16 l-8,8 H34 z" fill="#fbefdc" stroke="#8c8579"/><text class="fl" x="42" y="${f.y0+16}">${f.k}</text><text class="fl" style="font-weight:500" x="${34+f.k.length*9+32}" y="${f.y0+16}">[${esc(f.l)}]</text>`+f.el.map(([ey,el])=>`<line x1="34" x2="${W-34}" y1="${ey-4}" y2="${ey-4}" stroke="#8c8579" stroke-dasharray="6 4"/><text class="fl" style="font-weight:500" x="42" y="${ey+12}">[${esc(el)}]</text>`).join('')+b;y+=14;return;}
+    if(k==='n'){const x=X[st[1]],w=Math.max(120,st[2].length*12.5+20);b+=`<g class="note"><rect x="${x-w/2}" y="${y-14}" width="${w}" height="26" rx="3"/><text x="${x}" y="${y+4}">${esc(st[2])}</text></g>`;y+=36;return;}
+    no++;
+    if(k==='s'){const x=X[st[1]];b+=`<path class="msg" d="M${x},${y} h34 v18 h-30" marker-end="url(#sqA)"/><text class="no" x="${x+40}" y="${y+5}">${no}</text><text class="ml" style="text-anchor:start" x="${x+56}" y="${y+14}">${esc(st[2])}</text>`;y+=42;return;}
+    const x1=X[st[1]],x2=X[st[2]],dir=x2>x1?1:-1;
+    b+=`<line class="${k==='r'?'ret':'msg'}" x1="${x1}" y1="${y}" x2="${x2-dir*2}" y2="${y}" marker-end="url(#${k==='r'?'sqR':'sqA'})"/><text class="no" x="${(x1+x2)/2}" y="${y-7}" text-anchor="middle" dx="${-(st[3].length*6.3+16)}">${no}</text><text class="ml" x="${(x1+x2)/2}" y="${y-7}">${esc(st[3])}</text>`;y+=38;});
+  const H=y+20;
+  let h=`<svg class="sq bd" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><marker id="sqA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--pInk)"/></marker><marker id="sqR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="var(--pMuted)" stroke-width="1.5"/></marker></defs>`;
+  parts.forEach(([id,l,c])=>{const x=X[id];h+=`<line class="life" x1="${x}" y1="66" x2="${x}" y2="${H-6}"/>`;});
+  h+=b;
+  parts.forEach(([id,l,c])=>{const x=X[id],w=Math.min(sp-14,Math.max(130,l.length*14+24));h+=`<g class="${c}" data-layer="${esc(l)}" data-kind="참여자"><rect x="${x-w/2}" y="20" width="${w}" height="46" rx="6" style="stroke-width:1.5"/><text x="${x}" y="48" style="font-size:14px;font-weight:700;text-anchor:middle">${esc(l)}</text></g>`;});
+  return h+'</svg>';}
+const SEQS=[
+ ['로그인 · 첫 진입 게이트','SCR 2 → 7 · 8',[['app','앱','app'],['mw','서버 입구','srv'],['acc','/account · /profile','srv'],['auth','Supabase Auth','db'],['db','PostgreSQL','db']],[
+  ['m','app','mw','POST /account/login { username, password }'],['m','mw','acc','로그인 없이 통과 (횟수 제한)'],['m','acc','db','아이디로 계정 찾기'],['r','db','acc','계정'],['m','acc','auth','비밀번호 확인'],['r','auth','acc','세션 토큰'],['r','acc','app','{ accessToken, refreshToken }'],['s','app','세션 저장'],
+  ['m','app','mw','GET /profile (Bearer 토큰)'],['s','mw','requireLogin: 토큰 확인'],['m','mw','acc','전달'],['m','acc','db','profiles 조회'],
+  ['alt','프로필 없음'],['r','acc','app','404 PROFILE_NOT_FOUND'],['n','app','7 첫 만남으로'],['else','프로필 있음'],['r','acc','app','200 프로필'],['n','app','8 홈으로'],['end']]],
+ ['오늘의 길 추천 (지휘자)','SCR 14',[['app','앱','app'],['mw','서버 입구 · 문지기','srv'],['orch','지휘자 (하랑이)','ai'],['ai','Gemini','ext'],['course','코스 설계','ai'],['kma','기상청','ext'],['db','PostgreSQL','db']],[
+  ['m','app','mw','POST /agents/talk { text }'],['s','mw','토큰 확인 · 문지기 입구'],['m','mw','orch','요청 전달'],['s','orch','요청 나누기 (코드): 적은 말 → AI'],['m','orch','ai','말 + 도구 목록'],['r','ai','orch','도구 호출: *_course'],['m','orch','course','도구 실행 (위치 · 테마 · 동행)'],
+  ['m','course','kma','지금 날씨'],['r','kma','course','기온 · 기준 시'],['s','course','decideMode: 모드 판정'],
+  ['alt','안전 · 보류'],['r','course','orch','길 대신 이유 · 대안 안내'],['else','탐험 · 그늘 · 실내'],['m','course','db','모드에 맞는 장소 · 영업 정보'],['r','db','course','장소 후보'],['m','course','ai','테마로 길 구성 (1번)'],['r','ai','course','장소 순서 · 고른 이유'],['s','course','순서 · 영업 · 시간 확인 (코드)'],['r','course','orch','길 3개'],['end'],
+  ['m','orch','ai','도구 결과로 하랑이 답 만들기'],['r','ai','orch','답'],['s','orch','답 검증 (코드) · 문지기 출구'],['r','orch','app','{ reply, results }'],['n','orch','도구 왕복 3번 · 전체 25초 상한 (임시값)']]],
+ ['미션 제출과 도장','SCR 18',[['app','앱','app'],['orch','지휘자 (요청 나누기)','srv'],['mis','미션 판정 (코드)','srv'],['ai','Gemini','ext'],['db','PostgreSQL','db']],[
+  ['m','app','orch','POST /agents/talk { submission: 표 · 답 또는 사진 · 위치 }'],['s','orch','제출 → AI 거치지 않고 판정으로'],['m','orch','mis','판정 요청'],['s','mis','표 · 도착 반경 확인'],
+  ['opt','사진 인증'],['m','mis','ai','사진 질문 (예 / 아니오)'],['r','ai','mis','판정 근거'],['end'],
+  ['alt','통과'],['m','mis','db','agent_stamps 추가 (추가만)'],['m','mis','db','agent_submissions 기록 (사진은 해시만)'],['r','mis','app','통과 · 도장'],['else','통과 못함'],['m','mis','db','agent_submissions 기록'],['r','mis','app','다시 하기 · 힌트 (영수증 3번 실패 → 쉬운 퀴즈)'],['end']]],
+ ['친구와 함께 (일행 길 맞추기)','SCR 14',[['host','방장 앱','app'],['mate','친구 앱','app'],['party','/parties','srv'],['ai','코스 설계','ai'],['db','PostgreSQL','db']],[
+  ['m','host','party','POST /parties { ageGroup, theme … }'],['m','party','db','parties · party_members 저장'],['r','party','host','일행 + 초대 코드'],['n','host','초대 코드를 친구에게 전함 (앱 밖)'],
+  ['m','mate','party','POST /parties/join { inviteCode }'],['r','party','mate','일행 (409 PARTY_FULL · 410 PARTY_EXPIRED)'],
+  ['m','host','party','POST /parties/:id/candidates'],['m','party','ai','후보 길 만들기'],['r','ai','party','후보 최대 3개'],['m','party','db','party_route_candidates 저장 (setNo)'],['r','party','host','후보 길'],
+  ['m','host','party','POST /parties/:id/route { mode, setNo, index }'],['m','party','db','party_routes 새 버전'],['r','party','host','고른 길 (오래된 후보면 409 STALE_CANDIDATES)'],
+  ['m','mate','party','POST /parties/:id/recommend'],['m','party','db','저장된 길 읽기'],['r','party','mate','같은 일행 · 같은 모드 → 같은 길'],['m','host','party','POST /parties/:id/start']]],
+ ['미니 게임 점수','SCR 19 · 24 · 25',[['app','앱','app'],['games','/games','srv'],['replay','games/replay','srv'],['db','PostgreSQL','db']],[
+  ['m','app','games','POST /games/start { game, mode, placeId?, position? }'],['s','games','표 · 씨앗 발급, 도착 여부 판정'],['r','games','app','{ ticketId, seed, onSite }'],['s','app','씨앗으로 판을 두고 플레이 (log 기록)'],
+  ['m','app','games','POST /games/finish { ticketId, log }'],['m','games','replay','log로 판 다시 계산'],['r','replay','games','점수 · 클리어 · 수'],['m','games','db','game_plays 저장'],['r','games','app','{ score, cleared, durationMs, moves }'],
+  ['m','app','games','GET /games/board'],['m','games','db','순위 조회'],['r','games','app','{ top, me }']]],
+];
+const SEQ_FR=i=>{const [t,scr,p,st]=SEQS[i];return `<div class="paper pad">${head(t,`API-SEQ-0${i+1} · UML 시퀀스 · ${scr}`)}${seq(p,st,1320)}<p class="fnote">실선 = 요청, 점선 = 응답, 오른쪽으로 꺾인 화살표 = 자기 안에서 처리. 서버 안 단계 순서는 라우트 · 에이전트 코드 주석을 기준으로 정리했으며 세부 호출 순서는 코드와 맞춰 봐야 합니다 [확인 필요].</p></div>`;};
+
+/* ================= 페이지 · 프레임 정의 ================= */
+/* ================= v5: AI 아키텍처 (v3 설계도 기준) · 도구 명세 · 관리자 웹 ================= */
+const AI_LEG=[['','흐름'],['app','에이전트'],['tool','도구'],['ai','AI (LLM)'],['srv','코드'],['db','저장소 · 틀 결과'],['ext','외부 서비스'],['per','사람 · 운영']];
+const A_AGENT=()=>`<div class="paper pad">${head('AI 에이전트 전체 구조','ARCH-05 · dev/server/src/agents · v3 설계도 기준 + web_search')}${bd(1100,930,[
+  {b:[40,20,300,50,'app','앱','말 · 칩 · 제출 (14 오늘의 길 · 18 여행 · 11 대화)']},
+  {z:[20,90,1060,106,'입구 · routes/agents.js']},
+  {b:[40,126,300,50,'srv','로그인 확인 (코드)','requireLogin']},
+  {b:[400,126,300,50,'srv','문지기 입구 (코드)','위험한 말 → 안전 안내로 끝냄']},
+  {b:[760,126,300,50,'srv','하루 요청 상한 (코드)','AGENT_DAILY_MAX · 기본 꺼짐']},
+  {a:[[300,70],[300,124]]},{a:[[340,151],[398,151]]},{a:[[700,151],[758,151]]},
+  {a:[[910,176],[910,200],[180,200],[180,248]],l:[545,194,'요청 1건','middle']},
+  {z:[20,212,1060,236,'지휘자 · 하랑이 · orchestrator/agent.js (LangGraph)']},
+  {b:[40,250,280,64,'srv','요청 나누기 (코드)','submission · command · text','세 갈래로 나눔']},
+  {b:[400,250,300,64,'ai','하랑이 AI (orch-v4)','tool calling으로 도구 고르기','왕복 3번 · 도구 2개 · 전체 25초']},
+  {b:[780,250,280,64,'srv','답 검증 (코드)','말투 · 길이 · 금칙어','숫자는 도구 결과에 있는 것만']},
+  {b:[40,350,280,64,'srv','미션 판정 (도구 아님)','퀴즈 답 · 사진 → 코드가 판정','도장은 장부에 추가만']},
+  {b:[400,350,300,64,'tool','도구 문지기 (코드)','같은 실행기 1번 · 장소는 목록 안','서버 전용 값은 AI에 안 보냄']},
+  {b:[780,350,280,64,'srv','문지기 출구 (코드)','금칙어 · 좌표 숨김 · 600자','→ 앱 (단계는 NDJSON으로)']},
+  {a:[[320,270],[398,270]],l:[359,262,'말','middle']},
+  {a:[[320,300],[356,300],[356,390],[398,390]],l:[362,348,'칩']},
+  {a:[[180,314],[180,348]],l:[188,336,'제출']},
+  {a:[[530,314],[530,348]],l:[522,336,'도구 호출','end']},
+  {a:[[590,348],[590,316]],dash:1,l:[598,336,'도구 결과']},
+  {a:[[700,270],[778,270]],l:[739,262,'답','middle']},
+  {a:[[920,314],[920,348]]},
+  {z:[20,466,1060,258,'도구 8개 (tools.js) → 실행기 · 에이전트 (runners.js)']},
+  ...[['역사 길','history_course'],['문화 길','culture_course'],['자연 길','nature_course'],['미션','mission'],['이야기','talk'],['웹 검색','web_search'],['일기','write_diary'],['카드','make_card']].map(([k,n],i)=>({b:[40+i*128,504,118,64,'tool',k,n]})),
+  {a:[[550,414],[550,464]]},
+  
+  {b:[40,642,374,64,'app','코스 설계 에이전트','테마 AI 3개 중 부른 하나만 실행','순서 · 영업 · 걷는 시간 확인은 코드']},
+  {b:[424,642,118,64,'app','미션','도착 · 출제','도장은 코드']},
+  {b:[552,642,118,64,'app','이야기하기','근거 코드','답변 AI 1번']},
+  {b:[680,642,118,64,'ext','웹 검색','Tavily','공식 먼저']},
+  {b:[808,642,118,64,'app','기록 정리','일기 AI','장소 확인 코드']},
+  {b:[936,642,118,64,'app','하랑이 카드','그림 AI 1번','틀 · 조립 코드']},
+  ...[99,227,355,483,611,739,867,995].map(x=>({a:[[x,568],[x,640]]})),
+  {z:[20,742,1060,130,'공통 · 기록 · 운영']},
+  {b:[40,780,300,72,'srv','공통 부품 (코드)','키·모델 전환 풀 · 호출 예산 · 파이프라인','근거 조회(RAG) · 기록기 · 개인정보 거르기']},
+  {b:[360,780,220,72,'db','실행 기록 DB','agent_runs · agent_run_steps','추가만 · 좌표·계정·사진 없음']},
+  {b:[600,780,220,72,'per','관리자 웹 (/admin)','실행 보기 · 구조도 · 시험','키·모델 상태 · 승인']},
+  {b:[840,780,220,72,'ai','장소 DB 갱신 에이전트','운영자가 돌림 · 지휘자 도구 아님','AI 후보 → 코드 확인 → 사람 승인']},
+  {a:[[470,724],[470,778]],l:[478,754,'모든 단계 추가만']},
+  {a:[[580,816],[598,816]]},{a:[[820,816],[838,816]]},
+  {legend:900,keys:AI_LEG},
+])}<p class="fnote">plan/spec/agent_architecture_v3.md (2026-12-01)의 전체 구조 그림과 같은 짜임입니다. v3 문서의 도구 7개에 web_search(2026-12-02 사용자 결정, 팀 확인 전)를 더해 8개로 그렸습니다. 숫자 상한은 모두 코드의 임시값입니다 [결정 D-19].</p></div>`;
+
+/* ---------- 도구 명세 ---------- */
+const COMMON_TOOL=[['ALREADY_CALLED','같은 실행기를 한 요청에서 두 번 부름 (코스 도구 3개는 실행기가 같아 테마 하나만)'],['NOT_IN_LIST','장소 id가 지금 길의 목록 밖'],['TOOL_FAILED','실행 중 예외 (원본 에러 메시지는 버림)'],['INVALID_COMMAND','칩 명령의 도구 이름 · 값이 틀림'],['AGENT_OFF','AI 키 · 스위치가 없어 실행기가 꺼짐']];
+const TOOLS=[
+ {id:'t1',n:'history_course · culture_course · nature_course',ko:'코스 설계 (테마별 3개)',run:'course',svg:'agent_course_v3',w:920,
+  when:'이용자가 그 테마의 길을 원할 때만. 테마를 모르면 어느 코스 도구도 부르지 않고 물어봄. 한 번에 코스 도구 하나.',
+  ai:['companion: solo · friends · kids · couple (말하지 않았으면 비움)','placeCount: 2~5 (개수를 말했을 때만)'],
+  code:['theme: 도구 이름으로 고정 (history · culture · nature)','위치 → 날씨 → 모드 (decideMode)','한국 시각 · 나이대(프로필, 닉네임은 안 씀) · 장소 목록'],
+  chip:['count 1~3: 후보 길 수','exclude: 이미 본 장소 빼기 (15개까지)','briefing: 하랑이 브리핑 붙이기'],
+  out:['mode · title · reason · durationMin','places[]: id · 이름 · 구 · 종류 · 영업 안내 · 주의 · 주소 (좌표 없음)','placeReasons[]: 장소별 이유 · 출처','routes[]: 후보 길 전체'],
+  fail:['AGENT_OFF: COURSE_AGENT 꺼짐 · 키 없음','NEED_POSITION: 위치 없음','COURSE_FAILED · 사유 코드: 대체 코스 · 기존 길 구성으로 내려감'],
+  lim:['장소 2~5곳 (기본 3, 팀 결정 #118과 관계 [팀 확인 필요])','구간 25분 · 전체 60분 · 되돌이 2번'],
+  src:['orchestrator/tools.js:20-23','orchestrator/runners.js:41-73','course/agent.js · course/config.js']},
+ {id:'t2',n:'mission',ko:'미션',run:'mission',svg:'agent_mission_v3',w:1000,
+  when:'start = 도착한 장소의 미션 시작 · 문제 내기, hint = 진행 중 퀴즈 힌트, replay = 과제 다시 보기. 도장을 주거나 정답을 알려 주지 못함.',
+  ai:['action: start · hint · replay','placeId: start일 때 장소 목록의 id'],
+  code:['위치 (도착 확인, 반경 100m)','계정 키','진행 중 미션 번호 ticketId (AI에 보이지 않음)','종류는 코드가 무작위 (퀴즈 · 인증샷 · 영수증)'],
+  chip:['같은 스키마 (앱의 미션 버튼)'],
+  out:['start → mission (종류 · 과제) · place { id, name }','hint → hint','replay → task'],
+  fail:['NEED_PLACE · NEED_POSITION','NO_MISSION: 진행 중 미션 없음','미션 사유 코드 (도착 전 등)'],
+  lim:['제출 3번 · 힌트 2번 (임시값)','다 쓰면 도장 보류, 저절로 통과시키지 않음','제출(submit)은 도구가 아님: 앱 submission → 코드 판정 → 도장'],
+  src:['orchestrator/tools.js:24-32','orchestrator/runners.js:75-99','mission/agent.js · mission/rules.js']},
+ {id:'t3',n:'talk',ko:'하랑이와 이야기하기',run:'talk',svg:'agent_chat_v3',w:780,
+  when:'장소의 운영 시간 · 계단 · 주의 질문, 게임 규칙(도장 · 미션 · 힌트) 질문, 장소나 걷기 잡담. 역사 · 유래 · 인물 질문은 web_search. 짧은 인사는 도구 없이.',
+  ai:['question: 이용자의 질문 그대로','placeId: 특정 장소 질문이면 목록의 id'],
+  code:['장소 목록 · 전체 장소','게임 규칙 글 (GAME_RULES)','웹 검색에는 질문이 아니라 장소 이름만 보냄'],
+  chip:['같은 스키마'],
+  out:['reply · kind · sources[]','talk만 불렀으면 지휘자가 그 답을 그대로 씀 (덧붙이다 지어내는 것을 막음)'],
+  fail:['AGENT_OFF','AI 실패 → 고정 문장'],
+  lim:['답변 AI 1번','장소 사실은 근거 안에서만'],
+  src:['orchestrator/tools.js:33-40','orchestrator/runners.js:101-106','chat/agent.js']},
+ {id:'t4',n:'web_search',ko:'웹 검색 (2026-12-02 추가)',run:'search',svg:null,w:780,
+  when:'인물 · 회사 · 장소 · 사건의 역사 · 유래 · "누구야" · "왜 유명해" 같은 질문이면 어느 단계에서든. 목록 안 장소의 역사를 물어도 부름. (사용자 결정 2026-12-02, 팀 확인 전)',
+  ai:['query: 2자 이상 검색어 (이용자의 이름 · 연락처 같은 개인정보는 넣지 않음)'],
+  code:['검색어 거르기: 이메일 · 4자리 넘는 숫자 지움','공식 사이트(OFFICIAL_DOMAINS) 먼저, 2건 미만이면 일반 웹까지','이용자 위치 · 계정은 쓰지 않음'],
+  chip:['같은 스키마'],
+  out:['query · found','results[]: id(W1…) · official · text · url','생각 과정 한 줄: \'검색어\' · n건 · 첫 사이트'],
+  fail:['AGENT_OFF: 검색기가 없음','키가 없거나 실패 → results: [] (지어내지 않음)'],
+  lim:['근거에 없는 숫자는 답 검증에서 막힘','출처 주소를 함께 돌려줌'],
+  src:['orchestrator/tools.js:41-49','orchestrator/runners.js:108-121','search/ (createTopicWebSearch)']},
+ {id:'t5',n:'write_diary',ko:'기록 정리 (일기)',run:'diary',svg:'agent_diary_v3',w:800,
+  when:'하루를 마무리하거나 일기 · 기록 정리를 원할 때.',
+  ai:['없음 (빈 입력)'],
+  code:['서버 도장 장부: 장소별 도장 · 퀴즈 통과','코스 제목 · 오늘 날짜 (한국 시간)','걸은 장소의 근거 (RAG)'],
+  chip:['같은 스키마'],
+  out:['text · source · sources[]','일기 저장소에 저장'],
+  fail:['NEED_PLACE: 장소 없음','DIARY_FAILED','장소 이름이 빠지면 한 번 다시 쓰고, 그래도 빠지면 틀 일기'],
+  lim:['근거 밖 내용을 코드가 막지 못함 [확인 필요]'],
+  src:['orchestrator/tools.js:50-55','orchestrator/runners.js:123-138','diary/agent.js']},
+ {id:'t6',n:'make_card',ko:'하랑이 카드',run:'card',svg:'agent_card_v3',w:800,
+  when:'장소 한 곳의 카드를 원할 때.',
+  ai:['placeId: 장소 목록의 id'],
+  code:['코스 테마 · 날짜','도장 기록: 종류 · 통과 여부','주의 소재 장소는 고정 카드 틀','이용자 사진 · 영수증 · 좌표는 재료로 안 씀'],
+  chip:['같은 스키마'],
+  out:['card: placeName · caption · stamp · date · source · image','카드 저장소에 저장'],
+  fail:['NEED_PLACE','CARD_FAILED','그림 생성이 없거나 실패 → 고정 카드 틀로 조립'],
+  lim:['호출 1회 45초 · 전체 120초','그림 속 글자 · 캐릭터 모습 검수 [확인 필요]'],
+  src:['orchestrator/tools.js:56-61','orchestrator/runners.js:140-150','card/agent.js']},
+];
+const tl=(t,arr)=>`<div class="tsr"><div class="tsk">${t}</div><ul>${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+const toolCard=T=>`<div class="tspec" data-layer="${esc(T.ko)} 명세" data-kind="명세"><div class="tsh"><span class="tchip">TOOL</span><b>${esc(T.n)}</b><small>${esc(T.ko)} · 실행기 ${T.run}</small></div>
+ <div class="tsr"><div class="tsk">부르는 때</div><p>${esc(T.when)}</p></div>${tl('AI가 정하는 값',T.ai)}${tl('코드가 넣는 값',T.code)}${tl('칩(command) 값',T.chip)}${tl('돌려주는 값',T.out)}${tl('실패 · 틀 결과',T.fail)}${tl('상한 · 규칙',T.lim)}
+ <div class="tsr"><div class="tsk">근거</div><p class="mono" style="font-size:11.5px">${T.src.map(esc).join('<br>')}</p></div></div>`;
+const SEARCH_FLOW=()=>bd(780,800,[
+  {b:[230,20,300,50,'tool','web_search','지휘자 AI가 정한 검색어']},
+  {b:[230,100,300,56,'srv','검색 실행기 (코드)','runners.search · 위치 · 계정 안 씀']},
+  {b:[230,186,300,56,'srv','검색어 거르기 (코드)','이메일 · 4자리 넘는 숫자 지움']},
+  {d:[280,272,200,90,'srv','키 있음?']},
+  {b:[570,289,190,56,'db','결과 0건','results: [] · 지어내지 않음']},
+  {b:[230,392,300,56,'ext','공식 사이트 먼저','Tavily · OFFICIAL_DOMAINS']},
+  {d:[280,478,200,90,'srv','2건 이상?']},
+  {b:[570,495,190,56,'ext','일반 웹까지 넓힘','결과마다 공식 여부 표시']},
+  {b:[230,598,300,56,'srv','결과 묶기 (코드)','W1… · 글 · 주소 · official']},
+  {b:[230,684,300,60,'ai','하랑이 AI가 근거로 답','답 검증: 숫자는 결과에 있는 것만']},
+  {a:[[380,70],[380,98]]},{a:[[380,156],[380,184]]},{a:[[380,242],[380,270]]},
+  {a:[[480,317],[568,317]],l:[524,309,'없음','middle']},{a:[[380,362],[380,390]],l:[388,380,'있음']},
+  {a:[[380,448],[380,476]]},{a:[[480,523],[568,523]],l:[524,515,'아니오','middle']},
+  {a:[[380,568],[380,596]],l:[388,586,'예']},{a:[[665,551],[665,626],[532,626]]},
+  {a:[[380,654],[380,682]]},
+  {legend:780,keys:[['','흐름'],['tool','도구'],['srv','코드'],['ext','외부'],['ai','AI'],['db','틀 결과']]},
+]);
+const TOOL_FR=i=>{const T=TOOLS[i];const fig=T.svg?`<img class="v3" src=${JSON.stringify("../../plan/spec/agent_architecture_v3_images/"+T.svg+".svg")} width="${T.w}" alt="${esc(T.ko)} 에이전트 흐름 (v3 설계도)">`:SEARCH_FLOW();
+  return `<div class="paper pad">${head(`${T.ko} 도구`,`TOOL-0${i+1} · ${esc(T.n)}`)}<div class="tgrid">${toolCard(T)}<figure class="tfig" data-layer="${esc(T.ko)} 흐름" data-kind="그림">${fig}<figcaption>${T.svg?`흐름 그림: plan/spec/agent_architecture_v3_images/${T.svg}.svg (2026-12-01 v3)`:'흐름 그림: v3 문서 이후 추가된 도구라 이 설계서에서 새로 그림 (runners.js:108-121 · search/ 기준)'}</figcaption></figure></div></div>`;};
+const TOOL_ALL=()=>`<div class="paper pad">${head('도구 명세 한눈에','AI-02 · 지휘자가 부르는 도구 8개')}
+ <table class="t"><thead><tr><th>도구</th><th>실행기</th><th>부르는 때</th><th>AI가 정하는 값</th><th>코드가 넣는 값</th><th>돌려주는 값</th><th>AI 호출</th></tr></thead><tbody>
+ ${[['history_course','course','역사 · 옛 건물 · 근대 골목 길','동행 · 장소 수','테마 · 위치 · 날씨 · 나이대','길 1~3개 · 장소별 이유','테마 AI 1번'],
+   ['culture_course','course','문화 · 전시 · 공연 길','동행 · 장소 수','테마 · 위치 · 날씨 · 나이대','길 1~3개 · 장소별 이유','테마 AI 1번'],
+   ['nature_course','course','자연 · 숲 · 공원 길','동행 · 장소 수','테마 · 위치 · 날씨 · 나이대','길 1~3개 · 장소별 이유','테마 AI 1번'],
+   ['mission','mission','미션 시작 · 힌트 · 과제 다시 보기','start · hint · replay, 장소','위치 · 계정 · 미션 번호','과제 · 힌트','퀴즈 출제만'],
+   ['talk','talk','운영 시간 · 주의 · 게임 규칙 · 잡담','질문 · 장소','장소 목록 · 게임 규칙','답 · 출처','답변 1번'],
+   ['web_search','search','역사 · 유래 · 인물 질문 (12-02 추가)','검색어','검색어 거르기 · 공식 사이트 먼저','검색 결과 W1… · 출처','없음 (지휘자가 답)'],
+   ['write_diary','diary','하루 마무리 · 일기','없음','도장 장부 · 날짜 · 근거','일기 글 · 출처','일기 1번 (+다시 쓰기 1번)'],
+   ['make_card','card','카드 만들기','장소','테마 · 도장 기록 · 주의 소재','카드 (문구 · 도장 · 그림)','그림 생성 1번']]
+  .map(r=>`<tr data-layer="${r[0]}" data-kind="도구"><td class="m"><b>${r[0]}</b></td><td class="m">${r[1]}</td>${r.slice(2).map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+ <div class="cols2" style="margin-top:22px"><div><h3 style="margin:0 0 8px;font-size:17px">모든 도구의 공통 규칙</h3><ul class="rules">
+ <li>AI가 정하는 것은 "어느 도구를, 어떤 동행 · 장소 수 · 장소 · 질문 · 검색어로"까지입니다. 위치 · 계정 · 미션 번호 · 사진은 코드가 요청에서 꺼내 넣습니다 (입력에 자리가 없음).</li>
+ <li>점수 · 도장을 바꾸는 도구는 없습니다. 미션 제출은 코드가 바로 처리합니다.</li>
+ <li>한 답에서 서로 다른 도구를 상한(2개)보다 많이 고르면 하나도 실행하지 않고 틀 답으로 내립니다 (지시 주입 방어).</li>
+ <li>AI에게 돌려주는 결과에서 ticketId · image 같은 서버 전용 값은 뺍니다.</li>
+ <li>칩(command)은 AI 없이 앱이 고른 도구 하나를 같은 실행기 · 같은 문지기로 실행합니다.</li></ul></div>
+ <div><h3 style="margin:0 0 8px;font-size:17px">공통 오류 코드</h3><table class="t"><tbody>${COMMON_TOOL.map(r=>`<tr><td class="m">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div></div>
+ <p class="fnote">근거: dev/server/src/agents/orchestrator/tools.js · runners.js · agent.js, plan/spec/agent_architecture_v3.md 4-3장.</p></div>`;
+const V3_FR=(t,id,svg,w,note)=>()=>`<div class="paper pad">${head(t,id)}<figure class="tfig" data-layer="${esc(t)}" data-kind="그림" style="margin:0"><img class="v3" src=${JSON.stringify("../../plan/spec/agent_architecture_v3_images/"+svg+".svg")} width="${w}" alt="${esc(t)}"><figcaption>${note}</figcaption></figure></div>`;
+
+/* ---------- 관리자 웹 ---------- */
+const A_ADMIN=()=>`<div class="paper pad">${head('관리자 웹 구성','ARCH-07 · dev/server/src/admin · 서버와 같은 Railway에서 /admin으로 제공')}${bd(1100,790,[
+  {z:[20,16,1060,96,'운영자']},
+  {b:[40,46,300,50,'per','운영자 브라우저','<Railway 서버 주소>/admin']},
+  {b:[400,46,660,50,'db','','화면은 서버가 내려 주는 정적 파일 하나 (별도 배포 없음) · 앱 이용자 로그인과 따로 씀']},
+  {z:[20,132,1060,472,'서버 · /admin (admin_router.js)']},
+  {b:[40,170,300,60,'srv','화면 파일 (로그인 없이)','index.html · admin.js · admin.css','안에 비밀 값 없음']},
+  {b:[400,170,300,60,'srv','보안 헤더 (모든 응답)','CSP: 같은 곳의 스크립트 · 스타일만','nosniff · no-referrer · no-store']},
+  {b:[760,170,300,60,'srv','같은 곳 확인 (sameOriginOnly)','GET이 아닌 요청은','Origin이 서버 주소와 같아야 함 (아니면 403)']},
+  {b:[40,262,300,66,'per','POST /api/login · logout','관리자 계정(.env) 확인 → 세션 쿠키','틀린 이유는 숨김 · 많이 틀리면 잠시 막음']},
+  {b:[400,262,300,66,'srv','관리자 확인 (adminGuard)','세션 쿠키 OK → 통과 · 없으면 401','계정 설정이 없으면 503 · 로컬만 devOpen']},
+  {b:[760,262,300,66,'db','응답 원칙','계정 식별자(actorKey) · 토큰은 넣지 않음','읽기 위주 · 시나리오 실행만 기록을 만듦']},
+  {a:[[300,96],[300,168]]},{a:[[340,200],[398,200]]},{a:[[700,200],[758,200]]},
+  {a:[[910,230],[910,246],[190,246],[190,260]]},
+  {a:[[340,295],[398,295]],l:[369,287,'쿠키','middle']},
+  {z:[40,350,1020,236,'/admin/api · 화면 탭 7개에 맞춘 API 묶음']},
+  ...[['대시보드','stats · presence · health · approvals'],['에이전트','graphs · runs · runs/:id · presence'],['DB · 승인','place-db: candidates · discover','refresh · manual · decide'],['장소 상태','place-status (/:id · /history)','rule-status (읽기 전용)'],
+     ['AI · 골든셋','ai/status · ai/reset · try/:agent','golden · agent-eval · toolcall-eval'],['테스트','scenarios · scenarios/:name/run','runs/:id/check'],['E2E 점검','e2e (단계 × 세트 · p95)']]
+    .map(([t,a,b],i)=>({b:[60+(i%4)*250,388+Math.floor(i/4)*90,236,72,i===2||i===4?'ai':'srv',t,a,...(b?[b]:[])]})),
+  {b:[810,478,236,72,'per','',' 관리자 계정이 있어야 열림','로그인 화면도 같은 파일이 그림']},
+  {a:[[550,328],[550,348]]},
+  {z:[20,624,1060,120,'연결되는 저장소 · 모듈']},
+  ...[['db','실행 기록','agent_runs · agent_run_steps'],['db','장소 운영 상태','place_status · 변경 이력'],['ai','장소 DB 갱신 에이전트','후보 · 변경 후보 · 승인 대기'],['ai','에이전트 · 키 풀','try_agent · 키 · 모델 상태'],['per','평가 기록','admin/data/*.json · E2E 기록']]
+    .map(([c,t,s],i)=>({b:[40+i*206,662,196,64,c,t,s]})),
+  {a:[[550,586],[550,622]]},
+  {legend:766,keys:[['','요청 흐름'],['per','운영자 · 사람 확인'],['srv','서버 코드'],['ai','AI 에이전트'],['db','저장소 · 원칙']]},
+])}<ul class="rules" style="margin-top:14px"><li>관리자 계정 값(.env)이 없으면 /admin/api는 열리지 않습니다 (503 ADMIN_NOT_CONFIGURED). 로컬 확인용 ADMIN_DEV_OPEN은 이 컴퓨터(loopback) 요청에만 통합니다.</li><li>쿠키는 SameSite=Strict, 다른 사이트의 POST는 Origin 검사로 한 번 더 막습니다. 접속 위치는 X-Forwarded-For의 마지막 값을 쓰며 Railway 실제 값은 [확인 필요]입니다.</li></ul></div>`;
+const ADM=[
+ ['로그인',null,[['관리자 로그인',4,60,'아이디 · 비밀번호 [ ]'],['로그인 버튼',2,48,'틀린 이유(아이디 · 비밀번호)는 알려 주지 않음']],'로그인 전에는 탭이 보이지 않습니다. 세션이 끝나면 다시 이 화면.'],
+ ['대시보드','대시보드',[['기간 버튼',4,44,'오늘 · 7일 · 30일 [확인 필요]'],['최근 7일 (한국 시간)',2,90,'날짜별 막대 · 붉은 칸 = 대체 · 폴백'],['호출 예산 · 비용 한도',2,90,'LLM 호출 수 · 시간 상한'],['접속 현황',1,70,'접속 · 사용 중 · 최근 · 미사용'],['저장 상태',1,70,'memory / db'],['승인 대기',2,70,'장소 후보 · 주의 소재 수'],['에이전트별 · 많이 막힌 이유 · 폴백 사유 · 모델별',4,52,'표']],'GET /stats · /presence · /health · /approvals'],
+ ['에이전트','에이전트',[['① 지금 접속한 사람',4,56,'사람별 상태 (계정 식별자 없이)'],['② 어느 에이전트가 움직이나',4,96,'에이전트 카드 그리드 · 움직이는 것에 점 표시'],['에이전트 상세',2,70,'구조도 · 노드 상태'],['실행 목록 · 실행 상세',2,70,'단계 · LLM 호출 · 토큰']],'GET /graphs · /runs · /runs/:id · /presence'],
+ ['DB · 승인','DB·승인',[['웹 검색으로 찾기',2,70,'지역 입력 → 후보 발굴 (AI)'],['후보 직접 올리기',2,70,'수동 등록'],['변경 후보 (기존 정보 갱신)',4,64,'운영 시각 · 안내 · 주소만'],['후보 목록',4,80,'승인 · 거절 → 승인한 것만 places 반영']],'GET /place-db/candidates · POST discover · refresh · manual · decide'],
+ ['장소 상태','장소 상태',[['장소 운영 상태',4,110,'장소별 상태 바꾸기 (S-12)'],['변경 이력',2,90,'최근 50건 (S-13)'],['규칙 상태 (읽기 전용)',2,90,'날씨 규칙 값']],'GET /place-status · /history · /rule-status · POST /place-status/:id'],
+ ['AI · 골든셋','AI·골든셋',[['키 · 모델 전환',2,70,'짝 상태 · 쉼 풀기'],['에이전트 시험 실행',2,70,'질문 넣고 바로 실행'],['골든셋',2,70,'mock / 진짜 LLM (비용 확인 창)'],['에이전트 반복 시험 (모델 비교)',2,70,'모델별 결과'],['tool calling 정확도',4,52,'회차별 문제 결과']],'GET /ai/status · /golden · /agent-eval/live · /toolcall-eval · POST /ai/reset · /try/:agent · /golden/run'],
+ ['테스트','테스트',[['시나리오 실행',4,110,'시연 유저(가짜) A · B · C로 돌림 · 동시 5개'],['최근 실행',4,110,'8건 · 일관성 점검']],'GET /scenarios · POST /scenarios/:name/run · /runs/:id/check'],
+ ['E2E 점검','E2E 점검',[['단계 × 세트',4,64,'통과 · 막힘 칸'],['막힌 지점 순위',2,60,''],['단계별 시간',2,60,''],['느린 단계 (p95) · 모델별',2,60,'표'],['세트별 타임라인 · 키 전환 기록',2,60,'']],'GET /e2e'],
+];
+const ADM_IMG={'대시보드':'admin_dashboard','에이전트':'admin_agents','DB · 승인':'admin_db','장소 상태':'admin_status','AI · 골든셋':'admin_ai','테스트':'admin_test','E2E 점검':'admin_e2e'};
+const NAV=['대시보드','에이전트','DB·승인','장소 상태','AI·골든셋','테스트','E2E 점검'];
+const S_ADMIN=()=>`<div class="paper pad">${head('관리자 웹 화면','SCR-05 · dev/server/src/admin/public · 탭 7개 + 로그인')}<div class="admg">${ADM.map(([t,on,cards,api])=>`<div class="adm" data-layer="관리자 · ${esc(t)}" data-kind="화면">${ADM_IMG[t]?`<img class="shot" src=${JSON.stringify("assets/design_screens/"+ADM_IMG[t]+".jpg")} alt="관리자 웹 ${esc(t)} 화면">`:`<div class="bar"><b>TREAGENT 관리</b>${on?NAV.map(n=>`<span class="${n===on?'on':''}">${n}</span>`).join(''):''}<i></i>${on?'<span>로그아웃</span>':''}</div><div class="body">${cards.map(([ct,sp,hh,sm])=>`<div class="cd" style="grid-column:span ${sp};height:${hh}px">${esc(ct)}${sm?`<small>${esc(sm)}</small>`:''}</div>`).join('')}</div>`}<div class="cap"><b>${esc(t)}</b> · <span class="mono">${esc(api)}</span></div></div>`).join('')}</div>
+ <p class="fnote">탭 7개는 실제 화면 캡처입니다. 2026-12-03에 이 PC에서 서버를 ADMIN_DEV_OPEN=true(이 컴퓨터에서 온 요청만 로그인 없이 열기)로 켜고 1280×860 크기로 찍었습니다. 서버는 운영 Supabase를 읽으므로 숫자는 찍은 때의 실제 값입니다. 로그인 화면은 이 방식에서 나오지 않아 와이어프레임으로 둡니다. 배포 서버(Railway)는 관리자 계정 변수가 없어 관리자 화면이 닫혀 있습니다 [확인 필요]. DB · 승인과 장소 상태 탭의 &quot;서버에 연결하지 못했습니다 (500)&quot;는 찍은 때의 실제 상태입니다: 운영 DB에 place_status_log 표가 없고(마이그레이션 미적용), 후보 목록 오류 원인은 [확인 필요].</p></div>`;
+const ADMIN_ROWS=[
+  ['POST','/admin/api/login','없음 (같은 곳만)','{ username, password } (1kb 이하)','세션 쿠키 · 틀린 이유는 숨김','로그인'],
+  ['POST','/admin/api/logout','—','—','쿠키 지움','모든 탭'],
+  ['GET','/admin/api/session','—','—','로그인 상태','모든 탭'],
+  ['GET','/admin/api/health','관리자','—','{ store, recorderFailures, activeRuns }','대시보드'],
+  ['GET','/admin/api/stats','관리자','?range=','실행 · 대체 · 폴백 통계 (1000건까지)','대시보드'],
+  ['GET','/admin/api/presence','관리자','—','접속 · 사용 중 · 최근 사용 수','대시보드 · 에이전트'],
+  ['GET','/admin/api/approvals','관리자','—','장소 후보 승인 대기 · 주의 소재 수','대시보드'],
+  ['GET','/admin/api/graphs','관리자','—','에이전트 구조도 (agent_graphs.js)','에이전트'],
+  ['GET','/admin/api/runs · /runs/:id','관리자','?limit= (1~100, 기본 30)','실행 요약 (단계 수 · LLM 호출 · 토큰) · 한 건 단계','에이전트 · 테스트'],
+  ['GET','/admin/api/scenarios','관리자','—','시나리오 목록','테스트'],
+  ['POST','/admin/api/scenarios/:name/run','관리자','—','시연 유저(가짜)로 실행 · 동시 5개','테스트'],
+  ['POST','/admin/api/runs/:id/check','관리자','—','기록 일관성 점검','테스트'],
+  ['GET','/admin/api/ai/status','관리자','—','{ configured, entries, agentsOn, storeKind }','AI · 골든셋'],
+  ['POST','/admin/api/ai/reset','관리자','—','키 · 모델 짝의 쉼 풀기','AI · 골든셋'],
+  ['POST','/admin/api/try/:agent','관리자','{ question }','에이전트 시험 실행 결과','AI · 골든셋'],
+  ['GET · POST','/admin/api/golden · /golden/run','관리자','{ mode: mock | live, only? }','골든셋 결과 (live는 비용 발생)','AI · 골든셋'],
+  ['GET','/admin/api/agent-eval/live · /toolcall-eval','관리자','—','모델 비교 시험 · tool calling 정확도','AI · 골든셋'],
+  ['GET','/admin/api/place-db/candidates','관리자','—','{ candidates, updates, pending }','DB · 승인'],
+  ['POST','/admin/api/place-db/discover · refresh · manual','관리자','{ area } · { placeIds } · 후보 값','후보 만들기 (AI) · 수동 등록','DB · 승인'],
+  ['POST','/admin/api/place-db/decide','관리자','{ approvalId, decision, reason }','승인한 것만 코드가 places에 반영','DB · 승인'],
+  ['GET','/admin/api/place-status · /history · /rule-status','관리자','—','장소 운영 상태 · 최근 50건 이력 · 규칙 상태','장소 상태'],
+  ['POST','/admin/api/place-status/:id','관리자','{ status }','운영 상태 바꾸기 (이력 남김)','장소 상태'],
+  ['GET','/admin/api/e2e','관리자','—','전체 흐름 점검 (단계 × 세트 · p95)','E2E 점검'],
+];
+
+{const ix=API.findIndex(a=>a[2]==='API-07');if(ix>=0)API[ix][3]=ADMIN_ROWS;}
+const PAGES=[
+ {id:'arch',name:'시스템 아키텍처 설계서',frames:[
+  {id:'a0',name:'ARCH-00 시스템 컨텍스트 (C4)',w:1180,r:A_CTX,d:'이용자 · 운영자와 우리 시스템, 바깥 서비스의 관계를 C4 1단계로 그렸습니다.',src:['dev/README.md','dev/server/.env.example']},
+  {id:'a1',name:'ARCH-01 전체 구성도',w:1080,r:A_OVERALL,d:'앱 · Supabase · 서버 · 외부 서비스가 어떻게 이어지는지 한 장으로 보여 줍니다.',src:['dev/server/src/app.js','dev/app/src/lib/','dev/README.md']},
+  {id:'a2',name:'ARCH-02 계층 구조',w:1260,r:A_LAYER2,d:'표현 → 앱 서비스 → API 게이트웨이 → 응용 → 도메인 → 인프라 → 데이터, 7계층과 공통 관심사(보안 · 관측 · 설정)를 표준 레이어 그림으로 나눴습니다.',src:['dev/app/src/','dev/server/src/']},
+  {id:'a3',name:'ARCH-03 앱 모듈',w:1180,r:A_APP,d:'Expo 앱 폴더를 화면 · 부품 · 상태와 서버 연결 · 미니 게임으로 나눴습니다.',src:['dev/app/src/app/','dev/app/src/components/','dev/app/src/lib/','dev/app/src/games/']},
+  {id:'a4',name:'ARCH-04 서버 모듈',w:1180,r:A_SRV,d:'Express 서버 폴더를 라우터 · 도메인 · 어댑터로 나눴습니다.',src:['dev/server/src/']},
+  {id:'a5',name:'ARCH-05 AI 에이전트 전체 구조',w:1180,r:A_AGENT,d:'v3 AI 아키텍처 설계도 짜임 그대로: 입구 → 지휘자 → 도구 문지기 → 도구 8개 → 에이전트 → 공통 · 기록 · 관리자 웹. 도구별 자세한 내용은 AI 아키텍처 설계서 페이지에 있습니다.',src:['plan/spec/agent_architecture_v3.md','agents/orchestrator/tools.js','agents/orchestrator/runners.js']},
+  {id:'a6',name:'ARCH-06 배포 · 운영 구성',w:1080,r:A_DEPLOY,d:'브랜치 흐름과 자동 배포 (Vercel · Railway · GitHub Pages), 비밀 값 위치.',src:['.github/workflows/','git-convention.md','dev/CLAUDE.md']},
+  {id:'a7',name:'ARCH-07 관리자 웹 구성',w:1180,r:A_ADMIN,d:'운영자용 관리자 웹(/admin)이 서버 안에서 어떻게 열리고 막히는지, 어떤 API 묶음과 저장소에 이어지는지 보여 줍니다.',src:['dev/server/src/admin/admin_router.js','admin/admin_guard.js','admin/admin_session.js','app.js:233']},
+ ]},
+ {id:'ai',name:'AI 아키텍처 설계서',frames:[
+  {id:'i1',name:'AI-01 에이전트 전체 구조',w:1180,r:A_AGENT,d:'v3 설계도의 전체 구조에 web_search를 더한 그림입니다.',src:['plan/spec/agent_architecture_v3.md 1장']},
+  {id:'i2',name:'AI-02 도구 명세 한눈에',w:1400,r:TOOL_ALL,d:'도구 8개의 실행기 · 부르는 때 · AI와 코드가 나눠 정하는 값 · 공통 오류 코드.',src:['agents/orchestrator/tools.js','agents/orchestrator/runners.js']},
+  {id:'i3',name:'AI-03 지휘자 내부 흐름',w:1000,r:V3_FR('지휘자 내부 흐름','AI-03 · orchestrator/agent.js','agent_orchestrator_v3',920,'v3 설계도 그대로 (plan/spec/agent_architecture_v3_images/agent_orchestrator_v3.svg). 제출 · 칩 · 말 세 갈래, AI ⇄ 도구 왕복, 답 검증, 문지기 출구.'),d:'제출 · 칩 · 말 세 갈래와 LangGraph 노드(agent → tools → agent → finish).',src:['orchestrator/agent.js','agent_architecture_v3.md 4장']},
+  ...TOOLS.map((T,i)=>({id:T.id,name:`TOOL-0${i+1} ${T.ko}`,w:80+440+28+T.w,r:()=>TOOL_FR(i),d:`도구 ${T.n}: 왼쪽은 명세 카드(입력 · 출력 · 실패 · 상한), 오른쪽은 흐름 그림.`,src:T.src})),
+  {id:'i9',name:'AI-04 장소 DB 갱신 (운영자 배치)',w:1080,r:V3_FR('장소 DB 갱신 에이전트','AI-04 · agents/place_db · 지휘자 도구 아님','agent_place_db_v3',1000,'v3 설계도 그대로. 관리자 웹의 DB · 승인 탭에서 돌리고, 사람이 승인한 것만 코드가 places에 반영합니다.'),d:'새 장소 찾기와 기존 장소 갱신. AI는 places에 직접 쓰지 못합니다.',src:['agents/place_db/agent.js','agent_architecture_v3.md 6-6장']},
+ ]},
+ {id:'scr',name:'화면설계서',frames:[
+  {id:'s0',name:'SCR-00 화면 설계 보드',w:0,r:S_UI,d:'기능마다 섹션(회색 띠)을 두고, 왼쪽 메모지에 목적 · 규칙 · API를, 안에 화면과 상태(오류 · 모달)를 나란히 놓았습니다.',src:['dev/app/src/app/*.tsx','dev/app/src/components/']},
+  {id:'s1',name:'SCR-01 정보 구조도 (IA)',w:1380,r:S_IA,d:'앱의 메뉴와 화면을 나무 구조로 보여 줍니다. 번호는 화면 목록 ID와 같습니다.',src:['dev/app/src/app/','dev/app/src/app/index.tsx (★ 메뉴)']},
+  {id:'s2',name:'SCR-02 플로우차트',w:1080,r:S_FLOW,d:'앱을 열어 완주해 장부에 남기기까지 판단 지점을 따라 그렸습니다.',src:['_layout.tsx (게이트)','today.tsx · travel.tsx','rules/decide_mode.js']},
+  {id:'s3',name:'SCR-03 화면 흐름도',w:1880,r:S_BOARD,d:'실제 앱 화면을 router.push · replace 기준으로 이었습니다.',src:['dev/app/src/app/*.tsx']},
+  {id:'s4',name:'SCR-04 화면 목록',w:1240,r:S_LIST,d:'화면 25개의 경로 · 기능 · 부르는 API.',src:['dev/app/src/app/*.tsx','dev/app/src/lib/server_api.ts']},
+  {id:'s5',name:'SCR-05 관리자 웹 화면',w:1680,r:S_ADMIN,d:'운영자용 관리자 웹의 로그인과 탭 7개. 탭마다 쓰는 /admin/api를 아래에 적었습니다.',src:['dev/server/src/admin/public/index.html','admin/public/admin.js']},
+ ]},
+ {id:'db',name:'DB 설계서',frames:[
+  {id:'d1',name:'DB-01 ERD 전체',w:1180,r:D_ALL,d:'테이블 28개를 도메인 5개로 묶었습니다.',src:['dev/supabase/migrations/']},
+  ...DOMS.map((d,i)=>({id:'d'+(i+2),name:`DB-0${i+2} ${d[0]}`,w:[740,1120,1510,1120,1510][i],r:()=>D_MOD(i),d:d[3],src:['dev/supabase/migrations/'],erd:1})),
+ ]},
+ {id:'api',name:'인터페이스 (API) 설계서',frames:[
+  {id:'p1',name:'API-01 API 지도 · 공통 규칙',w:1080,r:API_ALL,d:'경로 그룹 6개와 인증 · 메서드 · 오류 응답 규칙.',src:['dev/server/src/app.js','dev/server/src/auth/verify_token.js']},
+  ...SEQS.map((s,i)=>({id:'q'+(i+1),name:`API-SEQ-0${i+1} ${s[0]}`,w:1400,r:()=>SEQ_FR(i),d:'UML 시퀀스 다이어그램: 앱 → 서버 → 저장소 · 외부 서비스의 호출 순서.',src:['dev/server/src/routes/','dev/server/src/agents/']})),
+  ...API.map((a,i)=>({id:'p'+(i+2),name:`${a[2]} ${a[0]}`,w:1400,r:()=>API_MOD(i),d:a[1],src:['dev/server/src/routes/']})),
+ ]},
+];
+
+/* ================= 캔버스 (확대 · 이동) ================= */
+const cv=document.getElementById('canvas'),world=document.getElementById('world');
+let S={x:0,y:0,k:.3},page=null,selEl=null,selFrame=null;
+const apply=(anim)=>{world.style.transition=anim&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'transform .35s ease':'none';world.style.transform=`translate(${S.x}px,${S.y}px) scale(${S.k})`;document.getElementById('zpct').textContent=Math.round(S.k*100)+'%';};
+const clampK=k=>Math.min(4,Math.max(.04,k));
+function zoomAt(k,cx,cy){k=clampK(k);const wx=(cx-S.x)/S.k,wy=(cy-S.y)/S.k;S.k=k;S.x=cx-wx*k;S.y=cy-wy*k;apply();}
+function rectOf(el){const m=new DOMMatrix(getComputedStyle(world).transform);const c=cv.getBoundingClientRect(),r=el.getBoundingClientRect();
+  return{x:(r.left-c.left-m.e)/m.a,y:(r.top-c.top-m.f)/m.a,w:r.width/m.a,h:r.height/m.a};}
+function fitRect(r,pad=60,anim=true,maxK=1.6){const W=cv.clientWidth,H=cv.clientHeight;const k=clampK(Math.min((W-pad*2)/r.w,(H-pad*2)/r.h,maxK));S.k=k;S.x=(W-r.w*k)/2-r.x*k;S.y=(H-r.h*k)/2-r.y*k;apply(anim);}
+function fitAll(anim=true){fitRect({x:0,y:0,w:world.offsetWidth,h:world.offsetHeight},40,anim,1);}
+let drag=null;const pts=new Map();
+cv.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===1)drag={x:e.clientX,y:e.clientY,sx:S.x,sy:S.y,moved:false};else drag=null;});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const prev=pts.get(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size===2){const [a,b]=[...pts.values()];const pa=prev;const other=[...pts.entries()].find(([id])=>id!==e.pointerId)[1];
+    const d0=Math.hypot(pa.x-other.x,pa.y-other.y),d1=Math.hypot(a.x-b.x,a.y-b.y);const r=cv.getBoundingClientRect();if(d0>0)zoomAt(S.k*d1/d0,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);return;}
+  if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3){drag.moved=true;cv.classList.add('drag');}S.x=drag.sx+dx;S.y=drag.sy+dy;apply();}});
+const up=e=>{pts.delete(e.pointerId);cv.classList.remove('drag');if(drag&&!drag.moved&&e.type==='pointerup'){pick(e);}drag=null;};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();
+  if(e.ctrlKey||e.metaKey){zoomAt(S.k*Math.exp(-e.deltaY*.0025),e.clientX-r.left,e.clientY-r.top);}else{S.x-=e.deltaX;S.y-=e.deltaY;apply();}},{passive:false});
+document.getElementById('zin').onclick=()=>zoomAt(S.k*1.25,cv.clientWidth/2,cv.clientHeight/2);
+document.getElementById('zout').onclick=()=>zoomAt(S.k/1.25,cv.clientWidth/2,cv.clientHeight/2);
+document.getElementById('zpct').onclick=()=>zoomAt(1,cv.clientWidth/2,cv.clientHeight/2);
+document.getElementById('zfit').onclick=()=>fitAll();
+document.getElementById('zsel').onclick=()=>{if(selEl)fitRect(rectOf(selEl));else if(selFrame)fitRect(rectOf(selFrame));};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;
+  if(e.shiftKey&&e.code==='Digit1'){e.preventDefault();fitAll();}
+  else if(e.shiftKey&&e.code==='Digit2'){e.preventDefault();document.getElementById('zsel').click();}
+  else if((e.ctrlKey||e.metaKey)&&(e.key==='='||e.key==='+')){e.preventDefault();document.getElementById('zin').click();}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='-'){e.preventDefault();document.getElementById('zout').click();}
+  else if(e.key==='Escape'){select(null);} });
+
+/* ================= 페이지 · 레이어 패널 ================= */
+const left=document.getElementById('left'),right=document.getElementById('right');
+document.getElementById('tgl').onclick=()=>{left.dataset.closed=left.dataset.closed==='true'?'false':'true';};
+if(matchMedia('(max-width:900px)').matches)left.dataset.closed='true';
+function renderPages(){document.getElementById('pages').innerHTML=PAGES.map((p,i)=>`<button class="pg" data-p="${p.id}" aria-current="${page&&page.id===p.id}"><span class="n">${i+1}</span>${esc(p.name)}</button>`).join('');
+  document.querySelectorAll('.pg').forEach(b=>b.onclick=()=>openPage(b.dataset.p));}
+function openPage(id,frameId){
+  page=PAGES.find(p=>p.id===id)||PAGES[0];renderPages();
+  world.innerHTML=page.frames.map(f=>`<section class="frame" id="f-${f.id}" data-f="${f.id}"${f.w?` style="width:${f.w}px"`:''}><div class="flabel"><b>${esc(f.name)}</b></div>${f.r()}</section>`).join('');
+  world.querySelectorAll('.erd').forEach((e,i)=>e.dataset.i=i);layoutErd(world);bindBoard();
+  const lay=document.getElementById('layers');
+  lay.innerHTML=page.frames.map(f=>{const kids=[...document.getElementById('f-'+f.id).querySelectorAll('[data-layer]')];const seen=new Set();
+    const ks=kids.filter(k=>{const n=k.dataset.layer;if(!n||seen.has(n))return false;seen.add(n);return true;});
+    return `<button class="lay frame" data-f="${f.id}"><span class="ic">#</span><span class="tx">${esc(f.name)}</span></button>`+ks.map((k,j)=>{k.dataset.lid=f.id+'-'+j;return `<button class="lay child" data-f="${f.id}" data-l="${f.id}-${j}"><span class="ic">${k.dataset.kind==='테이블'||k.dataset.kind==='참조 테이블'?'▦':k.dataset.kind==='화면'?'▯':k.dataset.kind==='엔드포인트'?'↔':k.dataset.kind==='구역'?'⬚':'▢'}</span><span class="tx">${esc(k.dataset.layer)}</span></button>`;}).join('');}).join('');
+  lay.querySelectorAll('.lay').forEach(b=>b.onclick=()=>{const fEl=document.getElementById('f-'+b.dataset.f);const el=b.dataset.l?world.querySelector(`[data-lid="${b.dataset.l}"]`):null;select(el||fEl,fEl,true);if(matchMedia('(max-width:900px)').matches)left.dataset.closed='true';});
+  history.replaceState(null,'','#'+page.id);
+  requestAnimationFrame(()=>{const f=frameId?document.getElementById('f-'+frameId):null;if(f)select(f,f,true);else{fitAll(false);select(null);}});
+}
+function select(el,frameEl,zoom){
+  world.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));world.querySelectorAll('.frame.sel').forEach(x=>x.classList.remove('sel'));
+  document.querySelectorAll('.lay.sel').forEach(x=>x.classList.remove('sel'));
+  selEl=el&&el!==frameEl?el:null;selFrame=frameEl||null;
+  if(frameEl)frameEl.classList.add('sel');if(selEl)selEl.classList.add('hl');
+  const fid=frameEl?.dataset.f;const b=selEl?document.querySelector(`.lay[data-l="${selEl.dataset.lid}"]`):frameEl?document.querySelector(`.lay.frame[data-f="${fid}"]`):null;
+  if(b){b.classList.add('sel');b.scrollIntoView({block:'nearest'});}
+  if(zoom&&(selEl||frameEl))fitRect(rectOf(selEl||frameEl),selEl?120:50);
+  info();
+}
+function pick(e){const hit=document.elementFromPoint(e.clientX,e.clientY);if(!hit||!world.contains(hit)){select(null);return;}const t=hit.closest('[data-lid]');const f=hit.closest('.frame');if(!f){select(null);return;}select(t||f,f,false);}
+function info(){
+  if(!page){right.innerHTML='';return;}
+  const f=selFrame?page.frames.find(x=>x.id===selFrame.dataset.f):null;
+  if(!f){right.innerHTML=`<h4>${esc(page.name)}</h4><div class="kv"><span>프레임</span><span>${page.frames.length}개</span><span>기준</span><span>2026-12-03 코드</span></div><p class="tip">왼쪽 레이어를 누르면 그 프레임이나 모듈로 확대됩니다.<br>끌어서 이동 · Ctrl(⌘)+휠로 확대 · Shift+1 전체 보기 · Shift+2 선택 맞춤 · Esc 선택 해제</p>`;return;}
+  const r=rectOf(selEl||selFrame);
+  right.innerHTML=`<h4>${selEl?esc(selEl.dataset.kind||'레이어'):'프레임'}</h4>
+   <div class="kv"><span>이름</span><span>${esc(selEl?selEl.dataset.layer:f.name)}</span><span>크기</span><span class="mono">${Math.round(r.w)} × ${Math.round(r.h)}</span>${selEl?`<span>프레임</span><span>${esc(f.name)}</span>`:''}</div>
+   <h4>설명</h4><p>${esc(f.d)}</p><h4>근거</h4><div class="src">${f.src.map(s=>`<code>${esc(s)}</code>`).join('')}</div>`;
+}
+function bindBoard(){const b=document.getElementById('flowBoard');if(!b)return;const svg=b.querySelector('svg');
+  const on=n=>{b.classList.add('dim');const nb=new Set([String(n)]);svg.querySelectorAll('path.e').forEach(p=>{const hit=p.dataset.a==n||p.dataset.t==n;p.classList.toggle('on',hit);if(hit){nb.add(p.dataset.a);nb.add(p.dataset.t);}});b.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',nb.has(s.dataset.n)));};
+  b.querySelectorAll('.scr').forEach(s=>{s.addEventListener('mouseenter',()=>on(s.dataset.n));s.addEventListener('mouseleave',()=>b.classList.remove('dim'));});}
+window.addEventListener('resize',()=>{});
+const h0=location.hash.slice(1);openPage(PAGES.some(p=>p.id===h0)?h0:'arch');
+window.addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(PAGES.some(p=>p.id===k)&&(!page||page.id!==k))openPage(k);});
+})();
+</script>
+</body>
+</html>
