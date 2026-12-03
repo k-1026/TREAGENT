@@ -37,6 +37,7 @@ import { MODES, autoFinishPlan, modeName } from '../../games/solitaire/modes';
 import { spiderDealBlocked } from '../../games/solitaire/spider';
 import { useSolitaire } from '../../games/solitaire/use_solitaire';
 import { useBoardPlay } from '../../games/shared/use_board_play';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { solitaireModeKey } from '../../games/shared/play_codes';
 import type { Mode } from '../../games/solitaire/engine';
 import { COLOR, pxBox } from '../../lib/theme';
@@ -69,6 +70,7 @@ export default function SolitaireScreen() {
   // 순위표: 시작할 때 서버 씨앗을 받고, 다 모으면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 모드마다 시간이 짧은 순).
   // 막혀도 되돌리기로 이어 할 수 있어서, 다 모았을 때만 보낸다
   const board = useBoardPlay('solitaire', place, status === 'won', record);
+  useGameBgm('solitaire', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(
     async (mode: Mode, option: number) => {
@@ -279,7 +281,7 @@ export default function SolitaireScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title={SOLITAIRE_TITLE} sub={game ? modeName(game.mode) : placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton />} title={SOLITAIRE_TITLE} sub={game ? modeName(game.mode) : placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
           {body}

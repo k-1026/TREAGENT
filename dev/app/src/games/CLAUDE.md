@@ -19,6 +19,7 @@
 - 판 크기는 화면 폭과 남은 높이로 계산한다. 숫자를 고정하지 않는다.
 - 배경은 `?place=장소id`로 받아 `placeBackground()`로 고른다. 사진이 없으면 단색 배경을 쓴다.
 - 시작·멈춤·끝 안내는 `GameCover`로 판 위에 겹친다.
+- 소리: 배경음악은 `useGameBgm('<게임id>', status === 'playing')`, 켜기·끄기는 머리글 오른쪽 `<ScreenHead right={<SoundButton />} />` (`shared/game_sound.tsx`). 곡은 `scripts/make_game_bgm.py`로 코드로 만든다 (2026-12-03 사용자 요청, 팀 확인 전).
 
 ## 하랑이
 

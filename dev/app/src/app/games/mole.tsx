@@ -28,6 +28,7 @@ import { moleKeys } from '../../games/mole/controls';
 import { BOARD, BONUS_SCORE, NORMAL_SCORE, secondsLeft } from '../../games/mole/engine';
 import { useMole } from '../../games/mole/use_mole';
 import { useBoardPlay } from '../../games/shared/use_board_play';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { GameCover } from '../../games/shared/game_cover';
 import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
@@ -51,6 +52,7 @@ export default function MoleScreen() {
   const { game, status, whackAt, start, togglePause, pause, record } = useMole();
   // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산)
   const board = useBoardPlay('mole', place, status === 'over', record);
+  useGameBgm('mole', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(async () => {
     if (busy) return;
@@ -119,7 +121,7 @@ export default function MoleScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title={TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton />} title={TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         // 장소 사진이 있으면 전처럼: 사진 위에 점수 줄 + 빨강 판
         <ImageBackground source={bg} style={styles.bg} resizeMode="cover">
