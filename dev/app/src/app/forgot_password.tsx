@@ -27,6 +27,7 @@ import { Text } from '../components/app_text';
 import { AuthFrame, PasswordCheck, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useCaptcha } from '../components/use_captcha';
 import { CAPTCHA_FAILED } from '../lib/captcha';
+import { logAuthError } from '../lib/auth_debug';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
 import { checkNewPassword, MIN_PASSWORD, passwordSaveError } from '../lib/password';
 import { supabase } from '../lib/supabase';
@@ -49,6 +50,7 @@ export default function ForgotPasswordScreen() {
     setSubmitting(true);
     setNotice(null);
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { captchaToken: captcha.token });
+    logAuthError('비밀번호 찾기 코드 보내기(resetPasswordForEmail)', error);
     captcha.reset();
     if (error) {
       const other = error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.';
@@ -72,6 +74,7 @@ export default function ForgotPasswordScreen() {
     if (!verified) {
       const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
       if (error) {
+        logAuthError('비밀번호 찾기 코드 확인(verifyOtp)', error);
         setNotice({ tone: 'error', text: CODE_WRONG });
         setSubmitting(false);
         return;
@@ -79,6 +82,7 @@ export default function ForgotPasswordScreen() {
       setVerified(true);
     }
     const { error } = await supabase.auth.updateUser({ password });
+    logAuthError('새 비밀번호 저장(updateUser)', error);
     setSubmitting(false);
     if (error) {
       setNotice({ tone: 'error', text: passwordSaveError(error) });

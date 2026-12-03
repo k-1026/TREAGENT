@@ -18,7 +18,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    // 구글·카카오 로그인(social_login.ts): 돌아온 주소의 ?code= 를 세션으로 바꾸는 PKCE 방식을 쓴다.
+    // 구글 로그인(social_login.ts): 돌아온 주소의 ?code= 를 세션으로 바꾸는 PKCE 방식을 쓴다.
     // 웹은 주소를 자동으로 읽고, 폰은 social_login.ts가 직접 바꾼다. 이메일 코드(verifyOtp)는 영향이 없다.
     flowType: 'pkce',
     detectSessionInUrl: Platform.OS === 'web',

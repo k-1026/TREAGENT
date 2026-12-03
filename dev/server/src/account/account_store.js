@@ -31,6 +31,18 @@ export function createPgAccountStore({ query }) {
       await query('insert into public.account_usernames (user_id, username) values ($1::uuid, $2::text)', [userId, username]);
     },
 
+    // 가입 마무리 확인: 비밀번호가 있는지, 이메일 인증이 끝났는지. 값 자체(이메일, 비밀번호)는 돌려주지 않는다.
+    //   구글로만 가입하면 처음엔 비밀번호가 없다. 계정이 없으면 둘 다 false.
+    async getSignupStatus(userId) {
+      const rows = await query(
+        `select coalesce(encrypted_password, '') <> '' as has_password,
+                (coalesce(email, '') <> '' and email_confirmed_at is not null) as email_verified
+         from auth.users where id = $1::uuid`,
+        [userId],
+      );
+      return { hasPassword: rows[0]?.has_password === true, emailVerified: rows[0]?.email_verified === true };
+    },
+
     // 회원 탈퇴. 게임 기록과 계정을 DB 함수 하나가 한 번에 지운다 (create_account_delete.sql).
     // 계정이 있어서 지웠으면 true, 이미 없으면 false.
     async deleteAccount(userId) {

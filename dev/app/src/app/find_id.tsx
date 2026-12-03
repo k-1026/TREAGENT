@@ -26,7 +26,7 @@ import { Text } from '../components/app_text';
 import { AuthFrame, PxButton, PxInput, PxMessage } from '../components/auth_ui';
 import { useCaptcha } from '../components/use_captcha';
 import { CAPTCHA_FAILED } from '../lib/captcha';
-import { logAuthError } from '../lib/debug_log';
+import { logAuthError } from '../lib/auth_debug';
 import { ERROR_LABEL } from '../lib/labels';
 import { CODE_MAX, CODE_PLACEHOLDER, CODE_WRONG, TOO_MANY_MAIL } from '../lib/mail_code';
 import { getMyUsername } from '../lib/server_api';
@@ -54,6 +54,7 @@ export default function FindIdScreen() {
     logAuthError('find_id.sendCode', error); // otp_disabled(가입 안 한 주소)도 콘솔에는 남긴다
     // 가입하지 않은 주소는 'otp_disabled'(422)로 온다. 가입한 주소와 같은 안내를 보여 준다.
     if (error && error.code !== 'otp_disabled') {
+      logAuthError('아이디 찾기 코드 보내기(signInWithOtp)', error);
       const other = error.status === 429 ? TOO_MANY_MAIL : '코드를 보내지 못했어요. 이메일을 확인해 주세요.';
       setNotice({ tone: 'error', text: error.code === 'captcha_failed' ? CAPTCHA_FAILED : other });
     } else {
@@ -69,7 +70,7 @@ export default function FindIdScreen() {
     setNotice(null);
     const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
     if (error) {
-      logAuthError('find_id.verifyOtp', error);
+      logAuthError('아이디 찾기 코드 확인(verifyOtp)', error);
       setNotice({ tone: 'error', text: CODE_WRONG });
       setSubmitting(false);
       return;
@@ -79,6 +80,7 @@ export default function FindIdScreen() {
     logAuthError('find_id.signOut', out.error);
     setSubmitting(false);
     if (!r.ok) {
+      logAuthError('아이디 찾기 내 아이디 읽기(GET /account/username)', r.error);
       setStep('email'); // 코드는 한 번만 쓸 수 있어 처음부터 다시 한다
       setNotice({ tone: 'error', text: `${ERROR_LABEL[r.error] ?? ERROR_LABEL.SERVER}. 코드를 다시 받아 주세요.` });
       return;

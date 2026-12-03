@@ -275,9 +275,13 @@ export function loginWithUsername(username: string, password: string, captchaTok
   return request<{ accessToken: string; refreshToken: string }>('/account/login', jsonPost({ username, password, captchaToken }));
 }
 
-// 내 아이디. 아직 없으면 username이 null. accessToken이 없으면 지금 세션의 토큰을 쓴다.
+// 내 아이디(아직 없으면 null)와 가입 마무리 상태. accessToken이 없으면 지금 세션의 토큰을 쓴다.
+// hasPassword·emailVerified는 서버가 새 버전일 때만 온다 (옛 서버면 undefined).
 export function getMyUsername(accessToken?: string) {
-  return request<{ username: string | null }>('/account/username', accessToken ? { headers: authHeaders(accessToken) } : undefined);
+  return request<{ username: string | null; hasPassword?: boolean; emailVerified?: boolean }>(
+    '/account/username',
+    accessToken ? { headers: authHeaders(accessToken) } : undefined,
+  );
 }
 
 export function saveMyUsername(accessToken: string, username: string) {
