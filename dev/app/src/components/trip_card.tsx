@@ -73,7 +73,7 @@ export function TripCard({
               // 앱에 넣은 그림(require)은 웹에서 원본 크기(가로·세로)를 같이 가져와서, 폭·높이를 100%로 적어야 칸에 맞는다
               <Image source={trip.pic} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="cover" />
             ) : (
-              <Text style={{ fontSize: f(3), color: COLOR.muted, textAlign: 'center' }}>{trip.picNote ?? '[장소 그림 자리 · 창작 후보]'}</Text>
+              <Text style={{ fontSize: f(3), color: COLOR.muted, textAlign: 'center' }}>{trip.picNote ?? ''}</Text>
             )}
           </View>
           {/* 날짜와 날씨 한 줄 (목업: 날짜 옆에 날씨를 같은 줄로 둔다) */}
@@ -107,7 +107,7 @@ export function TripCard({
           <Text style={{ fontSize: f(3.1), color: COLOR.muted, marginBottom: 2 * u }}>{trip.wx}</Text>
           {trip.ents.map((e, i) => (
             <View
-              key={e.rec}
+              key={i}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -120,16 +120,21 @@ export function TripCard({
               }}
             >
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: f(3.7), fontWeight: '700', lineHeight: 3.7 * u * 1.45, color: COLOR.ink }}>{`${e.t} ${e.p}`}</Text>
-                <Text style={{ fontSize: f(3.3), lineHeight: 3.3 * u * 1.55, marginTop: 1 * u, color: COLOR.ink }}>{e.fact}</Text>
-                <Text style={{ fontSize: f(3), color: COLOR.muted, marginTop: 1 * u }}>{e.rec}</Text>
+                <Text style={{ fontSize: f(3.7), fontWeight: '700', lineHeight: 3.7 * u * 1.45, color: COLOR.ink }}>{e.t ? `${e.t} ${e.p}` : e.p}</Text>
+                {/* 일기·기록 줄은 값이 있을 때만 (빈 자리표시를 보이지 않는다) */}
+                {e.fact ? <Text style={{ fontSize: f(3.3), lineHeight: 3.3 * u * 1.55, marginTop: 1 * u, color: COLOR.ink }}>{e.fact}</Text> : null}
+                {e.rec ? <Text style={{ fontSize: f(3), color: COLOR.muted, marginTop: 1 * u }}>{e.rec}</Text> : null}
               </View>
               <Image source={STAMP} style={{ width: 12 * u, height: 12 * u, opacity: got(i) ? 1 : 0.35 }} />
             </View>
           ))}
-          <View style={{ marginTop: 'auto', borderTopWidth: 0.5 * u, borderTopColor: COLOR.shade, borderStyle: 'dashed', paddingTop: 3 * u }}>
-            <Text style={{ fontSize: f(3.7), lineHeight: 3.7 * u * 1.5, color: COLOR.ink }}>{call(trip.close, name)}</Text>
-          </View>
+          {trip.close ? (
+            <View style={{ marginTop: 'auto', borderTopWidth: 0.5 * u, borderTopColor: COLOR.shade, borderStyle: 'dashed', paddingTop: 3 * u }}>
+              <Text style={{ fontSize: f(3.7), lineHeight: 3.7 * u * 1.5, color: COLOR.ink }}>{call(trip.close, name)}</Text>
+            </View>
+          ) : (
+            <View style={{ marginTop: 'auto' }} />
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2.5 * u, marginTop: 3 * u }}>
             <Image source={STAMP} style={{ width: 8 * u, height: 8 * u }} />
             <Text style={{ flex: 1, fontSize: f(3.1), color: COLOR.muted }}>{`도장 ${trip.ents.filter((_, i) => got(i)).length}/${trip.ents.length}`}</Text>
@@ -161,9 +166,11 @@ export function TripMini({ trip, onPress }: { trip: Trip; onPress: () => void })
   const have = trip.ents.filter((_, i) => got(i)).length;
   return (
     <Pressable onPress={onPress} style={styles.thumb}>
-      <View style={styles.mini}>
-        <Text style={{ fontSize: 12, color: COLOR.muted }}>{trip.date}</Text>
-        <View style={{ flexDirection: 'row', gap: 3, flexWrap: 'wrap' }}>
+      {/* 그림이 있으면 칸 전체에 깔고, 날짜·도장은 그 위 종이 띠에 올린다 (장부 > 내 여행) */}
+      <View style={[styles.mini, trip.pic ? styles.miniPic : null]}>
+        {trip.pic ? <Image source={trip.pic} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="cover" /> : null}
+        <Text style={[{ fontSize: 12, color: COLOR.muted }, trip.pic ? styles.onPic : null]}>{trip.date}</Text>
+        <View style={[{ flexDirection: 'row', gap: 3, flexWrap: 'wrap' }, trip.pic ? styles.onPic : null]}>
           {trip.ents.map((_, i) => (
             <Image key={i} source={STAMP} style={{ width: 17, height: 17, opacity: got(i) ? 1 : 0.35 }} />
           ))}
@@ -209,6 +216,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     boxShadow: `0px 4px 0px 0px ${COLOR.shade}`,
   },
+  miniPic: { padding: 0, overflow: 'hidden' },
+  onPic: { backgroundColor: 'rgba(255,250,240,0.85)', paddingHorizontal: 5, paddingVertical: 3 },
   thumbTitle: { fontSize: 12, fontWeight: '800', color: COLOR.ink, marginTop: 6 },
   thumbSub: { fontSize: 12, color: COLOR.muted },
 });

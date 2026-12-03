@@ -6,6 +6,7 @@
 - 지금까지의 작업 기록: [dev_log_v1.md](dev_log_v1.md) (PR별 내용은 [dev_log_detail_v1.md](dev_log_detail_v1.md))
 - 가입·아이디 로그인·아이디와 비밀번호 찾기 설계: [account_recovery_design_v3.md](account_recovery_design_v3.md) (이전: [v2](account_recovery_design_v2.md), [v1](account_recovery_design_v1.md))
 - 회원 탈퇴 설계: [account_delete_design_v1.md](account_delete_design_v1.md)
+- 구글 로그인 연결 설정과 가입 마무리 규칙: [social_login_setup_v1.md](social_login_setup_v1.md)
 - 전체 흐름 점검(E2E) 결과: [e2e_flow_check_report_v1.md](e2e_flow_check_report_v1.md) (실행기 `server/scripts/e2e_full_flow.mjs`, 관리자 화면 "E2E 점검" 탭)
 - 하랑이 두더지잡기(가칭 "쏙쏙 하랑이") 앱 화면: 주소 `/games/mole` (게임 모음 `/games`에서 들어감, 앱·웹 공통). 화면 [app/src/app/games/mole.tsx](app/src/app/games/mole.tsx), 규칙 [engine.ts](app/src/games/mole/engine.ts), 시간 흐름 [use_mole.ts](app/src/games/mole/use_mole.ts), 그리기 [board.tsx](app/src/games/mole/board.tsx), 조작 [controls.tsx](app/src/games/mole/controls.tsx). 빨강 판의 구멍 3×3에서 하랑이(표정 시트 상반신)가 올라오고, 누르면 10점, 가끔 나오는 놀란 하랑이는 20점입니다 `[결정 필요]`. 게임 규칙은 [app/src/games/CLAUDE.md](app/src/games/CLAUDE.md)를 따릅니다. 이름은 `[결정 필요]`입니다.
 
@@ -42,6 +43,8 @@
 - `dev → main`은 `.github/workflows/promote-dev-to-main.yml`이 매일 18:00(한국 시간)에 자동으로 올립니다 (승인 없음). 규칙은 [git-convention.md](../git-convention.md)를 따릅니다.
 - 새 작업은 `dev`에 병합한 시점이 사실상 배포 전 마지막 확인입니다.
 - Vercel은 `main`, `dev` 푸시만 배포합니다. 작업 브랜치는 미리보기 배포를 만들지 않습니다 (`dev/app/vercel.json`의 `git.deploymentEnabled`). Vercel 무료 요금제의 하루 배포 한도(100건, https://vercel.com/docs/limits)를 작업 브랜치 미리보기가 다 써서, 2026-12-03에 `main` 병합(#485, #493)이 배포되지 않은 일이 있었습니다.
+- `main`·`dev`에 들어온 커밋이 `dev/app/`을 바꾸지 않았으면 Vercel은 빌드를 건너뜁니다 (`dev/app/vercel.json`의 `ignoreCommand`). 문서·서버·발표만 바뀐 병합으로 배포 한도를 쓰지 않기 위해서입니다. 건너뛴 기록도 하루 100건에 들어가는지는 `[확인 필요]`.
+- Railway 서비스는 2026-12-03 확인 때 `dev`를 보고 있어서 같은 날 `main`으로 되돌렸습니다. 브랜치는 Railway 대시보드 → 서비스 → Settings → Source에서 확인합니다.
 - 운영 웹이 `main`과 다르면 Vercel 대시보드 → treagent-web → Deployments에서 `main` 최신 커밋 배포가 있는지 확인하고, 없으면 Redeploy로 다시 만듭니다.
 - 서버 확인: 브라우저에서 `https://treagent-production.up.railway.app/health` → `{"status":"ok"}`.
 

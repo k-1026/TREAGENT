@@ -27,6 +27,7 @@ import { SacheonButtons, sacheonKeys } from '../../games/sacheon/controls';
 import { Level, LEVELS, tilesLeft } from '../../games/sacheon/engine';
 import { useSacheon } from '../../games/sacheon/use_sacheon';
 import { useBoardPlay } from '../../games/shared/use_board_play';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { GameCover } from '../../games/shared/game_cover';
 import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
@@ -55,9 +56,10 @@ export default function SacheonScreen() {
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
-  const { game, status, seconds, link, laughing, start, tap, hint, togglePause, pause, chooseAgain, record } = useSacheon();
+  const { game, status, seconds, link, laughing, reshuffled, start, tap, hint, togglePause, pause, chooseAgain, record } = useSacheon();
   // 순위표: 시작할 때 서버 씨앗을 받고, 다 지우면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 시간이 짧은 순)
   const board = useBoardPlay('sacheon', place, status === 'done', record);
+  useGameBgm('sacheon', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(
     async (level: Level) => {
@@ -130,6 +132,10 @@ export default function SacheonScreen() {
             </View>
           </View>
 
+          {/* 다시 섞였을 때 판 위쪽 안내 (자리는 항상 두어 판이 밀리지 않게 한다) */}
+          <Text style={[styles.notice, !reshuffled && styles.noticeHidden]} numberOfLines={1}>
+            남은 그림을 다시 섞었어요
+          </Text>
           <View style={styles.boardWrap}>
             <SacheonBoard game={game} tile={tile} link={link} onTap={tap} />
             {status === 'paused' && <GameCover title="잠깐 쉬어요" button="계속하기" onPress={togglePause} />}
@@ -157,7 +163,7 @@ export default function SacheonScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title={SACHEON_TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton />} title={SACHEON_TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
           {body}
@@ -184,6 +190,9 @@ const styles = StyleSheet.create({
   sizeGrid: { fontSize: 32, fontWeight: '800', color: COLOR.paper },
   sizePairs: { fontSize: 16, fontWeight: '700', color: COLOR.paper },
   bar: { height: BAR_H - 12, marginBottom: 12, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
+  // 다시 섞였다는 안내 (임시 문구). 높이를 고정해 판 위치가 바뀌지 않게 한다
+  notice: { height: 20, marginBottom: 4, fontSize: 13, fontWeight: '700', color: COLOR.red, textAlign: 'center', alignSelf: 'stretch' },
+  noticeHidden: { opacity: 0 },
   face: { width: 52, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center' },
   boardWrap: { borderRadius: 6 },
   controls: { alignSelf: 'stretch', marginTop: 12 },

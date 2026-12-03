@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  POSES, quizFor, gradeQuiz, quizHint, checkMadeQuiz, kindsFor, pickKind, photoTask, receiptTask, matchStoreName, receiptDateIs,
+  POSES, quizFor, gradeQuiz, quizHint, checkMadeQuiz, kindsFor, pickKind, photoTask, gameTask, MISSION_GAMES,
 } from '../src/agents/mission/rules.js';
 
 const P = (o) => ({ id: 'p1', name: '약령시한의약박물관', type: 'exhibit', openHour: 9, closeHour: 18, closedWeekdays: [1], lat: 1, lng: 1, ...o });
@@ -56,34 +56,26 @@ test('퀴즈 힌트는 코드가 만들고 정답을 그대로 말하지 않는�
   assert.equal(quizHint({ type: 'closed_day', answer: 0 }), '주말이에요.');
 });
 
-test('종류: 인증샷은 늘, 퀴즈는 문제를 만들 수 있을 때, 영수증은 receiptOk인 장소만', () => {
-  assert.deepEqual(kindsFor(P()), ['quiz', 'photo']);
-  assert.deepEqual(kindsFor(P({ receiptOk: true })), ['quiz', 'photo', 'receipt']);
-  assert.deepEqual(kindsFor(P({ openHour: null, closeHour: null, closedWeekdays: [] })), ['photo']);
-  assert.deepEqual(kindsFor(P({ receiptOk: true }), ['receipt', 'quiz']), ['quiz', 'receipt']); // 요청한 종류와 겹치는 것만
+test('종류: 포즈 촬영·게임은 늘, 퀴즈는 문제를 만들 수 있을 때. 영수증은 없다 (2026-12-03)', () => {
+  assert.deepEqual(kindsFor(P()), ['quiz', 'photo', 'game']);
+  assert.deepEqual(kindsFor(P({ receiptOk: true })), ['quiz', 'photo', 'game']); // receiptOk는 더 쓰지 않는다
+  assert.deepEqual(kindsFor(P({ openHour: null, closeHour: null, closedWeekdays: [] })), ['photo', 'game']);
+  assert.deepEqual(kindsFor(P(), ['game', 'quiz']), ['quiz', 'game']); // 요청한 종류와 겹치는 것만
+  assert.deepEqual(kindsFor(P(), ['receipt']), []);
 });
 
 test('종류 고르기는 무작위(코드)이다', () => {
-  assert.equal(pickKind(['quiz', 'photo', 'receipt'], () => 0), 'quiz');
-  assert.equal(pickKind(['quiz', 'photo', 'receipt'], () => 0.99), 'receipt');
+  assert.equal(pickKind(['quiz', 'photo', 'game'], () => 0), 'quiz');
+  assert.equal(pickKind(['quiz', 'photo', 'game'], () => 0.99), 'game');
   assert.equal(pickKind([], () => 0), null);
 });
 
-test('인증샷과 영수증 과제는 대사로 나간다 (포즈는 무작위)', () => {
+test('포즈 촬영과 게임 과제는 대사로 나간다 (포즈·게임은 무작위)', () => {
   const t = photoTask(P(), () => 0);
   assert.equal(t.pose, POSES[0]);
   assert.ok(t.task.includes(POSES[0]) && t.task.includes('약령시한의약박물관'));
-  assert.ok(receiptTask(P()).includes('영수증'));
+  const g = gameTask(P(), () => 0);
+  assert.equal(g.game, MISSION_GAMES[0]);
+  assert.ok(g.task.includes(MISSION_GAMES[0].name) && g.task.includes('약령시한의약박물관'));
 });
 
-test('영수증 가게 이름: 띄어쓰기·괄호·지점 표기가 달라도 같은 곳이면 맞다', () => {
-  const place = P({ name: '대구약령시한의약박물관' });
-  for (const s of ['대구약령시 한의약박물관', '(재)대구약령시한의약박물관', '약령시한의약박물관 매점']) assert.equal(matchStoreName(s, place), true, s);
-  for (const s of ['스타벅스 반월당점', '', '박물']) assert.equal(matchStoreName(s, place), false, s);
-});
-
-test('영수증 날짜: 오늘(한국 시간)과 같아야 하고, 읽지 못하면 아니다', () => {
-  const today = '2026-11-30';
-  for (const s of ['2026-11-30', '2026.11.30', '26/11/30', '2026년 11월 30일 14:02']) assert.equal(receiptDateIs(s, today), true, s);
-  for (const s of ['2026-11-29', '2025-11-30', '', '모름']) assert.equal(receiptDateIs(s, today), false, s);
-});

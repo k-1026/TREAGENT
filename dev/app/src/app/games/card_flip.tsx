@@ -28,6 +28,7 @@ import { CARD_GAP, CARD_RATIO, CardBoard } from '../../games/card_flip/board';
 import { BOARD_SIZES, BoardSize } from '../../games/card_flip/engine';
 import { useCardFlip } from '../../games/card_flip/use_card_flip';
 import { useBoardPlay } from '../../games/shared/use_board_play';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { GameCover } from '../../games/shared/game_cover';
 import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
@@ -50,6 +51,7 @@ export default function CardFlipScreen() {
   const { game, status, peeking, laughing, start, flip, chooseAgain, record } = useCardFlip();
   // 순위표: 시작할 때 서버 씨앗을 받고, 다 찾으면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 시간이 짧은 순)
   const board = useBoardPlay('card_flip', place, status === 'done', record);
+  useGameBgm('card_flip', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(
     async (size: BoardSize) => {
@@ -153,7 +155,7 @@ export default function CardFlipScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title="대프리카 창고 정리" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton />} title="대프리카 창고 정리" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
           {body}

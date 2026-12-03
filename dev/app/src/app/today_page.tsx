@@ -26,9 +26,9 @@ export default function TodayPageScreen() {
   const preview = __DEV__ && isHomeStateKey(params.state) ? params.state : null;
   const { result, chosen } = useToday();
 
-  // 고른 길이 있으면 그 장소 이름을 쓴다 (없으면 자리표시)
+  // 고른 길이 있으면 그 장소 이름을 쓴다 (없으면 -)
   const picked = chosen !== null ? (result?.routes?.[chosen] ?? null) : null;
-  const names = [0, 1, 2].map((i) => picked?.places[i]?.name ?? `[스팟 ${i + 1}]`);
+  const names = [0, 1, 2].map((i) => picked?.places[i]?.name ?? '-');
   const stamps = preview === 'active' || preview === 'notice' ? 2 : 0;
   const noCells = preview === 'empty';
 
@@ -39,7 +39,7 @@ export default function TodayPageScreen() {
         <View style={[pxBox(), styles.row]}>
           <Text style={styles.rowText}>
             <Text style={styles.bold}>{'추천 길 · [요일] · [시간대] · [날씨]\n'}</Text>
-            날씨와 시간대에 맞춰 고른 추천 길이에요. 장소 3곳을 걸어요. [승인 대사 대기]
+            날씨와 시간대에 맞춰 고른 추천 길이에요. 장소 3곳을 걸어요.
           </Text>
         </View>
 
@@ -47,7 +47,7 @@ export default function TodayPageScreen() {
           // 빈 상태 버튼: 목업 empty_states_mockup_v1의 today [다른 길 보기] → 오늘의 길 고르기
           <EmptyState
             title="오늘은 안내할 칸이 없어요"
-            sub="[승인 대사 대기 · 오늘 칸 없음] 내일 다시 확인해요."
+            sub="내일 다시 확인해요."
             action={{ label: '다른 길 보기', onPress: () => router.push('/today') }}
           />
         ) : (
@@ -60,8 +60,7 @@ export default function TodayPageScreen() {
               return (
                 <View key={i} style={[pxBox(), styles.cell]}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.cellTitle}>{`${n} · [미션 종류]`}</Text>
-                    <Text style={styles.cellText}>[상태 한 줄: 검수된 정보 요약]</Text>
+                    <Text style={styles.cellTitle}>{n}</Text>
                     <Text style={styles.cellSmall}>{done ? '내가 채운 장소 · 미션 완료' : '아직 비어 있어요'}</Text>
                   </View>
                   {done ? <Image source={STAMP} style={styles.stamp} /> : <View style={styles.slot} />}
@@ -90,7 +89,6 @@ const styles = StyleSheet.create({
   // 장소 칸 (목업 .cell: 오른쪽에 도장 34px 또는 빈 자리)
   cell: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
   cellTitle: { fontSize: 13, fontWeight: '800', color: COLOR.ink },
-  cellText: { fontSize: 12, lineHeight: 17, color: COLOR.ink },
   cellSmall: { fontSize: 12, color: COLOR.muted, marginTop: 2 },
   stamp: { width: 34, height: 34 },
   slot: { width: 34, height: 34, backgroundColor: COLOR.cream2, borderWidth: 2, borderColor: COLOR.muted },

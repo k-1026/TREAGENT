@@ -158,15 +158,15 @@ export default function MeScreen() {
         {/* 위치 안내 */}
         <Text style={styles.h3}>위치 안내</Text>
         <View style={[pxBox(), styles.row]}>
-          <Text style={styles.rowText}>위치는 앱을 쓰는 동안만 써요. 좌표는 저장하지 않아요 [임시 문구, 확인 필요]</Text>
+          <Text style={styles.rowText}>위치는 앱을 쓰는 동안만 써요. 좌표는 저장하지 않아요</Text>
         </View>
 
-        {/* 알림 */}
+        {/* 알림: 방식 미정 [결정 D-21] */}
         <Text style={styles.h3}>
-          알림 <Text style={styles.h3Sub}>보류</Text>
+          알림
         </Text>
         <View style={[pxBox(), styles.row]}>
-          <Text style={styles.rowText}>알림 방식은 아직 정하지 않았어요 [결정 D-21]</Text>
+          <Text style={styles.rowText}>알림 기능은 준비 중이에요.</Text>
         </View>
 
         {/* 비밀번호: 한 줄. 누르면 팝업에서 바꾼다 (앱 기능, 목업에 없음) */}
@@ -198,7 +198,7 @@ export default function MeScreen() {
             <View style={[pxBox(), styles.row]}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>로그아웃할까요?</Text>
-                <Text style={styles.rowSmall}>다시 들어오려면 로그인해야 해요 [임시 문구]</Text>
+                <Text style={styles.rowSmall}>다시 들어오려면 로그인해야 해요</Text>
               </View>
             </View>
             <Pressable
@@ -228,11 +228,11 @@ export default function MeScreen() {
                 {locked ? (
                   <>
                     <Text style={styles.rowTitle}>{profile?.nickname}</Text>
-                    <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요 [임시 문구]</Text>
+                    <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요</Text>
                   </>
                 ) : (
                   <>
-                    <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요 [임시 문구]</Text>
+                    <Text style={styles.rowSmall}>한 번 정하면 바꿀 수 없어요. 다른 사람과 같은 이름은 못 써요</Text>
                     <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 8 }}>
                     <TextInput
                       value={nickname}

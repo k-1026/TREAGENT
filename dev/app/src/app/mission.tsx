@@ -1,13 +1,14 @@
 /*
  * [mission.tsx] 미션 흐름 S-15~S-18 (주소: /mission) — 목업 storyboard/mission_flow_mockup_v1.html
  *
- * 한 화면 안에서 단계가 바뀐다: 미션 안내(g) → 영수증 인증(r) 또는 퀴즈(q) → 미션 완료(d)
- *  - 장소 종류(kind): receipt 식당·카페(영수증형), quiz 박물관·공원(퀴즈형). 정해지지 않으면 영수증형 [확인 필요: 장소 종류는 서버 자료]
- *  - 영수증 인증 실패가 3번 쌓이면 쉬운 퀴즈로 바꾼다. [영수증 없이 하기]는 기본 퀴즈로 간다.
+ * 한 화면 안에서 단계가 바뀐다: 미션 안내(g) → 포즈 촬영(p) · 퀴즈(q) · 게임(m) 중 하나 → 미션 완료(d)
+ *  - 미션 종류(kind): photo 포즈 촬영, quiz 퀴즈, game 게임. 정해지지 않으면 포즈 촬영. 실제 종류는 서버가 무작위로 고른다.
+ *  - 2026-12-03: 영수증 인증을 없애고 게임을 넣었다 (사용자 결정, 팀 확인 전).
+ *  - 포즈 촬영 실패가 3번 쌓이면 쉬운 퀴즈로 바꾼다 (목업 흐름).
  *
  * 판정은 앱이 하지 않는다 (dev 절대 규칙 3: 돈·점수·스탬프는 서버에서만)
- *  - 영수증 글자 인식과 상호명·날짜 확인은 서버 기능이 필요하다 [확인 필요]. 그래서 실제 앱에서는 [영수증 찍기]가 준비 중(/soon)으로 간다.
- *  - 개발 중(__DEV__)에만 ?result=ok|store|date|read|retake 로 검증 결과 화면을 미리 본다. 주소에 scr=g|r|q|d 도 붙이면 그 단계부터 시작한다.
+ *  - 이 화면은 목업 미리보기다. 실제 미션은 ?placeId=… 로 열면 서버와 이어진 LiveMission이 한다.
+ *  - 개발 중(__DEV__)에만 ?result=ok|place|pose|retake 로 사진 판정 결과 화면을 미리 본다. 주소에 scr=g|p|q|m|d 도 붙이면 그 단계부터 시작한다.
  *  - 퀴즈 문제·정답은 출처 있는 사실 확인표가 정해져야 채운다 [확인 필요]. 지금은 목업 자리표시이고, 정답은 목업의 임시 값이다.
  *  - 미션 완료의 도장 그림은 보여 주기만 한다. 도장을 저장하지 않고 오늘 페이지 도장 수도 바꾸지 않는다.
  *  - 하랑이 대사는 승인 대기 자리표시 그대로 둔다 [창작, 승인 필요].
@@ -22,18 +23,19 @@ import { LiveMission } from '../components/live_mission';
 import { WxButton, WxCard, wxText } from '../components/weather_ui';
 import { COLOR, pxBox } from '../lib/theme';
 
-type Step = 'g' | 'r' | 'q' | 'd';
-type Result = 'ok' | 'store' | 'date' | 'read' | 'retake';
+type Step = 'g' | 'p' | 'q' | 'm' | 'd';
+type Kind = 'photo' | 'quiz' | 'game';
+type Result = 'ok' | 'place' | 'pose' | 'retake';
 type Quiz = { t: string; o: string[]; a: number; h: string };
 
-const TITLE: Record<Step, string> = { g: '미션', r: '영수증 인증', q: '퀴즈', d: '미션 완료' };
+const TITLE: Record<Step, string> = { g: '미션', p: '포즈 촬영', q: '퀴즈', m: '게임', d: '미션 완료' };
+const KIND_TAG: Record<Kind, string> = { photo: '포즈 촬영', quiz: '퀴즈', game: '게임' };
 
-// 영수증 검증 실패 안내 (목업)
+// 포즈 사진 판정 실패 안내 (목업, 서버 판정 코드 PHOTO_NO_PLACE·PHOTO_POSE와 같은 뜻)
 const FAIL_MSG: Record<Exclude<Result, 'ok'>, string> = {
-  store: '상호명이 맞지 않아요. 가게 이름이 보이게 다시 찍어요.',
-  date: '날짜가 맞지 않아요. 방문한 날 영수증인지 확인해요.',
-  read: '글자를 읽지 못했어요. 밝은 곳에서 다시 찍어요.',
-  retake: '사진이 흐려요. 영수증이 화면에 들어오게 다시 찍어요.',
+  place: '장소가 잘 보이지 않아요. 건물이나 간판이 함께 나오게 다시 찍어요.',
+  pose: '포즈가 달라 보여요. 과제 포즈로 다시 찍어요.',
+  retake: '사진이 흐려요. 밝은 곳에서 다시 찍어요.',
 };
 
 // 퀴즈 자리표시 (목업 Q_BASIC, Q_EASY). 정답은 확인표가 정해진 뒤 채운다
@@ -44,8 +46,8 @@ const Q_BASIC: Quiz[] = [
 const Q_EASY: Quiz[] = [{ t: '[쉬운 문제 자리]', o: ['[보기 A]', '[보기 B]'], a: 0, h: '[힌트 자리]' }];
 
 const STAMP = require('../../assets/stamp_nungeum.webp');
-const isStep = (v: unknown): v is Step => v === 'g' || v === 'r' || v === 'q' || v === 'd';
-const isResult = (v: unknown): v is Result => v === 'ok' || v === 'store' || v === 'date' || v === 'read' || v === 'retake';
+const isStep = (v: unknown): v is Step => v === 'g' || v === 'p' || v === 'q' || v === 'm' || v === 'd';
+const isResult = (v: unknown): v is Result => v === 'ok' || v === 'place' || v === 'pose' || v === 'retake';
 
 function Tag({ label }: { label: string }) {
   return (
@@ -92,13 +94,13 @@ function Half({ label, primary, onPress }: { label: string; primary?: boolean; o
 export default function MissionScreen() {
   const params = useLocalSearchParams<{ kind?: string; result?: string; scr?: string; placeId?: string; placeName?: string }>();
   const live = typeof params.placeId === 'string' && params.placeId.length > 0; // 장소 id가 있으면 서버 미션 에이전트와 이어진 화면
-  const kind = params.kind === 'quiz' ? 'quiz' : 'receipt';
+  const kind: Kind = params.kind === 'quiz' || params.kind === 'game' ? params.kind : 'photo';
   const preview = __DEV__;
   const previewResult: Result = preview && isResult(params.result) ? params.result : 'ok';
   const [step, setStep] = useState<Step>(preview && isStep(params.scr) ? params.scr : 'g');
   const [failN, setFailN] = useState(0);
   const [verifying, setVerifying] = useState(false);
-  const [receiptMsg, setReceiptMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [photoMsg, setPhotoMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [easy, setEasy] = useState(false);
   const [qi, setQi] = useState(0);
   const [picked, setPicked] = useState<{ i: number; right: boolean } | null>(null);
@@ -139,23 +141,23 @@ export default function MissionScreen() {
   };
 
   const shoot = () => {
-    // 영수증 글자 인식은 서버 기능이 필요하다. 개발 중 미리보기에서만 결과를 흉내 낸다.
+    // 사진 판정은 서버가 한다. 이 목업은 개발 중 미리보기에서만 결과를 흉내 낸다.
     if (!preview) {
-      router.push({ pathname: '/soon', params: { what: '영수증 인증' } });
+      router.push({ pathname: '/soon', params: { what: '포즈 촬영' } });
       return;
     }
     setVerifying(true);
-    setReceiptMsg(null);
+    setPhotoMsg(null);
     later(() => {
       setVerifying(false);
       if (previewResult === 'ok') {
-        setReceiptMsg({ ok: true, text: '확인됐어요. 도장을 찍어 드릴게요.' });
+        setPhotoMsg({ ok: true, text: '확인됐어요. 도장을 찍어 드릴게요.' });
         later(() => setStep('d'), 700);
         return;
       }
       const n = failN + 1;
       setFailN(n);
-      setReceiptMsg({ ok: false, text: FAIL_MSG[previewResult] });
+      setPhotoMsg({ ok: false, text: FAIL_MSG[previewResult] });
       if (n >= 3) {
         later(() => {
           flash('실패가 3번 쌓여서 쉬운 퀴즈로 바꿔 드릴게요');
@@ -185,7 +187,7 @@ export default function MissionScreen() {
   };
 
   const back = () => {
-    if (step === 'r' || step === 'q') setStep('g');
+    if (step === 'p' || step === 'q' || step === 'm') setStep('g');
     else if (router.canGoBack()) router.back();
     else router.replace('/');
   };
@@ -198,13 +200,13 @@ export default function MissionScreen() {
         {!live && step === 'g' ? (
           <>
             <Frame>{'[장소 사진 자리]\n인증 지점 설명은 S-06과 같음'}</Frame>
-            <Tag label={kind === 'receipt' ? '영수증형' : '퀴즈형'} />
+            <Tag label={KIND_TAG[kind]} />
             <WxCard>
               <Text style={wxText.big}>[장소 이름 자리]</Text>
               <Text style={wxText.small}>미션 종류와 내용을 확인하고 시작해요. 하랑이 대사는 승인 후 채워요.</Text>
             </WxCard>
             <Hara text="[승인 대사 대기 · S-15]" />
-            <WxButton label="미션 시작" primary onPress={() => (kind === 'receipt' ? setStep('r') : startQuiz(false))} />
+            <WxButton label="미션 시작" primary onPress={() => (kind === 'photo' ? setStep('p') : kind === 'game' ? setStep('m') : startQuiz(false))} />
             <View style={styles.row2}>
               <Half label={info ? '내용 닫기' : '미션 내용 보기'} onPress={() => setInfo((v) => !v)} />
               <Half
@@ -218,11 +220,15 @@ export default function MissionScreen() {
             {info ? (
               <View style={styles.info}>
                 <Text style={styles.infoTitle}>미션 내용</Text>
-                {kind === 'receipt' ? (
+                {kind === 'photo' ? (
                   <>
-                    <Text style={styles.infoLine}>1. 가게에서 결제한 영수증을 찍어 올려요. 가게 이름이 글자로 보여야 인증돼요.</Text>
-                    <Text style={styles.infoLine}>2. 영수증 인증이 3번 실패하면 쉬운 퀴즈로 바꿔 드려요.</Text>
-                    <Text style={styles.infoLine}>3. 영수증이 없으면 [영수증 없이 하기]로 기본 퀴즈를 풀 수 있어요.</Text>
+                    <Text style={styles.infoLine}>1. 하랑이가 알려 준 포즈로 장소가 함께 보이게 사진을 찍어요. 얼굴은 안 나와도 돼요.</Text>
+                    <Text style={styles.infoLine}>2. 사진 판정이 3번 실패하면 쉬운 퀴즈로 바꿔 드려요.</Text>
+                  </>
+                ) : kind === 'game' ? (
+                  <>
+                    <Text style={styles.infoLine}>1. 하랑이가 고른 게임을 이 장소에서 한 판 깨요.</Text>
+                    <Text style={styles.infoLine}>2. 다 깨고 돌아와서 [게임 결과 내기]를 누르면 도장을 받아요.</Text>
                   </>
                 ) : (
                   <>
@@ -236,29 +242,40 @@ export default function MissionScreen() {
           </>
         ) : null}
 
-        {!live && step === 'r' ? (
+        {!live && step === 'p' ? (
           <>
             <View style={[styles.banner, { backgroundColor: '#e6e1da' }]}>
-              <Text style={[styles.bannerText, { color: COLOR.ink }]}>카드 번호와 금액은 가리면 더 좋아요. 가리지 않아도 인증할 수 있어요.</Text>
+              <Text style={[styles.bannerText, { color: COLOR.ink }]}>{'[포즈 과제 자리] 포즈로 장소가 함께 보이게 찍어요. 얼굴은 안 나와도 괜찮아요.'}</Text>
             </View>
-            <Frame>{'[영수증 사진 자리]\n카메라로 찍거나 갤러리에서 고를 수 있어요'}</Frame>
-            {receiptMsg ? (
-              <View style={[styles.banner, { backgroundColor: receiptMsg.ok ? '#e4ecd9' : '#ffe1d6' }]}>
-                <Text style={[styles.bannerText, { color: receiptMsg.ok ? '#2e4a1f' : COLOR.redDark }]}>{receiptMsg.text}</Text>
+            <Frame>{'[사진 자리]\n카메라로 찍거나 갤러리에서 고를 수 있어요'}</Frame>
+            {photoMsg ? (
+              <View style={[styles.banner, { backgroundColor: photoMsg.ok ? '#e4ecd9' : '#ffe1d6' }]}>
+                <Text style={[styles.bannerText, { color: photoMsg.ok ? '#2e4a1f' : COLOR.redDark }]}>{photoMsg.text}</Text>
               </View>
             ) : null}
             {verifying ? (
               <WxCard>
-                <Text style={wxText.big}>검증 중…</Text>
-                <Text style={wxText.small}>상호명과 날짜를 확인하고 있어요.</Text>
+                <Text style={wxText.big}>확인 중…</Text>
+                <Text style={wxText.small}>장소와 포즈를 확인하고 있어요.</Text>
               </WxCard>
             ) : null}
             <View style={styles.row2}>
-              <Half label="영수증 찍기" primary onPress={shoot} />
+              <Half label="사진 찍기" primary onPress={shoot} />
               <Half label="갤러리에서 고르기" onPress={shoot} />
             </View>
-            <WxButton label="영수증 없이 하기" onPress={() => startQuiz(false)} />
             <Text style={styles.foot}>{`실패 ${failN}번. 3번 실패하면 쉬운 퀴즈로 바꿔요.`}</Text>
+          </>
+        ) : null}
+
+        {!live && step === 'm' ? (
+          <>
+            <WxCard>
+              <Text style={wxText.big}>짝맞추기 게임</Text>
+              <Text style={wxText.small}>{'[게임 과제 자리] 이 장소에서 한 판 깨면 도장을 받아요. 게임 종류는 서버가 골라요.'}</Text>
+            </WxCard>
+            <WxButton label="게임 하기" primary onPress={() => router.push('/games/card_flip')} />
+            <WxButton label="게임 결과 내기" onPress={() => (preview ? setStep('d') : router.push({ pathname: '/soon', params: { what: '게임 미션' } }))} />
+            <Text style={styles.foot}>목업이라 결과를 서버에 보내지 않아요. 실제 판정은 여행 지도의 대화 미션에서 해요.</Text>
           </>
         ) : null}
 

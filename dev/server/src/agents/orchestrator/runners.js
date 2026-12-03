@@ -90,10 +90,10 @@ export function createRunners({ agents, stores, weatherService, composeRoute = n
       return ok(action === 'hint' ? { action, hint: r.hint } : { action, task: r.task });
     },
 
-    async submit({ ticketId, answer, imageBase64 }, request) {
+    async submit({ ticketId, answer, imageBase64, sim }, request) {
       const agent = agents.mission;
       if (!agent) return fail('AGENT_OFF');
-      const r = await agent.submit({ ticketId, submission: { answer, imageBase64, position: request.position }, userKey: request.userKey });
+      const r = await agent.submit({ ticketId, submission: { answer, imageBase64, position: request.position, sim: sim === true }, userKey: request.userKey });
       if (!r.ok) return fail(r.reason);
       return ok({ status: r.status, code: r.code ?? null, stamp: r.stamp ? { id: r.stamp.stampId } : null, submitsLeft: r.submitsLeft ?? null });
     },

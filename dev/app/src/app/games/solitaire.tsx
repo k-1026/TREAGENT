@@ -37,6 +37,7 @@ import { MODES, autoFinishPlan, modeName } from '../../games/solitaire/modes';
 import { spiderDealBlocked } from '../../games/solitaire/spider';
 import { useSolitaire } from '../../games/solitaire/use_solitaire';
 import { useBoardPlay } from '../../games/shared/use_board_play';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { solitaireModeKey } from '../../games/shared/play_codes';
 import type { Mode } from '../../games/solitaire/engine';
 import { COLOR, pxBox } from '../../lib/theme';
@@ -69,6 +70,7 @@ export default function SolitaireScreen() {
   // 순위표: 시작할 때 서버 씨앗을 받고, 다 모으면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 모드마다 시간이 짧은 순).
   // 막혀도 되돌리기로 이어 할 수 있어서, 다 모았을 때만 보낸다
   const board = useBoardPlay('solitaire', place, status === 'won', record);
+  useGameBgm('solitaire', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(
     async (mode: Mode, option: number) => {
@@ -210,8 +212,23 @@ export default function SolitaireScreen() {
             <ScoreBox label="이동" value={game.moves} />
             <ScoreBox label="시간(초)" value={seconds} />
             <ScoreBox label="힌트" value={game.hints} />
-            <View style={styles.face}>
-              <HaraFace size={40} mood={laughing ? 'laugh' : status === 'stuck' ? 'surprise' : 'normal'} />
+            <View style={styles.right}>
+              {/* 자동 채우기: 하랑이 바로 옆 (남은 카드가 있을 때만 보인다). 아랫줄 버튼 자리는 그대로 둔다 */}
+              {canAuto && !flying && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="남은 카드를 자동으로 모으기"
+                  onPress={startAuto}
+                  disabled={status === 'paused'}
+                  style={({ pressed }) => [pxBox(), styles.autoBtn, status === 'paused' && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}
+                >
+                  <Text style={styles.autoText} numberOfLines={1}>
+                    자동 채우기
+                  </Text>
+                </Pressable>
+              )}
+              {/* 배경 없이 얼굴만 크게 (2026-12-03 사용자 요청) */}
+              <HaraFace size={52} mood={laughing ? 'laugh' : status === 'stuck' ? 'surprise' : 'normal'} />
             </View>
           </View>
           <Text style={styles.message} numberOfLines={1}>
@@ -228,13 +245,11 @@ export default function SolitaireScreen() {
                 onDrop={flying ? () => {} : drop}
                 hidden={hidden}
                 overlay={overlay}
+                hideSlots={status === 'won'}
               />
             )}
             {status === 'paused' && <GameCover title="잠깐 쉬어요" button="계속하기" onPress={togglePause} />}
             {/* 3) 다 모았을 때 · 막혔을 때 */}
-            {status === 'won' && layout && winCards.length > 0 && (
-              <WinEffect cards={winCards} w={layout.w} h={layout.h} areaW={area.w} areaH={area.h} />
-            )}
             {status === 'won' && resultOn && (
               <GameCover
                 image={WAVE}
@@ -250,10 +265,14 @@ export default function SolitaireScreen() {
             {status === 'stuck' && (
               <GameCover title="더 놓을 카드가 없어요" sub="되돌리기로 돌아가거나 새 판을 열어요." button="새 판" onPress={() => void begin(game.mode, game.option)} />
             )}
+            {/* 완성 연출은 결과창 위에 둔다: 카드가 멈춘 자리와 궤적이 결과창 뒤에 가려지지 않고 그대로 남는다 (2026-12-03 사용자 요청) */}
+            {status === 'won' && layout && winCards.length > 0 && (
+              <WinEffect cards={winCards} w={layout.w} h={layout.h} areaW={area.w} areaH={area.h} />
+            )}
           </View>
 
           <View style={styles.controls}>
-            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} canAuto={canAuto && !flying} over={over} />
+            <SolitaireButtons c={controls} paused={status === 'paused'} canUndo={game.history.length > 0 && status !== 'won'} over={over} />
           </View>
         </>
       )}
@@ -262,7 +281,7 @@ export default function SolitaireScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title={SOLITAIRE_TITLE} sub={game ? modeName(game.mode) : placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton />} title={SOLITAIRE_TITLE} sub={game ? modeName(game.mode) : placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         <ImageBackground source={bg} resizeMode="cover" style={styles.bg}>
           {body}
@@ -295,7 +314,9 @@ const styles = StyleSheet.create({
   btn: { paddingVertical: 8, paddingHorizontal: 4, alignItems: 'center' },
   btnText: { ...GAME_TEXT.button, color: COLOR.paper },
   bar: { height: 52, flexDirection: 'row', gap: 6, alignItems: 'stretch', alignSelf: 'stretch' },
-  face: { width: 52, marginLeft: 'auto', borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
+  right: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  autoBtn: { width: 80, height: 52, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  autoText: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
   message: { ...GAME_TEXT.small, color: COLOR.ink, height: 20, marginTop: 6, alignSelf: 'stretch', textAlign: 'center' },
   area: { flex: 1, alignSelf: 'stretch', alignItems: 'center', marginTop: 4 },
   controls: { alignSelf: 'stretch', marginTop: 10 },

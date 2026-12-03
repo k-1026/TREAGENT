@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createGamesRouter } from '../src/routes/games.js';
 import { createMemoryBoardStore } from '../src/games/board_store.js';
-import { weekStart } from '../src/games/board_rules.js';
+import { BOARD_LIMITS, weekStart } from '../src/games/board_rules.js';
 import { CODES } from '../src/games/replay.js';
 import { seededRand } from '../src/games/engines/shared/seeded_rand.js';
 import * as mole from '../src/games/engines/mole/engine.js';
@@ -16,14 +16,14 @@ const PLACES = [{ id: 'J01', name: '약령시', status: 'open', lat: 35.87, lng:
 const AT_PLACE = { latitude: 35.87, longitude: 128.59 };
 const FAR = { latitude: 35.9, longitude: 128.7 };
 
-async function withRouter(run, { nicknames } = {}) {
+async function withRouter(run, { nicknames, limits = BOARD_LIMITS } = {}) {
   let clock = new Date('2026-12-02T03:00:00Z').getTime(); // 한국 시간 수요일 12시
   const store = createMemoryBoardStore({ nicknames });
   const app = express();
   const smallJson = express.json({ limit: '1kb' });
   app.use((req, res, next) => (req.path === '/games/finish' ? next() : smallJson(req, res, next))); // app.js와 같게: /games/finish만 라우터가 따로 읽는다
   app.use((req, res, next) => { req.userId = req.get('x-user') ?? 'u1'; next(); });
-  app.use('/games', createGamesRouter({ store, placeLoader: async () => ({ ok: true, places: PLACES }), now: () => new Date(clock) }));
+  app.use('/games', createGamesRouter({ store, placeLoader: async () => ({ ok: true, places: PLACES }), now: () => new Date(clock), limits }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}/games`;
@@ -146,7 +146,7 @@ test('짝 맞추기는 다 깬 판만, 시간이 짧은 순', async () => {
       const byItem = new Map();
       g0.deck.forEach((c, i) => byItem.set(c.itemId, [...(byItem.get(c.itemId) ?? []), i]));
       const log = [...byItem.values()].flat();
-      ctx.tick(20_000);
+      ctx.tick(gap * log.length + 1000); // 실제로 흐른 시간도 게임 시간과 비슷하게
       const res = await ctx.call('/finish', { user, body: { ticketId: s.ticketId, log, times: log.map((_, i) => gap * (i + 1)) } });
       assert.equal(res.status, 200);
     }
@@ -190,4 +190,58 @@ test('createApp에 연결: 로그인 필요, 끝내기는 1KB보다 큰 기록�
   } finally {
     await new Promise((r) => server.close(r));
   }
+});
+
+test('열린 판은 한 사람당 3개: 넘으면 그 사람의 가장 오래된 판만 지운다', async () => {
+  await withRouter(async (ctx) => {
+    const other = await (await ctx.call('/start', { user: 'u2', body: { game: 'mole', mode: 'default' } })).json();
+    const mine = [];
+    for (let i = 0; i < 4; i++) mine.push(await (await ctx.call('/start', { user: 'u1', body: { game: 'mole', mode: 'default' } })).json());
+    const { log } = moleLog(mine[0].seed, 1);
+    ctx.tick(31_000);
+    assert.equal((await ctx.call('/finish', { user: 'u1', body: { ticketId: mine[0].ticketId, log } })).status, 404); // 밀려남
+    assert.equal((await ctx.call('/finish', { user: 'u1', body: { ticketId: mine[3].ticketId, log: moleLog(mine[3].seed, 1).log } })).status, 200);
+    assert.equal((await ctx.call('/finish', { user: 'u2', body: { ticketId: other.ticketId, log: moleLog(other.seed, 1).log } })).status, 200); // 남의 판은 그대로
+  });
+});
+
+test('서버의 열린 판이 꽉 차면 남의 판을 지우지 않고 새 시작을 거절한다 (503 BOARD_BUSY)', async () => {
+  await withRouter(async (ctx) => {
+    const a = await (await ctx.call('/start', { user: 'a', body: { game: 'mole', mode: 'default' } })).json();
+    await ctx.call('/start', { user: 'b', body: { game: 'mole', mode: 'default' } });
+    const r = await ctx.call('/start', { user: 'c', body: { game: 'mole', mode: 'default' } });
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).error, 'BOARD_BUSY');
+    ctx.tick(31_000);
+    assert.equal((await ctx.call('/finish', { user: 'a', body: { ticketId: a.ticketId, log: moleLog(a.seed, 1).log } })).status, 200);
+  }, { limits: { ...BOARD_LIMITS, ticketMax: 2 } });
+});
+
+test('시간 게임: 앱이 적은 시간이 실제 흐른 시간의 절반보다 짧으면 받지 않는다 (TIME_MISMATCH)', async () => {
+  await withRouter(async (ctx) => {
+    const s = await (await ctx.call('/start', { body: { game: 'card_flip', mode: '4x3' } })).json();
+    const g0 = cardFlip.newGame('4x3', ['a', 'b', 'c', 'd', 'e', 'f'], seededRand(s.seed));
+    const byItem = new Map();
+    g0.deck.forEach((c, i) => byItem.set(c.itemId, [...(byItem.get(c.itemId) ?? []), i]));
+    const log = [...byItem.values()].flat();
+    ctx.tick(60_000); // 실제로는 1분 걸렸는데
+    const res = await ctx.call('/finish', { body: { ticketId: s.ticketId, log, times: log.map((_, i) => 300 * (i + 1)) } }); // 3.6초라고 적음
+    assert.equal(res.status, 422);
+    assert.equal((await res.json()).error, 'TIME_MISMATCH');
+  });
+});
+
+test('게임 미션 확인(hasClear): 그 시각 뒤에 이 장소에서 도착 확인 후 그 게임을 깬 판만 찾는다', async () => {
+  await withRouter(async (ctx) => {
+    const since = new Date('2026-12-02T03:00:00Z').getTime();
+    const ask = (o = {}) => ctx.store.hasClear({ userId: 'u1', placeId: 'J01', since, game: 'mole', ...o });
+    assert.equal(await ask(), false);
+    await playMole(ctx, { placeId: 'J01', position: FAR }); // 도착 확인 없이 한 판
+    assert.equal(await ask(), false);
+    await playMole(ctx, { placeId: 'J01', position: AT_PLACE });
+    assert.equal(await ask(), true);
+    assert.equal(await ask({ game: 'card_flip' }), false); // 다른 게임
+    assert.equal(await ask({ userId: 'u2' }), false); // 다른 사람
+    assert.equal(await ask({ since: since + 60 * 60 * 1000 }), false); // 미션을 받기 전에 한 판
+  });
 });

@@ -6,7 +6,7 @@
 //   times: 짝 맞추기·사천성·카드 쌓기만. log와 길이가 같고, 판 시작 후 흐른 시간(ms, 멈춘 시간 뺌)이다. 줄어들면 안 된다.
 //   테트리스·두더지·계단은 시간도 동작(중력 한 칸, 50ms 한 번, 화면 한 장)으로 기록하므로 times가 없다.
 //
-// 막는 것: 규칙상 나올 수 없는 점수, 실제 흐른 시간보다 긴 게임 시간.
+// 막는 것: 규칙상 나올 수 없는 점수, 실제 흐른 시간보다 긴 게임 시간, 게임 시간에 비해 너무 많은 동작(RATE).
 // 못 막는 것: 사람 대신 잘 두는 프로그램(봇)이 만든 기록 [확인 필요].
 import * as tetris from './engines/tetris/engine.js';
 import * as mole from './engines/mole/engine.js';
@@ -33,6 +33,19 @@ export const CARD_MISMATCH_MS = CARD_FLIP.mismatchMs; // 앱 use_card_flip.ts와
 const MISMATCH_SLACK_MS = 50; // 앱 타이머 오차 허용
 export const STAIRS_MAX_DT_MS = STAIRS.maxDtMs; // 앱 use_stairs.ts가 한 장에 최대 0.05초
 
+// 사람이 낼 수 있는 빠르기의 상한. 게임 시간에 비해 동작이 너무 많으면 TOO_FAST로 거절한다.
+//   시간 없이 동작만 잔뜩 적은 기록(예: 계단 오르기만 만 번)을 막는다. 값은 넉넉하게 잡았다 [확인 필요: 실제 플레이로 맞추기].
+//   - 꾹 누르기 반복은 50ms(앱 HoldButton), 웹 키 반복은 약 30ms라서 그보다 빠른 25~30ms를 한 동작 몫으로 둔다.
+//   - BURST: 짧은 판에서 몰아 누른 것을 봐주는 몫.
+export const RATE = {
+  tetrisActionMs: 25, // 테트리스: 옮기기·돌리기·내리기 한 번에 게임 시간 25ms
+  tetrisClearMs: 1000, // 줄을 지우면 앱 중력 타이머가 새로 걸려 게임 시간이 덜 세지므로 지운 번마다 1초를 더 쳐 준다
+  stairsStepMs: 30, // 계단: 한 칸에 게임 시간 30ms
+  timedActionMs: 40, // 짝 맞추기·사천성·카드 쌓기: 한 동작에 40ms
+  burst: 20,
+};
+const tooFast = (actions, gameMs, perMs) => actions > RATE.burst + gameMs / perMs;
+
 // 그림 이름 대신 쓰는 id. 짝 규칙은 "같은 id인가"만 보므로 이름이 달라도 결과가 같다.
 const PLACEHOLDER_IDS = Array.from({ length: 16 }, (_, i) => `i${i}`);
 
@@ -44,9 +57,12 @@ function replayTetris(log, rand) {
   let g = tetris.newGame(rand);
   let gameMs = 0;
   let n = 0;
+  let acts = 0; // 중력·줄 지우기를 뺀 동작 수
+  let clears = 0;
   for (const a of log) {
     if (g.over) return fail('ACTION_AFTER_END');
     n++;
+    if (a !== C.tick && a !== C.finishClear) acts++;
     if (a === C.left) g = tetris.move(g, -1);
     else if (a === C.right) g = tetris.move(g, 1);
     else if (a === C.rotate) g = tetris.rotate(g, 1);
@@ -57,10 +73,14 @@ function replayTetris(log, rand) {
       if (!g.clearing) gameMs += tetris.dropInterval(g.level);
       g = tetris.tick(g, rand);
     } else if (a === C.finishClear) {
-      if (g.clearing) gameMs += TETRIS_FLASH_MS;
+      if (g.clearing) {
+        gameMs += TETRIS_FLASH_MS;
+        clears++;
+      }
       g = tetris.finishClear(g, rand);
     } else return fail('BAD_ACTION');
   }
+  if (tooFast(acts, gameMs + clears * RATE.tetrisClearMs, RATE.tetrisActionMs)) return fail('TOO_FAST');
   return { ok: true, score: g.score, cleared: g.over, gameMs, moves: n };
 }
 
@@ -92,6 +112,7 @@ function replayStairs(log, rand) {
       g = stairs.frame(g, a / 1000);
     } else return fail('BAD_ACTION');
   }
+  if (tooFast(n, gameMs, RATE.stairsStepMs)) return fail('TOO_FAST');
   return { ok: true, score: g.score, cleared: g.over, gameMs, moves: n };
 }
 
@@ -114,6 +135,7 @@ function replayCardFlip(log, times, rand, mode) {
     if (g.open.length === 2) mismatchAt = t;
     lastT = t;
   }
+  if (tooFast(log.length, lastT, RATE.timedActionMs)) return fail('TOO_FAST');
   const cleared = cardFlip.isDone(g);
   return { ok: true, score: cleared ? 1 : 0, cleared, gameMs: lastT, moves: g.moves };
 }
@@ -133,6 +155,7 @@ function replaySacheon(log, times, rand, mode) {
     } else return fail('BAD_ACTION');
     lastT = times[k];
   }
+  if (tooFast(log.length, lastT, RATE.timedActionMs)) return fail('TOO_FAST');
   const cleared = sacheon.isDone(g);
   return { ok: true, score: cleared ? 1 : 0, cleared, gameMs: lastT, moves: taps, hints: g.hints };
 }
@@ -156,6 +179,7 @@ function replaySolitaire(log, times, rand, modeKey) {
     }
     lastT = times[k];
   }
+  if (tooFast(log.length, lastT, RATE.timedActionMs)) return fail('TOO_FAST');
   const cleared = solitaireWon(g);
   return { ok: true, score: cleared ? 1 : 0, cleared, gameMs: lastT, moves: g.moves };
 }

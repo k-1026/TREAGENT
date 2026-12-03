@@ -3,6 +3,7 @@
 // 서버나 기기에 저장하지 않는다 (사진 원본·좌표는 넣지 않는다).
 import { createContext, ReactNode, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { useAuth } from './auth_context';
+import type { MissionGame } from './agents_api';
 import type { MissionView, TalkMessage } from './talk_input';
 
 export type MissionState = MissionView & {
@@ -11,6 +12,8 @@ export type MissionState = MissionView & {
   placeName: string;
   seq: number; // 시작할 때마다 늘어난다. 늦게 온 응답을 버리는 데 쓴다
   ticketId: string | null;
+  game?: MissionGame | null; // 게임 미션이면 서버가 고른 게임
+  played?: boolean; // 게임 미션: [게임 하기]로 게임 화면을 열었는가 (돌아오면 저절로 결과를 낸다)
 };
 
 type TripTalkValue = {

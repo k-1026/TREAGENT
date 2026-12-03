@@ -22,7 +22,7 @@ import { ROOM_ADDABLE, ROOM_LOCKED, ROOM_MAX_ITEMS } from './protocol';
 import type { RoomAnchors, RoomDir, RoomEditAction, RoomEvent, RoomItem, RoomItemKind, RoomPoint, RoomQuality, RoomState, RoomWeather } from './protocol';
 
 // 그림·모형 파일 이름표 (웹은 주소, WebView는 HTML 안에 넣은 data 주소)
-export type AssetKey = 'model' | 'fan' | 'key' | 'alley' | 'room_day' | 'room_sunny' | 'room_heat' | 'room_rain';
+export type AssetKey = 'model' | 'mesh' | 'hr_front' | 'hr_side' | 'hr_back' | 'fan' | 'key' | 'alley' | 'room_day' | 'room_sunny' | 'room_heat' | 'room_rain';
 
 export type SceneHost = {
   renderer: THREE.WebGLRenderer;
@@ -66,16 +66,16 @@ const START = { x: -0.4, z: 1.6 };
 const SPEED = 1.8;
 
 const WEATHER: Record<RoomWeather, {
-  sky: [string, string]; hemi: [string, string, number]; sun: [string, number]; patch: number; indoor: number; lamp: number;
+  sky: [string, string]; hemi: [string, string, number]; sun: [string, number]; indoor: number; lamp: number;
   rain?: number; clouds?: string; stars?: boolean; snow?: boolean;
 }> = {
-  day: { sky: ['#7cc8f0', '#d8f0ff'], hemi: ['#ffffff', '#9a7a5a', 1.1], sun: ['#fff1d6', 1.9], patch: 0.4, indoor: 0, lamp: 0 },
-  heat: { sky: ['#ff9a52', '#ffe2a0'], hemi: ['#fff0d8', '#b0703a', 1.2], sun: ['#ffcf8a', 2.5], patch: 0.65, indoor: 0, lamp: 0 },
-  storm: { sky: ['#2b364f', '#5a6782'], hemi: ['#a4b4d4', '#3a3a48', 0.75], sun: ['#c8d4ff', 0.35], patch: 0, indoor: 10, lamp: 8, rain: 13, clouds: '#7f8aa0' },
-  night: { sky: ['#121a3e', '#34397a'], hemi: ['#7a86d8', '#2a2440', 0.5], sun: ['#a8b8ff', 0.4], patch: 0, indoor: 16, lamp: 10, stars: true },
-  rain: { sky: ['#6f86a3', '#b3c3d4'], hemi: ['#e4ecf6', '#6a6060', 0.95], sun: ['#e6eeff', 0.6], patch: 0, indoor: 5, lamp: 6, rain: 8, clouds: '#c9d1dc' },
-  cloudy: { sky: ['#9fb0c0', '#e1e7ec'], hemi: ['#f0f3f6', '#857060', 1.05], sun: ['#f4f6fa', 0.8], patch: 0.08, indoor: 0, lamp: 3, clouds: '#f4f6f8' },
-  snow: { sky: ['#a9c0dc', '#eef4fb'], hemi: ['#f4f8ff', '#8a8aa0', 1.05], sun: ['#eef4ff', 1.0], patch: 0.12, indoor: 4, lamp: 5, snow: true, clouds: '#ffffff' },
+  day: { sky: ['#7cc8f0', '#d8f0ff'], hemi: ['#ffffff', '#9a7a5a', 1.1], sun: ['#fff1d6', 1.9], indoor: 0, lamp: 0 },
+  heat: { sky: ['#ff9a52', '#ffe2a0'], hemi: ['#fff0d8', '#b0703a', 1.2], sun: ['#ffcf8a', 2.5], indoor: 0, lamp: 0 },
+  storm: { sky: ['#2b364f', '#5a6782'], hemi: ['#a4b4d4', '#3a3a48', 0.75], sun: ['#c8d4ff', 0.35], indoor: 10, lamp: 8, rain: 13, clouds: '#7f8aa0' },
+  night: { sky: ['#121a3e', '#34397a'], hemi: ['#7a86d8', '#2a2440', 0.5], sun: ['#a8b8ff', 0.4], indoor: 16, lamp: 10, stars: true },
+  rain: { sky: ['#6f86a3', '#b3c3d4'], hemi: ['#e4ecf6', '#6a6060', 0.95], sun: ['#e6eeff', 0.6], indoor: 5, lamp: 6, rain: 8, clouds: '#c9d1dc' },
+  cloudy: { sky: ['#9fb0c0', '#e1e7ec'], hemi: ['#f0f3f6', '#857060', 1.05], sun: ['#f4f6fa', 0.8], indoor: 0, lamp: 3, clouds: '#f4f6f8' },
+  snow: { sky: ['#a9c0dc', '#eef4fb'], hemi: ['#f4f8ff', '#8a8aa0', 1.05], sun: ['#eef4ff', 1.0], indoor: 4, lamp: 5, snow: true, clouds: '#ffffff' },
 };
 
 // 방 기본 배치: 창 아래 탁자(장부), 그 오른쪽 방석, 앞쪽 깔개, 왼쪽 안 구석 청사초롱, 오른쪽 앞 게임 상자
@@ -367,13 +367,6 @@ export function createRoomScene(host: SceneHost): RoomScene {
   mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 8), M('#7a4a2a'), 0, 0.55, 0, islandTree);
   for (const [x, y, z, r] of [[0, 1.35, 0, 0.55], [0.3, 1.15, 0.2, 0.38], [-0.3, 1.2, -0.1, 0.4]]) mesh(new THREE.SphereGeometry(r, 14, 10), bushMat, x, y, z, islandTree);
   for (const [x, y, z] of [[0.25, 1.1, 0.5], [-0.35, 1.3, 0.3], [0.45, 1.45, 0.05], [0.05, 1.0, 0.45]]) mesh(new THREE.SphereGeometry(0.08, 10, 8), M('#e0392c'), x, y, z, islandTree);
-
-  // 창문 햇빛 자국
-  const sunpatchMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.4, depthWrite: false });
-  const sunpatch = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.2), sunpatchMat);
-  sunpatch.rotation.x = -Math.PI / 2;
-  sunpatch.position.set(1.15, 0.011, -1.6);
-  room.add(sunpatch);
 
   // ───────── 빛 ─────────
   const hemi = new THREE.HemisphereLight('#ffffff', '#9a7a5a', 1.1);
@@ -742,6 +735,174 @@ export function createRoomScene(host: SceneHost): RoomScene {
   scene.add(harangi);
   let headTop = 1.55; // 하랑이 머리 꼭대기 높이 (모형을 불러오면 다시 잰다)
 
+  // ───────── 그림 하랑이 (2026-12-03: 팀이 만든 3D 그림 앞·옆·뒤 3장을 세워서 쓴다) ─────────
+  // WebView 방식(dom)에서만 쓴다. 그림 3장이 모두 불러와지면 임시 모형·v3 모형 대신 그림을 보여 준다.
+  // 오른쪽을 볼 때는 옆모습(왼쪽을 보는 그림)을 뒤집어 쓴다. 그림은 항상 카메라 쪽을 본다 (판자 세우기).
+  const SPR_H = 1.62; // 그림 하랑이 키
+  const SPR_ASPECT = 562 / 640; // 그림 3장의 가로/세로 (같은 칸으로 잘라 맞춤)
+  const sprTex: THREE.Texture[] = [];
+  const sprMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+  // 입체감 (2026-12-03 사용자 요청: 그림은 그대로 두고 입체감만): 그림 윤곽에서 만든 굴곡(sprNrm)으로
+  // 방 빛을 받는 쪽만 살짝 밝게 한다. 어둡게 하는 곳은 없다 (그림 원래 색보다 어두워지지 않음).
+  const sprNrm: (THREE.Texture | null)[] = [];
+  const sprU = { nMap: { value: null as THREE.Texture | null }, uL: { value: new THREE.Vector3(0, 0, 1) }, uStr: { value: 0 }, uSpec: { value: 0 } };
+  sprMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, sprU);
+    sh.fragmentShader = 'uniform sampler2D nMap;\nuniform vec3 uL;\nuniform float uStr;\nuniform float uSpec;\n' + sh.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      vec3 hn = normalize(texture2D(nMap, vMapUv).xyz * 2.0 - 1.0);
+      float hl = dot(hn, uL) - uL.z;
+      // 어둡게 하는 쪽(빛 반대쪽·가장자리)은 쓰지 않는다: 몸에 그림자가 진 것처럼 보였다 (2026-12-03 사용자 요청).
+      // 빛 받는 쪽만 살짝 밝아지고, 나머지는 그림 원래 색 그대로다
+      diffuseColor.rgb *= 1.0 + uStr * max(hl, 0.0) * 0.9;
+      // 빛 받는 둥근 곳에 아주 약한 반짝임 (인형 겉면 느낌)
+      float hs = pow(max(dot(hn, normalize(uL + vec3(0.0, 0.0, 1.0))), 0.0), 18.0) * (1.0 - hn.z) * 4.0;
+      diffuseColor.rgb += uSpec * min(hs, 1.0);`,
+    );
+  };
+  // 그림의 불투명한 부분을 부드럽게 번지게 해서 높이로 쓰고(가장자리는 둥글게, 몸통은 볼록하게), 기울기를 굴곡으로 바꾼다
+  // 그림을 줄여 캔버스에 그리고 불투명도(0~1)를 꺼낸다. 캔버스가 없는 곳(GL 방식)에서는 null
+  function alphaOf(img: CanvasImageSource & { width: number; height: number }, div: number) {
+    if (typeof document === 'undefined') return null;
+    const W = Math.round(img.width / div);
+    const H = Math.round(img.height / div);
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, W, H);
+    const m = new Float32Array(W * H);
+    for (let i = 0; i < m.length; i++) m[i] = px.data[i * 4 + 3] / 255;
+    return { W, H, cv, ctx, px, m };
+  }
+  // 상자 흐림 3번 (가우스 흐림과 비슷)
+  function boxBlur(src: Float32Array, W: number, H: number, r: number) {
+    let a = Float32Array.from(src);
+    const b = new Float32Array(a.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (const [n, len, step, lineStep] of [[H, W, 1, W], [W, H, W, 1]] as const) {
+        for (let l = 0; l < n; l++) {
+          const o = l * lineStep;
+          let s = 0;
+          for (let k = -r; k <= r; k++) s += a[o + THREE.MathUtils.clamp(k, 0, len - 1) * step];
+          for (let k = 0; k < len; k++) {
+            b[o + k * step] = s / (2 * r + 1);
+            s += a[o + Math.min(len - 1, k + r + 1) * step] - a[o + Math.max(0, k - r) * step];
+          }
+        }
+        a = Float32Array.from(b);
+      }
+    }
+    return a;
+  }
+  function makeNormalTex(img: CanvasImageSource & { width: number; height: number }): THREE.Texture | null {
+    const A = alphaOf(img, 2);
+    if (!A) return null;
+    const { W, H, cv, ctx, px, m } = A;
+    const edge = boxBlur(m, W, H, 4);
+    const dome = boxBlur(m, W, H, 30);
+    const h = new Float32Array(m.length);
+    for (let i = 0; i < h.length; i++) h[i] = edge[i] * 0.5 + dome[i] * 0.5;
+    const K = 14;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const dx = h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)];
+        const dy = h[Math.max(0, y - 1) * W + x] - h[Math.min(H - 1, y + 1) * W + x]; // 그림은 아래로 갈수록 y가 커서 뒤집는다
+        const nx = -dx * K;
+        const ny = -dy * K;
+        const len = Math.hypot(nx, ny, 1);
+        px.data[i * 4] = (nx / len) * 127.5 + 127.5;
+        px.data[i * 4 + 1] = (ny / len) * 127.5 + 127.5;
+        px.data[i * 4 + 2] = (1 / len) * 127.5 + 127.5;
+        px.data[i * 4 + 3] = 255;
+      }
+    }
+    ctx.putImageData(px, 0, 0);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.NoColorSpace;
+    return t;
+  }
+  const sprLight = new THREE.Vector3();
+  const sprQ = new THREE.Quaternion();
+  const spr = new THREE.Group();
+  // 판을 잘게 나눠 두고, 걸을 때 다리·꼬리 부분의 점을 옮겨서 걷는 모습을 만든다 (그림 한 장으로 다리를 움직임)
+  const sprGeo = new THREE.PlaneGeometry(1, 1, 20, 32).translate(0, 0.5, 0);
+  const sprBase = Float32Array.from(sprGeo.attributes.position.array as Float32Array);
+  const SPR_BULGE = 0.11; // 판을 휘는 정도 (판 높이 1 기준. 2026-12-03 사용자 요청 "전체적으로 3D 느낌"으로 0.07에서 키움)
+  const sprMesh = new THREE.Mesh(sprGeo, sprMat);
+  sprMesh.userData.tap = 'harangi';
+  spr.add(sprMesh);
+  spr.visible = false;
+  harangi.add(spr);
+  // 그림자는 쓰지 않는다 (2026-12-03 사용자 요청: 해 그림자·모양 그림자·발밑 그림자 모두 뺌)
+  let spriteMode = false;
+  let sprView = -1;
+  let sprAmp = 0; // 걷기 움직임 세기 (멈추면 0으로 부드럽게 줄어든다)
+  let sprPhase = 0; // 걸음 위상
+  // 그림에서 잰 다리·꼬리 자리 (u: 왼→오 0~1, v: 아래→위 0~1). 앞·옆·뒤 순서
+  // arms: [u0, u1, v0, v1, 어깨 u, 어깨 v, 흔드는 각 세기, 어느 다리와 반대로 (0·1)]
+  const SPR_PARTS = [
+    { legs: [[0.3, 0.49], [0.49, 0.69]], legTop: 0.17, tail: [0.68, 1, 0.1, 0.6], arms: [[0.13, 0.31, 0.19, 0.41, 0.29, 0.39, 0.22, 1], [0.65, 0.81, 0.2, 0.4, 0.67, 0.39, 0.22, 0]] },
+    { legs: [[0.26, 0.51]], legTop: 0.2, tail: [0.5, 1, 0.08, 0.75], arms: [[0.36, 0.52, 0.19, 0.42, 0.44, 0.4, 0.45, 0]] },
+    { legs: [[0.31, 0.495], [0.495, 0.68]], legTop: 0.17, tail: [0, 0.3, 0.1, 0.6], arms: [[0.65, 0.84, 0.22, 0.41, 0.67, 0.39, 0.22, 0]] },
+  ] as const;
+  let sprTurn = 1; // 방향을 바꿀 때 몸을 돌리는 느낌 (0 → 1)
+  const band = (x: number, a: number, b: number, soft = 0.025) =>
+    THREE.MathUtils.clamp((x - a) / soft + 0.5, 0, 1) * THREE.MathUtils.clamp((b - x) / soft + 0.5, 0, 1);
+  function walkSprite(view: number, now: number) {
+    const P = SPR_PARTS[view];
+    const pa = sprGeo.attributes.position;
+    const arr = pa.array as Float32Array;
+    const s1 = Math.sin(sprPhase);
+    const c1 = Math.cos(sprPhase);
+    const tailSw = Math.sin(now / 260) * (0.006 + 0.01 * sprAmp);
+    for (let i = 0; i < arr.length; i += 3) {
+      const x0 = sprBase[i];
+      const y0 = sprBase[i + 1];
+      const u = x0 + 0.5;
+      const v = y0;
+      let dx = 0;
+      let dy = 0;
+      const wl = THREE.MathUtils.clamp((P.legTop - v) / P.legTop, 0, 1); // 발끝일수록 많이 움직인다
+      if (wl > 0 && sprAmp > 0) {
+        if (P.legs.length === 2) {
+          // 앞·뒤: 두 다리를 번갈아 들어 올린다
+          dy += 0.055 * sprAmp * wl * (band(u, P.legs[0][0], P.legs[0][1]) * Math.max(0, s1) + band(u, P.legs[1][0], P.legs[1][1]) * Math.max(0, -s1));
+        } else {
+          // 옆: 다리를 앞뒤로 흔들고, 앞으로 나갈 때 발을 살짝 든다 (그림이 왼쪽을 보므로 앞 = -x)
+          const wb = band(u, P.legs[0][0], P.legs[0][1]);
+          dx += -0.07 * sprAmp * wl * wb * s1;
+          dy += 0.035 * sprAmp * wl * wb * Math.max(0, c1);
+        }
+      }
+      // 팔: 어깨를 축으로 다리와 반대로 흔든다 (손끝일수록 많이)
+      for (const A of P.arms) {
+        const wa = band(u, A[0], A[1], 0.03) * band(v, A[2], A[3], 0.03);
+        if (wa <= 0 || sprAmp <= 0) continue;
+        const ang = A[6] * sprAmp * (A[7] === 0 ? -s1 : s1) * wa * (view === 1 ? 1 : (A[4] < 0.5 ? 1 : -1));
+        const px = (A[4] - 0.5) * SPR_ASPECT;
+        const py = A[5];
+        const rx = (x0 + dx) * SPR_ASPECT - px;
+        const ry = y0 + dy - py;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        dx = (px + rx * ca - ry * sa) / SPR_ASPECT - x0;
+        dy = py + rx * sa + ry * ca - y0;
+      }
+      const wt = band(u, P.tail[0], P.tail[1], 0.08) * band(v, P.tail[2], P.tail[3], 0.15) * THREE.MathUtils.clamp((v - P.tail[2]) / (P.tail[3] - P.tail[2]), 0, 1);
+      if (wt > 0) dx += tailSw * wt;
+      arr[i] = x0 + dx;
+      arr[i + 1] = y0 + dy;
+      // 두께: 몸 가운데가 카메라 쪽으로 아주 조금 나오게 판을 둥글게 휜다 (정면에서 보이는 그림은 그대로)
+      arr[i + 2] = SPR_BULGE * Math.sin(Math.PI * THREE.MathUtils.clamp(u, 0, 1)) * Math.sin(Math.PI * THREE.MathUtils.clamp(v, 0, 1));
+    }
+    pa.needsUpdate = true;
+  }
+
   // 인형 털 느낌 재질 (v3 모형에만 쓴다). 낮은 품질에서는 털결 무늬와 반사를 뺀다
   const furMats: THREE.MeshStandardMaterial[] = [];
   let softEnv: THREE.Texture | null = null;
@@ -789,7 +950,7 @@ float fnoise(vec3 p) {
   }
   let disposed = false;
   function useModel(root: THREE.Object3D) {
-    if (disposed) return;
+    if (disposed || spriteMode) return;
     const model = root.getObjectByName('harangi_v3_root') || root;
     const cache = new Map<THREE.Material, THREE.Material>();
     model.traverse((o) => {
@@ -835,11 +996,120 @@ float fnoise(vec3 p) {
   }
   const gltf = new GLTFLoader();
   const modelFail = (e: unknown) => host.emit({ type: 'error', message: `하랑이 v3 모형을 못 불러와 임시 모형을 씁니다: ${String(e)}` });
-  if (dom && host.urls?.model) gltf.load(host.urls.model, (r) => useModel(r.scene), undefined, modelFail);
-  else if (host.loadModel) {
-    host.loadModel().then((buf) => {
-      if (buf) gltf.parse(buf, '', (r) => useModel(r.scene), modelFail);
-    }, modelFail);
+  function startModel() {
+    if (dom && host.urls?.model) gltf.load(host.urls.model, (r) => useModel(r.scene), undefined, modelFail);
+    else if (host.loadModel) {
+      host.loadModel().then((buf) => {
+        if (buf) gltf.parse(buf, '', (r) => useModel(r.scene), modelFail);
+      }, modelFail);
+    }
+  }
+  // ───────── 하랑이 메시 모형 (2026-12-03 사용자 요청: 팀이 만든 3D 모형을 방에 적용) ─────────
+  // 부품(다리·팔)이 나뉘지 않은 한 덩어리 모형이라, 몸 전체를 통통 튀고 좌우로 흔들어 걷는 느낌을 낸다.
+  // WebView·웹(dom)에서만 쓴다. GL 방식은 모형 안 그림(JPEG)을 못 풀어서 전처럼 v3 모형을 쓴다.
+  // 못 불러오면 전처럼 그림 하랑이 → v3 모형 순서로 넘어간다.
+  const MESH_H = 1.5; // 메시 하랑이 키
+  let meshMode = false;
+  function useMesh(root: THREE.Object3D) {
+    if (disposed) return;
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = m.receiveShadow = true;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (softEnv && mat.isMeshStandardMaterial) {
+        mat.envMap = softEnv;
+        mat.envMapIntensity = 0.5;
+        furMats.push(mat); // 방 밝기에 맞춰 반사 세기를 바꾼다
+      }
+    });
+    // 크기·자리: 키를 MESH_H로 맞추고, 발(아래 30%) 가운데를 하랑이 자리(원점)에 둔다. 꼬리가 옆으로 나와 있어 몸 전체 가운데를 쓰지 않는다.
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(root);
+    const s = MESH_H / Math.max(0.01, box.max.y - box.min.y);
+    const footY = box.min.y + (box.max.y - box.min.y) * 0.3;
+    const foot = new THREE.Box3();
+    const v = new THREE.Vector3();
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const p = m.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 7) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+        if (v.y < footY) foot.expandByPoint(v);
+      }
+    });
+    const c = (foot.isEmpty() ? box : foot).getCenter(new THREE.Vector3());
+    root.position.set(-c.x * s, -box.min.y * s, -c.z * s);
+    root.scale.multiplyScalar(s);
+    const body = new THREE.Group();
+    body.add(root);
+    harangi.clear();
+    harangi.add(body);
+    meshMode = true;
+    spriteMode = false;
+    baseScale = 1;
+    harangi.scale.setScalar(1);
+    // 몸짓 코드가 쓰는 부품 자리: 몸 전체(upper)만 움직이고, 다리·팔·눈·머리·꼬리는 빈 자리로 둔다
+    upper = body;
+    const dummy = () => new THREE.Group();
+    legs.splice(0, legs.length, dummy(), dummy());
+    arms.splice(0, arms.length, dummy(), dummy());
+    eyes.splice(0, eyes.length, dummy(), dummy());
+    head = dummy();
+    tail = dummy();
+    if (handFan) {
+      body.add(handFan);
+      handFan.scale.setScalar(0.6);
+      handFan.position.set(-0.36, 0.62, 0.28);
+    }
+    harangi.updateMatrixWorld(true);
+    headTop = new THREE.Box3().setFromObject(harangi).max.y - harangi.position.y;
+  }
+  const sprUrls = dom ? [host.urls?.hr_front, host.urls?.hr_side, host.urls?.hr_back] : [];
+  if (dom && host.urls?.mesh) {
+    gltf.load(host.urls.mesh, (r) => useMesh(r.scene), undefined, (e) => {
+      host.emit({ type: 'error', message: `하랑이 메시 모형을 못 불러와 그림 하랑이를 씁니다: ${String(e)}` });
+      startSprites();
+    });
+  } else startSprites();
+  function startSprites() {
+  if (sprUrls.every(Boolean)) {
+    // 그림 3장을 먼저 불러온다. 하나라도 못 불러오면 전처럼 모형을 쓴다.
+    let loaded = 0;
+    let failed = false;
+    sprUrls.forEach((url, i) => {
+      texLoader.load(
+        url!,
+        (t) => {
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.anisotropy = 4;
+          sprTex[i] = t;
+          try {
+            sprNrm[i] = makeNormalTex(t.image as HTMLImageElement);
+          } catch {
+            sprNrm[i] = null; // 굴곡을 못 만들면 전처럼 평평하게 보인다
+          }
+          if (++loaded < 3 || failed || disposed) return;
+          spriteMode = true;
+          for (const c of harangi.children) c.visible = c === spr;
+          sprMat.map = sprTex[0];
+          sprU.nMap.value = sprNrm[0] ?? null;
+          sprView = 0;
+          sprMat.needsUpdate = true;
+          headTop = SPR_H;
+          baseScale = 1;
+          harangi.scale.setScalar(1);
+        },
+        undefined,
+        () => {
+          if (failed) return;
+          failed = true;
+          startModel();
+        },
+      );
+    });
+  } else startModel();
   }
 
   // ───────── 걷기 ─────────
@@ -1118,8 +1388,6 @@ float fnoise(vec3 p) {
     hemiBase = hemi.intensity = w.hemi[2];
     sun.color.set(w.sun[0]);
     sun.intensity = w.sun[1];
-    sunpatchMat.opacity = w.patch;
-    sunpatch.visible = w.patch > 0;
     indoor.intensity = w.indoor;
     rain.visible = !!w.rain;
     snowPts.visible = !!w.snow;
@@ -1521,6 +1789,12 @@ float fnoise(vec3 p) {
     upper.position.y = moving ? Math.abs(sw) * 0.06 : Math.max(0, Math.sin(now / 700)) * 0.015;
     upper.scale.set(1 - (moving ? 0 : Math.sin(now / 700) * 0.01), moving ? 1 - Math.abs(sw) * 0.03 : 1 + Math.sin(now / 700) * 0.018, 1);
     upper.rotation.z = moving ? sw * 0.035 : Math.sin(now / 1600) * 0.025;
+    if (meshMode) {
+      // 한 덩어리 모형: 다리 대신 몸 전체를 좌우로 뒤뚱이며 걷고, 걸을 때 앞으로 살짝 숙인다
+      upper.rotation.z = moving ? sw * 0.09 : Math.sin(now / 1600) * 0.025;
+      upper.rotation.x = moving ? 0.06 : 0;
+      upper.rotation.y = moving ? sw * 0.05 : 0;
+    }
     for (const m of furMats) m.envMapIntensity = 0.05 + hemi.intensity * 0.18;
     tail.rotation.z = Math.sin(now / (moving ? 160 : 600)) * (moving ? 0.25 : 0.12);
     head.rotation.z = moving ? sw * 0.04 : Math.sin(now / 1300) * 0.03;
@@ -1533,6 +1807,51 @@ float fnoise(vec3 p) {
     if (ht < 2.4) arms[1].rotation.set(0, 0, 2.5 + Math.sin(now / 110) * 0.35); // 누르면 손 흔들기
     harangi.rotation.y = yaw;
     harangi.scale.setScalar(baseScale * (0.3 + 0.7 * fade));
+    if (spriteMode) {
+      // 카메라 쪽을 0으로 본 하랑이의 향한 각: 앞(0) · 옆(±90°) · 뒤(180°)
+      const a = Math.atan2(Math.sin(yaw - cam.az), Math.cos(yaw - cam.az));
+      const ca = Math.cos(a);
+      const view = ca > 0.55 ? 0 : ca < -0.55 ? 2 : 1;
+      if (view !== sprView) {
+        if (sprView >= 0) sprTurn = 0; // 앞·옆·뒤가 바뀌면 몸을 돌리는 것처럼 폭을 잠깐 좁혔다 편다
+        sprView = view;
+        sprMat.map = sprTex[view];
+        sprMat.needsUpdate = true;
+        sprU.nMap.value = sprNrm[view] ?? null;
+      }
+      const flip = view === 1 && Math.sin(a) > 0 ? -1 : 1; // 오른쪽을 볼 때는 옆모습을 뒤집는다
+      spr.rotation.order = 'YXZ';
+      // 부모(하랑이)의 돌림을 지워서 그림이 늘 카메라를 본다.
+      // 걷는 쪽으로 몸을 트는 동작은 뺐다: 둥글게 휜 판을 틀면 몸이 옆으로 휘어 보였다 (2026-12-03 사용자 지적)
+      spr.rotation.y = cam.az - yaw;
+      // 위에서 내려다보는 카메라 쪽으로 그림을 조금 눕혀서, 납작하게 눌려 보이지 않게 한다 (발끝이 축)
+      spr.rotation.x = -(Math.PI / 2 - cam.polar) * 0.75;
+      sprTurn = Math.min(1, sprTurn + dt / 0.16);
+      // 걷기: 통통 튀지 않고, 다리를 번갈아 내딛으며 몸이 좌우로 아주 조금 기운다
+      sprAmp += ((moving ? 1 : 0) - sprAmp) * Math.min(1, dt * 8);
+      if (moving) sprPhase += dt * 9;
+      walkSprite(view, now);
+      spr.position.y = -0.008 * sprAmp * Math.abs(Math.cos(sprPhase)); // 두 발이 땅에 닿을 때 아주 살짝 내려앉음
+      const breath = 1 + Math.sin(now / 700) * 0.01 * (1 - sprAmp);
+      const turn = 0.45 + 0.55 * Math.sin((sprTurn * Math.PI) / 2);
+      sprMesh.scale.set(SPR_H * SPR_ASPECT * flip * turn, SPR_H * breath, 1);
+      // 몸은 늘 똑바로: 걸을 때 좌우로 기울이던 동작도 옆으로 휘어 보여서 뺐다 (2026-12-03 사용자 지적). 다리·팔·꼬리만 움직인다
+      sprMesh.rotation.z = 0;
+      sprMat.color.setScalar(Math.min(1, 0.4 + hemi.intensity * 0.55)); // 날씨(밤·비)에 따라 조금 어둡게
+      // 빛 방향(해 + 위에서 오는 하늘빛)을 그림 판 기준으로 바꿔 넘긴다. 해가 약한 날(밤·비)은 입체감도 약하게
+      if (sprU.nMap.value) {
+        sprMesh.updateWorldMatrix(true, false);
+        sprMesh.getWorldQuaternion(sprQ).invert();
+        sprLight.copy(sun.position).normalize().multiplyScalar(sun.intensity);
+        sprLight.y += hemi.intensity * 0.8;
+        sprLight.applyQuaternion(sprQ).normalize();
+        if (flip < 0) sprLight.x = -sprLight.x;
+        sprU.uL.value.copy(sprLight);
+        // 입체감 세기: 앞·옆·뒤 모두 같게 (2026-12-03 사용자 요청으로 앞 → 뒤 → 옆 차례로 세게 올림)
+        sprU.uStr.value = THREE.MathUtils.clamp(0.3 + sun.intensity * 0.15, 0.3, 0.6) * 2.5;
+        sprU.uSpec.value = 0.18 * THREE.MathUtils.clamp(sun.intensity / 1.9, 0, 1);
+      } else sprU.uStr.value = 0;
+    }
 
     // 비·눈·구름·번개
     const w = WEATHER[state.weather];

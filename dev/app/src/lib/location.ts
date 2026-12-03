@@ -14,6 +14,11 @@
  *  - 좌표는 저장하지 않고 console.log 등 로그에도 남기지 않는다.
  *  - 앱 사용 중(foreground)에만 수집한다. 백그라운드 권한은 요청하지 않는다.
  *  - 호출할 때마다 다시 시도한다 (설정에서 허용하고 돌아온 뒤 재시도 가능).
+ *
+ * 개발용 걷기 시뮬레이션 (여행 지도의 [걷기 시뮬레이션], __DEV__에서만)
+ *  - setSimLocation으로 가짜 위치를 넣으면 getCurrentLocation이 GPS 대신 그 위치를 돌려준다.
+ *  - 그래서 미션 시작·제출과 게임 시작이 "그 장소에 도착한 것"으로 진행된다. 서버의 도착 검사(반경 100m)는 그대로 받는다.
+ *  - 배포 빌드(__DEV__ = false)에서는 넣어도 무시한다.
  */
 import * as Location from 'expo-location';
 
@@ -23,7 +28,18 @@ export type LocationResult =
   | { status: 'denied'; canAskAgain: boolean }
   | { status: 'unavailable' };
 
+let simPos: { latitude: number; longitude: number } | null = null;
+
+/** 개발용 걷기 시뮬레이션 위치를 넣거나(null이면) 끈다 */
+export function setSimLocation(p: { latitude: number; longitude: number } | null): void {
+  simPos = __DEV__ ? p : null;
+}
+
+/** 지금 시뮬레이션 위치를 쓰는 중인가 (미션 사진을 시뮬레이션 제출로 표시하는 데 쓴다) */
+export const isSimLocation = (): boolean => simPos !== null;
+
 export async function getCurrentLocation(): Promise<LocationResult> {
+  if (simPos) return { status: 'ok', latitude: simPos.latitude, longitude: simPos.longitude, accuracy: 5 };
   try {
     // 1) 기기 위치 서비스(GPS 스위치) 확인
     const servicesOn = await Location.hasServicesEnabledAsync();

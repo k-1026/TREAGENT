@@ -20,6 +20,10 @@ const at = (p) => join(APP, p);
 // src/room3d/room_assets.ts와 같은 목록 (바꾸면 둘 다 고친다)
 const ASSETS = {
   model: ['assets/models/harangi_model_v3.glb', 'model/gltf-binary'],
+  mesh: ['assets/models/harangi_mesh_v1.glb', 'model/gltf-binary'],
+  hr_front: ['assets/harangi_room_front_v1.webp', 'image/webp'],
+  hr_side: ['assets/harangi_room_side_v1.webp', 'image/webp'],
+  hr_back: ['assets/harangi_room_back_v1.webp', 'image/webp'],
   fan: ['assets/fan_sprite_v1.png', 'image/png'],
   key: ['assets/key_sprite_v1.png', 'image/png'],
   alley: ['assets/tutorial/alley_bg_v1.webp', 'image/webp'],

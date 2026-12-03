@@ -60,7 +60,7 @@ export function DeleteAccountForm({ onClose }: { onClose: () => void }) {
       <Text style={styles.title}>회원 탈퇴</Text>
       <Text style={styles.notice}>
         닉네임, 나이대, 도장, 미션 기록, 일기, 카드가 지워져요. 되돌릴 수 없어요.{'\n'}
-        방장인 일행은 함께 사라져요. 폰 앨범에 저장한 카드는 남아요. [임시 문구]
+        방장인 일행은 함께 사라져요. 폰 앨범에 저장한 카드는 남아요.
       </Text>
       <TextInput
         value={password}

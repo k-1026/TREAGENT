@@ -15,21 +15,21 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH } from '../../components/phone_column';
+import { PixelIcon } from '../../components/pixel_icons';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
 import { GameCover } from '../../games/shared/game_cover';
 import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { StairsBoard, STAIRS_BG, STAIRS_BG_RATIO } from '../../games/stairs/board';
 import { StairButtons, stairKeys } from '../../games/stairs/controls';
 import { useStairs } from '../../games/stairs/use_stairs';
 import { useBoardPlay } from '../../games/shared/use_board_play';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
-import { GAME_TEXT } from '../../games/shared/game_text';
 
 const BOARD_RATIO = 3 / 5; // 판 가로/세로
 
@@ -42,9 +42,10 @@ export default function StairsScreen() {
   const placeBg = placeBackground(place);
   const bg = placeBg ?? STAIRS_BG;
 
-  const { game, status, best, sound, controls: playControls, start, togglePause, pause, toggleSound, record } = useStairs();
+  const { game, status, best, controls: playControls, start, togglePause, pause, toggleSound, record } = useStairs();
   // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산)
   const board = useBoardPlay('stairs', place, status === 'over', record);
+  useGameBgm('stairs', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(async () => {
     if (busy) return;
@@ -71,19 +72,11 @@ export default function StairsScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title="대프리카 오르기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton onToggle={toggleSound} />} title="대프리카 오르기" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       <View style={styles.body}>
         <View style={styles.stats}>
           <ScoreBox label="점수" value={game.score} />
           <ScoreBox label="최고" value={best} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={sound ? '소리 끄기' : '소리 켜기'}
-            onPress={toggleSound}
-            style={({ pressed }) => [pxBox(), styles.icon, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={styles.iconText}>{sound ? '소리' : '무음'}</Text>
-          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={status === 'paused' ? '계속하기' : '멈추기'}
@@ -91,7 +84,7 @@ export default function StairsScreen() {
             disabled={!canPause}
             style={({ pressed }) => [pxBox(), styles.icon, pressed && { opacity: 0.85 }]}
           >
-            <Text style={styles.pauseText}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
+            <PixelIcon name={status === 'paused' ? 'play' : 'pause'} color={COLOR.ink} cell={2} />
           </Pressable>
         </View>
 
@@ -135,8 +128,6 @@ const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', gap: 8, paddingTop: 8, paddingBottom: 12 },
   stats: { flexDirection: 'row', gap: 6, alignItems: 'stretch', height: 52 },
   icon: { width: 52, alignItems: 'center', justifyContent: 'center' },
-  iconText: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink },
-  pauseText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   timeBack: { width: 260, height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: COLOR.shade },
   time: { height: '100%' },
   area: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },

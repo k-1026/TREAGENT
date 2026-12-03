@@ -118,7 +118,7 @@ export default function CourseScreen() {
 
             {route.stations.length > 0 && (
               <Text style={styles.h3}>
-                걷는 순서 <Text style={styles.h3Sub}>순서는 안내일 뿐이에요 [임시]</Text>
+                걷는 순서 <Text style={styles.h3Sub}>순서는 안내일 뿐이에요</Text>
               </Text>
             )}
             {route.stations.map((s) => (
@@ -137,12 +137,9 @@ export default function CourseScreen() {
 
             {route.stations.length > 0 && (
               <Text style={styles.sub}>
-                첫 곳: {route.stations[0].name} [임시: 추천 순서의 첫 곳. 가장 가까운 곳 기준은 다음 단계]
+                첫 곳: {route.stations[0].name}
               </Text>
             )}
-            <View style={[pxBox(), styles.card]}>
-              <Text style={styles.line}>[승인 대사 대기] 하랑이 안내 문구는 확정 전이에요.</Text>
-            </View>
 
             <Pressable onPress={retry} style={({ pressed }) => [pxBox(), styles.btn, pressed && { opacity: 0.85 }]}>
               <Text style={[styles.btnText, { color: COLOR.ink }]}>다시 확인</Text>

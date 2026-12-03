@@ -20,6 +20,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ImageBackground, LayoutChangeEvent, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { APP_MAX_WIDTH, CONTENT } from '../../components/phone_column';
+import { PixelIcon } from '../../components/pixel_icons';
 import { ScreenHead } from '../../components/screen_head';
 import { stations } from '../../data/courseA';
 import { MoleBoard, MoleScene, SCENE_STATS, sceneLayout } from '../../games/mole/board';
@@ -27,6 +28,7 @@ import { moleKeys } from '../../games/mole/controls';
 import { BOARD, BONUS_SCORE, NORMAL_SCORE, secondsLeft } from '../../games/mole/engine';
 import { useMole } from '../../games/mole/use_mole';
 import { useBoardPlay } from '../../games/shared/use_board_play';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { GameCover } from '../../games/shared/game_cover';
 import { HaraFace } from '../../games/shared/hara_face';
 import { placeBackground } from '../../games/shared/place_backgrounds';
@@ -50,6 +52,7 @@ export default function MoleScreen() {
   const { game, status, whackAt, start, togglePause, pause, record } = useMole();
   // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산)
   const board = useBoardPlay('mole', place, status === 'over', record);
+  useGameBgm('mole', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(async () => {
     if (busy) return;
@@ -111,14 +114,14 @@ export default function MoleScreen() {
           disabled={!(status === 'playing' || status === 'paused')}
           style={({ pressed }) => [pxBox(), styles.pause, pressed && { opacity: 0.85 }]}
         >
-          <Text style={styles.pauseText} maxFontSizeMultiplier={1}>{status === 'paused' ? '▶' : 'Ⅱ'}</Text>
+          <PixelIcon name={status === 'paused' ? 'play' : 'pause'} color={COLOR.ink} cell={2} />
         </Pressable>
     </View>
   );
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title={TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton />} title={TITLE} sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       {bg ? (
         // 장소 사진이 있으면 전처럼: 사진 위에 점수 줄 + 빨강 판
         <ImageBackground source={bg} style={styles.bg} resizeMode="cover">
@@ -150,7 +153,6 @@ const styles = StyleSheet.create({
   face: { width: 34, height: 34, borderRadius: 6, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
   line: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink, flex: 1 },
   pause: { width: 44, alignItems: 'center', justifyContent: 'center' },
-  pauseText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   boardWrap: { borderRadius: 6 },
   sceneBg: { overflow: 'hidden', backgroundColor: COLOR.cream }, // 반투명한 그림 뒤로 비치는 앱 크림색
   sceneStats: { position: 'absolute', left: 0, right: 0 },

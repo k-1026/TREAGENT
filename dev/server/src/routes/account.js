@@ -61,9 +61,11 @@ export function createAccountRouter({ store, verifier = null, passwordLogin = nu
     res.status(401).json({ error: 'INVALID_LOGIN' });
   });
 
-  // GET /account/username  → { username }   내 아이디. 아직 없으면 null.
+  // GET /account/username  → { username, hasPassword, emailVerified }   내 아이디(없으면 null)와 가입 마무리 상태.
+  //   셋 중 하나라도 없으면 앱이 가입 마무리 화면(/set_username)으로 보낸다. 간편 로그인과 아이디 로그인을 둘 다 쓸 수 있게 하기 위해서다.
   router.get('/username', requireLogin, async (req, res) => {
-    res.json({ username: await store.getUsername(req.userId) });
+    const [username, status] = await Promise.all([store.getUsername(req.userId), store.getSignupStatus(req.userId)]);
+    res.json({ username, hasPassword: status.hasPassword, emailVerified: status.emailVerified });
   });
 
   // POST /account/username  본문: { username }  → { username }   내 아이디 정하기. 한 번 정하면 바꿀 수 없다.

@@ -158,8 +158,9 @@ export default function HomeScreen() {
   const bubbleText = useMemo(() => pickBubble(s.bubbles), [hw.stateKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const areaName = !place ? '중구' : place.kind === 'district' ? (findDistrict(place.code)?.name ?? '선택한 동네') : '현재 위치';
   const live = s.live && hw.temp !== null && hw.hour !== null;
-  const temp = live ? String(Math.round(hw.temp!)) : '[○]';
-  const base = live ? `${hw.hour}시` : hw.loading && !hw.preview ? '확인 중' : '[기준 시각]';
+  const temp = live ? String(Math.round(hw.temp!)) : '-';
+  // 기준 시각: 받은 날씨의 시각. 폭염·호우 안내도 기준 시각을 함께 적는다 (CLAUDE.md 민감한 소재). 없으면 확인 중/확인 불가
+  const base = hw.hour !== null ? `${hw.hour}시` : hw.loading && !hw.preview ? '확인 중' : '확인 불가';
   const badgeMain = s.badgeMain.replace('{temp}', temp);
   const badgeSub = s.badgeSub.replace('{area}', areaName).replace('{base}', base);
 
@@ -435,7 +436,7 @@ export default function HomeScreen() {
             onPress={() => go(banner.go)}
             style={[styles.banner, { paddingBottom: 6 + insets.bottom, backgroundColor: banner.kind === 'warn' ? '#ffe1d6' : COLOR.yellow }]}
           >
-            <Text style={[styles.bannerText, banner.kind === 'warn' && { color: COLOR.redDark }]}>{banner.text}</Text>
+            <Text style={[styles.bannerText, banner.kind === 'warn' && { color: COLOR.redDark }]}>{banner.text.replace('{base}', base)}</Text>
           </Pressable>
         ) : null}
       </View>

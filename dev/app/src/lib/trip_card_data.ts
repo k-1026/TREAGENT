@@ -26,19 +26,22 @@ const ent = (p: string, fact: string, n: number): TripEntry => ({ t: '[시각]',
 
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 
-// 완주 카드: 방금 걸은 길로 채운다 (목업 renderDone). 시각·일기·대사는 기록 저장 전이라 자리표시
-export function doneTrip(title: string, names: string[], got?: boolean[]): Trip {
-  const d = new Date();
+// 완주 카드: 방금 걸은 길로 채운다 (목업 renderDone). 시각·기록·마무리 대사는 기록 저장 전이라 빈 값 (카드는 빈 줄을 그리지 않는다).
+// 마무리 칸(close)은 카드 화면이 하랑이 일기를 받아 오면 채운다
+// at: 저장한 여행 카드(장부 > 내 여행)를 다시 열 때 그 날짜. 없으면 오늘
+// wx: 완주할 때 저장한 날씨 한 줄 (여행 지도의 /weather/mode 값). 없으면 '날씨 기록 없음'
+export function doneTrip(title: string, names: string[], got?: boolean[], at?: Date, wx?: string): Trip {
+  const d = at && !Number.isNaN(at.getTime()) ? at : new Date();
   const date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} (${WD[d.getDay()]})`;
   const count = got ? got.filter(Boolean).length : names.length; // 받은 도장 수 (한마디 B안에 쓴다)
   return {
     date,
-    wx: '[지난 날씨 기록] · [기준 시각]',
+    wx: wx || '날씨 기록 없음',
     title: title || '[길 이름]',
     say: line('cardSay', { count }), // 창작 후보 A안 임시값 (talk_lines.ts), 팀 승인 전
     name: '[이름]',
-    ents: names.map((p) => ({ t: '[시각]', p: `${p}에 도착했어요.`, fact: '[하랑이 일기 문단 자리 · 기록 정리 결과 · 승인 대기]', rec: `방문 기록 · ${p} · [미션 종류]` })),
-    close: '[하랑이 마무리 대사 · 승인 대기]',
+    ents: names.map((p) => ({ t: '', p: `${p}에 도착했어요.`, fact: '', rec: '' })),
+    close: '',
     got,
   };
 }

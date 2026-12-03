@@ -4,20 +4,22 @@
  * 흐름: 내 위치를 한 번 읽어 서버에 보낸다(도착 확인은 서버가 계산하고 저장하지 않는다) → 장소 설명과 과제를 받는다
  *   → 퀴즈는 글로 답을 내고(힌트 가능), 판정과 도장은 서버가 한다 → 도장을 받으면 완료 화면.
  *  - 판정은 앱이 하지 않는다 (dev 절대 규칙 3). 앱은 서버가 알려 준 결과만 보여 준다. 정답은 서버만 알고 앱에는 오지 않는다.
- *  - 인증샷은 사진을 찍거나 골라 서버로 보낸다. 서버가 EXIF(위치 정보)를 잘라 낸 뒤에만 판정에 쓴다. 영수증은 가게 이름이 글자로 보이면 인증된다 (결제 정보를 코드가 가리지는 못해서 앱이 가리고 찍으라고 안내한다 [확인 필요]).
+ *  - 포즈 촬영은 사진을 찍거나 골라 서버로 보낸다. 서버가 EXIF(위치 정보)를 잘라 낸 뒤에만 판정에 쓴다.
+ *  - 게임은 [게임 하기]로 서버가 고른 게임을 이 장소로 열고, 돌아와서 [게임 결과 내기]를 누른다. 깬 판인지는 서버가 본다.
+ *  - 2026-12-03: 영수증 미션을 없애고 게임 미션을 넣었다 (사용자 결정, 팀 확인 전).
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from './app_text';
-import { askHint, Mission, missionErrorText, replayTask, startMission, submitPhoto, submitQuizAnswer } from '../lib/agents_api';
-import { getCurrentLocation } from '../lib/location';
+import { askHint, Mission, missionErrorText, replayTask, startMission, submitGameDone, submitPhoto, submitQuizAnswer } from '../lib/agents_api';
+import { getCurrentLocation, isSimLocation } from '../lib/location';
+import { KIND_LABEL } from '../lib/talk_input';
 import { COLOR } from '../lib/theme';
 import { WxButton, WxCard, wxText } from './weather_ui';
 
 const STAMP = require('../../assets/stamp_nungeum.webp');
-const KIND_LABEL = { quiz: '퀴즈형', photo: '인증샷형', receipt: '영수증형' } as const;
 
 type Phase =
   | { name: 'loading' }
@@ -142,19 +144,35 @@ export function LiveMission({ placeId, placeName }: { placeId: string; placeName
     if (!b64) return;
     setBusy(true);
     const loc = await getCurrentLocation();
-    const r = await submitPhoto(mission.ticketId, b64, loc.status === 'ok' ? { latitude: loc.latitude, longitude: loc.longitude } : undefined);
+    const r = await submitPhoto(mission.ticketId, b64, loc.status === 'ok' ? { latitude: loc.latitude, longitude: loc.longitude } : undefined, isSimLocation());
     setBusy(false);
     if (!r.ok) return setNote(missionErrorText(r.code));
     if (r.data.status === 'stamped') return setPhase({ name: 'done' });
     if (r.data.status === 'held') return setPhase({ name: 'held' });
     const code = r.data.code ?? '';
     setNote(
-      code === 'JUDGE_REJECTED' && mission.kind === 'receipt' ? '영수증에서 장소 이름을 찾지 못했어요. 가게 이름이 보이게 다시 찍어 주세요.'
-        : code === 'IMAGE_FORMAT' ? missionErrorText('IMAGE_FORMAT')
+      code === 'IMAGE_FORMAT' ? missionErrorText('IMAGE_FORMAT')
         : code === 'DUPLICATE' ? '이미 낸 사진이에요. 다른 사진으로 다시 해 봐요.'
         : code === 'GPS_OUT' || code === 'ALREADY_STAMPED' ? missionErrorText(code)
         : `아쉬워요. 다시 해 봐요. (남은 기회 ${r.data.submitsLeft ?? 0}번)`,
     );
+  };
+  // 게임 미션: 서버가 고른 게임을 이 장소로 연다 / 다 하고 돌아와서 결과를 낸다
+  const playGame = () => {
+    if (!mission.game) return;
+    router.push({ pathname: `/games/${mission.game.id}` as never, params: { place: placeId, name: phase.placeName || placeName || '' } });
+  };
+  const sendGame = async () => {
+    if (busy) return;
+    setBusy(true);
+    const loc = await getCurrentLocation();
+    const r = await submitGameDone(mission.ticketId, loc.status === 'ok' ? { latitude: loc.latitude, longitude: loc.longitude } : undefined);
+    setBusy(false);
+    if (!r.ok) return setNote(missionErrorText(r.code));
+    if (r.data.status === 'stamped') return setPhase({ name: 'done' });
+    if (r.data.status === 'held') return setPhase({ name: 'held' });
+    const code = r.data.code ?? '';
+    setNote(code === 'GPS_OUT' || code === 'ALREADY_STAMPED' ? missionErrorText(code) : `아직 깬 기록이 없어요. 게임을 끝까지 깨고 다시 내 주세요. (남은 기회 ${r.data.submitsLeft ?? 0}번)`);
   };
   return (
     <>
@@ -188,13 +206,14 @@ export function LiveMission({ placeId, placeName }: { placeId: string; placeName
           <WxButton label={busy ? '확인하는 중…' : '답 내기'} primary onPress={submit} />
           <WxButton label="힌트 보기" onPress={hint} />
         </>
+      ) : mission.kind === 'game' ? (
+        <>
+          <WxButton label={mission.game ? `${mission.game.name} 게임 하기` : '게임 하기'} primary onPress={playGame} />
+          <WxButton label={busy ? '확인하는 중…' : '게임 결과 내기'} onPress={sendGame} />
+          <WxButton label="과제 다시 보기" onPress={again} />
+        </>
       ) : (
         <>
-          {mission.kind === 'receipt' ? (
-            <View style={[styles.banner, { backgroundColor: '#e6e1da' }]}>
-              <Text style={[styles.bannerText, { color: COLOR.ink }]}>영수증에 가게 이름이 보이면 인증돼요. 카드 번호는 손으로 가리고 찍어 주세요. 사진은 저장하지 않아요.</Text>
-            </View>
-          ) : null}
           <WxButton label={busy ? '확인하는 중…' : '사진 찍기'} primary onPress={() => sendPhoto('camera')} />
           <WxButton label="갤러리에서 고르기" onPress={() => sendPhoto('library')} />
           <WxButton label="과제 다시 보기" onPress={again} />

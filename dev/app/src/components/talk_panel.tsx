@@ -279,7 +279,7 @@ export function RouteBriefCard({ route }: { route: TodayRoute }) {
     <View style={[OUTLINE, { backgroundColor: COLOR.paper, padding: 10, gap: 8 }]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
         <Text style={{ fontSize: 15, fontWeight: '800', color: COLOR.ink, flexShrink: 1 }}>{route.title}</Text>
-        <Tag label={route.durationMin ? `약 ${route.durationMin}분` : '시간 확인 필요'} tone="yellow" />
+        {route.durationMin ? <Tag label={`약 ${route.durationMin}분`} tone="yellow" /> : null}
       </View>
       {route.places.map((p, i) => (
         <View key={p.id} style={{ flexDirection: 'row', gap: 8 }}>
