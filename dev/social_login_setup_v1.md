@@ -119,7 +119,7 @@
 - 증상
   - 회원가입 [가입하기] → "가입하지 못했어요. 입력한 내용을 확인해 주세요." (콘솔: `/auth/v1/signup` 500)
   - 아이디 찾기·비밀번호 찾기 [코드 받기] → "코드를 보내지 못했어요. 이메일을 확인해 주세요." (`/auth/v1/otp`, `/auth/v1/recover` 500)
-- 원인: Supabase SMTP(Gmail, Username `treagent@gmail.com`)가 Gmail에 거절됨
+- 원인: Supabase SMTP(Gmail, Username `<팀 Gmail 주소>`)가 Gmail에 거절됨
   - Supabase auth 로그: `535 5.7.8 Username and Password not accepted` (06:24~08:13 매번, 08:11:31 새 비밀번호 저장 뒤에도 같음)
   - 로컬 직접 시험(`smtp_check`): 앱 비밀번호 `length 16 letters True`, 465·587 모두 로그인 순간 `Connection unexpectedly closed`
   - 네트워크는 정상: 인증서 발급자 `Google Trust Services`, 인사 `220 smtp.gmail.com ESMTP` (보안 프로그램 가로채기 없음)
