@@ -66,16 +66,16 @@ const START = { x: -0.4, z: 1.6 };
 const SPEED = 1.8;
 
 const WEATHER: Record<RoomWeather, {
-  sky: [string, string]; hemi: [string, string, number]; sun: [string, number]; patch: number; indoor: number; lamp: number;
+  sky: [string, string]; hemi: [string, string, number]; sun: [string, number]; indoor: number; lamp: number;
   rain?: number; clouds?: string; stars?: boolean; snow?: boolean;
 }> = {
-  day: { sky: ['#7cc8f0', '#d8f0ff'], hemi: ['#ffffff', '#9a7a5a', 1.1], sun: ['#fff1d6', 1.9], patch: 0.4, indoor: 0, lamp: 0 },
-  heat: { sky: ['#ff9a52', '#ffe2a0'], hemi: ['#fff0d8', '#b0703a', 1.2], sun: ['#ffcf8a', 2.5], patch: 0.65, indoor: 0, lamp: 0 },
-  storm: { sky: ['#2b364f', '#5a6782'], hemi: ['#a4b4d4', '#3a3a48', 0.75], sun: ['#c8d4ff', 0.35], patch: 0, indoor: 10, lamp: 8, rain: 13, clouds: '#7f8aa0' },
-  night: { sky: ['#121a3e', '#34397a'], hemi: ['#7a86d8', '#2a2440', 0.5], sun: ['#a8b8ff', 0.4], patch: 0, indoor: 16, lamp: 10, stars: true },
-  rain: { sky: ['#6f86a3', '#b3c3d4'], hemi: ['#e4ecf6', '#6a6060', 0.95], sun: ['#e6eeff', 0.6], patch: 0, indoor: 5, lamp: 6, rain: 8, clouds: '#c9d1dc' },
-  cloudy: { sky: ['#9fb0c0', '#e1e7ec'], hemi: ['#f0f3f6', '#857060', 1.05], sun: ['#f4f6fa', 0.8], patch: 0.08, indoor: 0, lamp: 3, clouds: '#f4f6f8' },
-  snow: { sky: ['#a9c0dc', '#eef4fb'], hemi: ['#f4f8ff', '#8a8aa0', 1.05], sun: ['#eef4ff', 1.0], patch: 0.12, indoor: 4, lamp: 5, snow: true, clouds: '#ffffff' },
+  day: { sky: ['#7cc8f0', '#d8f0ff'], hemi: ['#ffffff', '#9a7a5a', 1.1], sun: ['#fff1d6', 1.9], indoor: 0, lamp: 0 },
+  heat: { sky: ['#ff9a52', '#ffe2a0'], hemi: ['#fff0d8', '#b0703a', 1.2], sun: ['#ffcf8a', 2.5], indoor: 0, lamp: 0 },
+  storm: { sky: ['#2b364f', '#5a6782'], hemi: ['#a4b4d4', '#3a3a48', 0.75], sun: ['#c8d4ff', 0.35], indoor: 10, lamp: 8, rain: 13, clouds: '#7f8aa0' },
+  night: { sky: ['#121a3e', '#34397a'], hemi: ['#7a86d8', '#2a2440', 0.5], sun: ['#a8b8ff', 0.4], indoor: 16, lamp: 10, stars: true },
+  rain: { sky: ['#6f86a3', '#b3c3d4'], hemi: ['#e4ecf6', '#6a6060', 0.95], sun: ['#e6eeff', 0.6], indoor: 5, lamp: 6, rain: 8, clouds: '#c9d1dc' },
+  cloudy: { sky: ['#9fb0c0', '#e1e7ec'], hemi: ['#f0f3f6', '#857060', 1.05], sun: ['#f4f6fa', 0.8], indoor: 0, lamp: 3, clouds: '#f4f6f8' },
+  snow: { sky: ['#a9c0dc', '#eef4fb'], hemi: ['#f4f8ff', '#8a8aa0', 1.05], sun: ['#eef4ff', 1.0], indoor: 4, lamp: 5, snow: true, clouds: '#ffffff' },
 };
 
 // 방 기본 배치: 창 아래 탁자(장부), 그 오른쪽 방석, 앞쪽 깔개, 왼쪽 안 구석 청사초롱, 오른쪽 앞 게임 상자
@@ -367,13 +367,6 @@ export function createRoomScene(host: SceneHost): RoomScene {
   mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.1, 8), M('#7a4a2a'), 0, 0.55, 0, islandTree);
   for (const [x, y, z, r] of [[0, 1.35, 0, 0.55], [0.3, 1.15, 0.2, 0.38], [-0.3, 1.2, -0.1, 0.4]]) mesh(new THREE.SphereGeometry(r, 14, 10), bushMat, x, y, z, islandTree);
   for (const [x, y, z] of [[0.25, 1.1, 0.5], [-0.35, 1.3, 0.3], [0.45, 1.45, 0.05], [0.05, 1.0, 0.45]]) mesh(new THREE.SphereGeometry(0.08, 10, 8), M('#e0392c'), x, y, z, islandTree);
-
-  // 창문 햇빛 자국
-  const sunpatchMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.4, depthWrite: false });
-  const sunpatch = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.2), sunpatchMat);
-  sunpatch.rotation.x = -Math.PI / 2;
-  sunpatch.position.set(1.15, 0.011, -1.6);
-  room.add(sunpatch);
 
   // ───────── 빛 ─────────
   const hemi = new THREE.HemisphereLight('#ffffff', '#9a7a5a', 1.1);
@@ -1395,8 +1388,6 @@ float fnoise(vec3 p) {
     hemiBase = hemi.intensity = w.hemi[2];
     sun.color.set(w.sun[0]);
     sun.intensity = w.sun[1];
-    sunpatchMat.opacity = w.patch;
-    sunpatch.visible = w.patch > 0;
     indoor.intensity = w.indoor;
     rain.visible = !!w.rain;
     snowPts.visible = !!w.snow;
