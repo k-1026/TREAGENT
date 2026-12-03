@@ -29,6 +29,7 @@ import { useStairs } from '../../games/stairs/use_stairs';
 import { useBoardPlay } from '../../games/shared/use_board_play';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
+import { GAME_TEXT } from '../../games/shared/game_text';
 
 const BOARD_RATIO = 3 / 5; // 판 가로/세로
 
@@ -134,7 +135,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', gap: 8, paddingTop: 8, paddingBottom: 12 },
   stats: { flexDirection: 'row', gap: 6, alignItems: 'stretch', height: 52 },
   icon: { width: 52, alignItems: 'center', justifyContent: 'center' },
-  iconText: { fontSize: 12, fontWeight: '700', color: COLOR.ink },
+  iconText: { ...GAME_TEXT.small, fontWeight: '700', color: COLOR.ink },
   pauseText: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
   timeBack: { width: 260, height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: COLOR.shade },
   time: { height: '100%' },

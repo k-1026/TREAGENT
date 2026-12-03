@@ -21,6 +21,7 @@ import { COLOR, pxBox } from '../../lib/theme';
 import { gameName, modeLabel, modesOf, recordText } from './board_labels';
 import { HaraFace } from './hara_face';
 import type { BoardGame } from './play_codes';
+import { GAME_TEXT } from './game_text';
 
 type Props = { game: BoardGame; mode: string; period: Period; placeName: string | null; me: BoardRow };
 
@@ -124,13 +125,13 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   icon: { width: 44, height: 44, borderRadius: 8, borderWidth: 1.5, borderColor: COLOR.ink },
   headText: { flex: 1 },
-  game: { fontSize: 16, fontWeight: '800', color: COLOR.ink },
-  scope: { fontSize: 12, color: COLOR.muted, marginTop: 2 },
+  game: { ...GAME_TEXT.heading },
+  scope: { ...GAME_TEXT.small, marginTop: 2 },
   body: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 12 },
   rank: { fontSize: 34, fontWeight: '900', color: COLOR.red },
   record: { fontSize: 18, fontWeight: '800', color: COLOR.ink },
   foot: { fontSize: 11, color: COLOR.muted, textAlign: 'right' },
   btn: { alignItems: 'center', paddingVertical: 11 },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
-  msg: { fontSize: 12, lineHeight: 18, color: COLOR.muted, textAlign: 'center' },
+  btnText: { ...GAME_TEXT.button, color: '#fff' },
+  msg: { ...GAME_TEXT.small, textAlign: 'center' },
 });

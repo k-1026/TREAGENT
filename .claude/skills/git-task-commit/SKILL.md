@@ -31,7 +31,7 @@ description: 새 작업을 시작할 때, 그리고 "커밋해 줘", "PR 올려 
 
 ## 4. 병합
 - `gh pr view --json reviewDecision,mergeable,statusCheckRollup`으로 상태를 확인한다.
-- 승인(APPROVED)과 필수 검사 통과가 확인될 때만 `gh pr merge --squash --delete-branch`로 병합한다.
+- 승인(APPROVED)과 필수 검사 통과가 확인될 때만 병합한다. 작업 브랜치는 `gh pr merge --squash --delete-branch`, `main`을 `dev`에 합치는 PR과 `dev`·`presentation → main`은 `gh pr merge --merge`(squash 금지)로 한다.
 - 승인이 없으면 병합하지 않고 리뷰 대기라고 알린다. 사용자가 리뷰 없이 병합하라고 명시하면 그 사실을 PR 댓글에 남기고 병합한다.
 - 충돌이 나면 멈추고 충돌 파일을 보고한다. 강제 푸시하지 않는다.
 - 병합 후 `git switch dev` → `git pull` → `git branch -d <브랜치>`로 로컬 브랜치를 지운다. 원격 브랜치가 남아 있으면 `git push origin --delete <브랜치>`로 지운다.

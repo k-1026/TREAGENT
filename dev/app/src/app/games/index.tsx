@@ -24,16 +24,18 @@ import { ScreenHead } from '../../components/screen_head';
 import { HaraFace } from '../../games/shared/hara_face';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
+import { GAME_TEXT } from '../../games/shared/game_text';
 
+// desc의 \n은 목록 카드에서 줄을 바꿀 자리 (화면 폭과 상관없이 같은 곳에서 끊기게, 2026-12-03 사용자 요청)
 type GameItem = { id: string; name: string; desc: string; ready: boolean; icon?: ImageSourcePropType };
 
 // 순서 = 목록에 보이는 순서. 2026-12-02 사용자 요청으로 계단 오르기를 맨 앞에 둔다 (팀 확인 전)
 export const GAMES: GameItem[] = [
   { id: 'stairs', name: '대프리카 오르기', desc: '다음 계단 쪽을 눌러 하랑이와 올라요', ready: true, icon: require('../../../assets/games/game_icon_stairs_v1.png') },
-  { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가 활짝 웃어요', ready: true, icon: require('../../../assets/games/game_icon_tetris_v1.png') },
-  { id: 'mole', name: '하랑이 숨바꼭질', desc: '구멍에서 나온 하랑이를 눌러요', ready: true, icon: require('../../../assets/games/game_icon_mole_v1.png') },
+  { id: 'tetris', name: '하랑이 테트리스', desc: '줄을 채우면 하랑이가\n활짝 웃어요', ready: true, icon: require('../../../assets/games/game_icon_tetris_v1.png') },
+  { id: 'mole', name: '하랑이 숨바꼭질', desc: '구멍에서 나온\n하랑이를 눌러요', ready: true, icon: require('../../../assets/games/game_icon_mole_v1.png') },
   // [창작] 이름 후보 ① 하랑이 사천성 ② 길 잇는 하랑이, 설명 후보 ① 같은 그림을 두 번까지 꺾어 이어요 ② 길이 닿는 같은 그림을 찾아 지워요 — 팀 결정 전이라 ①로 둔다
-  { id: 'sacheon', name: '대프리카 사천성', desc: '같은 그림을 두 번까지 꺾어 이어요', ready: true, icon: require('../../../assets/games/game_icon_sacheon_v1.png') },
+  { id: 'sacheon', name: '대프리카 사천성', desc: '같은 그림을 두 번까지\n꺾어 이어요', ready: true, icon: require('../../../assets/games/game_icon_sacheon_v1.png') },
   // [창작] 이름 후보 ① 카드 뒤집기 ② 하랑이 짝맞추기, 설명 후보 ① 같은 그림 두 장을 찾아요 ② 하랑이 카드를 뒤집어 짝을 맞춰요 — 팀 결정 전이라 ①로 둔다
   { id: 'card_flip', name: '대프리카 창고 정리', desc: '같은 그림 두 장을 찾아요', ready: true, icon: require('../../../assets/games/game_icon_card_flip_v1.png') },
   // [창작] 이름 후보 ① 하랑이 카드 쌓기 ② 하랑이 솔리테어, 설명 후보 ① 카드를 차례대로 모아요 ② 하랑이와 카드를 한 줄씩 정리해요
@@ -76,7 +78,9 @@ export default function GamesScreen() {
             )}
             <View style={styles.texts}>
               <Text style={styles.name}>{g.name}</Text>
-              <Text style={styles.desc}>{g.desc}</Text>
+              <Text style={styles.desc} lineBreakStrategyIOS="hangul-word">
+                {g.desc}
+              </Text>
             </View>
           </Pressable>
         ))}
@@ -96,6 +100,7 @@ const styles = StyleSheet.create({
   face: { width: 64, height: 64, borderRadius: 8, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 64, height: 64, borderRadius: 8, borderWidth: 1.5, borderColor: COLOR.ink },
   texts: { alignItems: 'center' },
-  name: { fontSize: 16, fontWeight: '700', color: COLOR.ink, textAlign: 'center' },
-  desc: { fontSize: 11, color: COLOR.muted, marginTop: 2, textAlign: 'center' },
+  name: { ...GAME_TEXT.heading, textAlign: 'center' },
+  // 설명은 다른 게임 화면 본문과 같은 크기·색으로 (12px는 작고 줄바꿈이 들쭉날쭉했다, 2026-12-03 사용자 요청)
+  desc: { ...GAME_TEXT.body, marginTop: 4, textAlign: 'center' },
 });

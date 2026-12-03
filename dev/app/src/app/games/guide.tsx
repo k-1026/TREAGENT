@@ -28,6 +28,7 @@ import { stations } from '../../data/courseA';
 import { COLOR, pxBox } from '../../lib/theme';
 import { GAMES } from './index';
 import { useNavSpace } from '../../games/shared/nav_space';
+import { GAME_TEXT } from '../../games/shared/game_text';
 
 const PLACE_PATTERN = /^[A-Za-z0-9_-]{1,40}$/;
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
@@ -167,19 +168,20 @@ const styles = StyleSheet.create({
   top: { alignItems: 'center', gap: 10, paddingVertical: 4 },
   icon: { width: 88, height: 88, borderRadius: 10, borderWidth: 1.5, borderColor: COLOR.ink },
   face: { width: 88, height: 88, borderRadius: 10, backgroundColor: COLOR.red, alignItems: 'center', justifyContent: 'center' },
-  goal: { fontSize: 16, fontWeight: '700', color: COLOR.ink, textAlign: 'center', lineHeight: 23 },
+  goal: { ...GAME_TEXT.heading, textAlign: 'center', lineHeight: 23 },
   section: { padding: 14, gap: 8 },
-  sectionTitle: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
+  sectionTitle: { ...GAME_TEXT.heading },
   lines: { gap: 6 },
   line: { flexDirection: 'row', gap: 6 },
   mark: { width: 18, fontSize: 14, lineHeight: 20, fontWeight: '700', color: COLOR.red },
   grow: { flex: 1 },
-  text: { fontSize: 14, lineHeight: 20, color: COLOR.ink },
-  small: { fontSize: 12, lineHeight: 18, color: COLOR.muted },
+  text: { ...GAME_TEXT.body },
+  // 덧붙임 문장도 본문과 같은 크기로 (12px 옅은 갈색은 흐려서 잘 안 보였다, 2026-12-03 사용자 요청)
+  small: { ...GAME_TEXT.body },
   mode: { gap: 2 },
-  modeName: { fontSize: 14, fontWeight: '700', color: COLOR.ink },
+  modeName: { ...GAME_TEXT.heading },
   btn: { alignItems: 'center', paddingVertical: 12 },
-  btnText: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  btnText: { ...GAME_TEXT.button, color: '#fff' },
   btn2: { alignItems: 'center', paddingVertical: 9, paddingHorizontal: 16 },
-  btn2Text: { color: COLOR.ink, fontSize: 14, fontWeight: '700' },
+  btn2Text: { ...GAME_TEXT.button, color: COLOR.ink },
 });

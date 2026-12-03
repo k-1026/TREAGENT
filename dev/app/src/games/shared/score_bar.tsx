@@ -6,6 +6,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { COLOR, pxBox } from '../../lib/theme';
+import { GAME_TEXT } from './game_text';
 
 export function ScoreBox({ label, value }: { label: string; value: number }) {
   return (
@@ -21,6 +22,6 @@ export function ScoreBox({ label, value }: { label: string; value: number }) {
 
 const styles = StyleSheet.create({
   box: { minWidth: 58, paddingHorizontal: 8, justifyContent: 'center' },
-  label: { fontSize: 11, color: COLOR.muted },
+  label: { ...GAME_TEXT.small },
   value: { fontSize: 18, fontWeight: '700', color: COLOR.ink },
 });

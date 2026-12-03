@@ -15,6 +15,7 @@
 ## 화면
 
 - 앱 디자인을 따른다: `ScreenHead`, `COLOR`, `pxBox()` (`lib/theme.ts`), 앱 폭 최대 430px (`phone_column.tsx`).
+- 글자 크기·굵기·색은 `shared/game_text.ts`의 `GAME_TEXT`(title·heading·body·button·small)를 쓴다. 화면에 fontSize 숫자를 새로 적지 않는다. 게임 판 안의 글자(카드 숫자, 점수 터짐 등)는 예외 (2026-12-03 사용자 요청, 팀 확인 전).
 - 판 크기는 화면 폭과 남은 높이로 계산한다. 숫자를 고정하지 않는다.
 - 배경은 `?place=장소id`로 받아 `placeBackground()`로 고른다. 사진이 없으면 단색 배경을 쓴다.
 - 시작·멈춤·끝 안내는 `GameCover`로 판 위에 겹친다.

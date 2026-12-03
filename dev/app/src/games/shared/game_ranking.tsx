@@ -18,6 +18,7 @@ import { byTime, modeLabel, modesOf } from './board_labels';
 import { Leaderboard } from './leaderboard';
 import { RankShare } from './rank_share';
 import type { BoardGame } from './play_codes';
+import { GAME_TEXT } from './game_text';
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
@@ -94,6 +95,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   wrapRow: { flexWrap: 'wrap' },
   chip: { paddingHorizontal: 12, paddingVertical: 8 },
-  chipText: { fontSize: 14, fontWeight: '700', color: COLOR.ink },
-  rule: { fontSize: 13, lineHeight: 19, color: COLOR.muted },
+  chipText: { ...GAME_TEXT.button, color: COLOR.ink },
+  rule: { ...GAME_TEXT.body },
 });

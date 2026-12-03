@@ -13,6 +13,7 @@ import { Board, BoardRow, fetchBoard, Period } from '../../lib/games_api';
 import { COLOR, pxBox } from '../../lib/theme';
 import { recordText } from './board_labels';
 import type { BoardGame } from './play_codes';
+import { GAME_TEXT } from './game_text';
 
 type Loaded = { key: string; board: Board | null; error: string | null };
 
@@ -112,7 +113,7 @@ const styles = StyleSheet.create({
   rankTop: { color: COLOR.red },
   name: { flex: 1, fontSize: 15, fontWeight: '700', color: COLOR.ink },
   value: { fontSize: 15, fontWeight: '800', color: COLOR.ink },
-  empty: { fontSize: 14, color: COLOR.muted, textAlign: 'center', padding: 12 },
+  empty: { ...GAME_TEXT.body, textAlign: 'center', padding: 12 },
   gap: { textAlign: 'center', color: COLOR.muted },
-  hint: { fontSize: 12, color: COLOR.muted, textAlign: 'center', paddingTop: 6 },
+  hint: { ...GAME_TEXT.small, textAlign: 'center', paddingTop: 6 },
 });
