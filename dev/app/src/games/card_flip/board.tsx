@@ -12,7 +12,8 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Image, ImageSourcePropType, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { COLOR, pxBox } from '../../lib/theme';
 import { BOARD_SIZES, Game, isFaceUp } from './engine';
-import { CARD_COVER, itemById } from './items';
+import { HaraFace } from '../shared/hara_face';
+import { itemById } from './items';
 
 const HALF_FLIP_MS = 60; // 접기·펴기 각각. 한 번 뒤집는 데 0.12초
 export const CARD_GAP = 8;
@@ -109,9 +110,16 @@ const FlipCard = memo(function FlipCard({
       style={{ width, height }}
     >
       <Animated.View
-        style={[styles.card, shownUp ? pxBox(COLOR.paper) : pxBox(COLOR.cream2), matched && styles.matched, { transform: [{ scaleX }] }]}
+        style={[styles.card, shownUp ? pxBox(COLOR.paper) : pxBox(COLOR.red, COLOR.redDark), matched && styles.matched, { transform: [{ scaleX }] }]}
       >
-        <Image source={shownUp ? image : CARD_COVER} style={styles.image} resizeMode="contain" />
+        {shownUp ? (
+          <Image source={image} style={styles.image} resizeMode="contain" />
+        ) : (
+          // 뒷면: 솔리테어 카드처럼 빨강 바탕에 크림색 테두리 안에 하랑이 얼굴
+          <View style={styles.backInner}>
+            <HaraFace size={Math.max(12, Math.floor(Math.min(width, height) * 0.6))} mood="normal" />
+          </View>
+        )}
       </Animated.View>
     </Pressable>
   );
@@ -123,4 +131,5 @@ const styles = StyleSheet.create({
   // 짝을 찾은 카드: 초록 테두리로 표시하고 살짝 흐리게 해서 남은 카드가 눈에 띄게 한다.
   matched: { borderColor: COLOR.sageInk, backgroundColor: COLOR.sage, opacity: 0.75 },
   image: { width: '100%', height: '100%' },
+  backInner: { flex: 1, alignSelf: 'stretch', borderRadius: 3, borderWidth: 1, borderColor: COLOR.cream, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });
