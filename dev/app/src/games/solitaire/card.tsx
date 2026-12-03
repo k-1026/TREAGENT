@@ -61,7 +61,7 @@ export const CardView = memo(function CardView({
   index: number;
   onTap: (pile: number, index: number) => void;
 }) {
-  const corner = Math.max(9, Math.min(16, Math.round(w * 0.3)));
+  const corner = Math.max(10, Math.min(18, Math.round(w * 0.36)));
   const label = !card ? `빈 자리 ${slot ?? ''}` : card.up ? cardName(card) : '뒤집힌 카드';
   return (
     // 손가락 처리는 판(board.tsx)이 한꺼번에 한다. 여기서 또 받으면 한 번 누른 것이 두 번 처리된다.
@@ -88,10 +88,10 @@ export const CardView = memo(function CardView({
           {!compact && (
             <View style={styles.center} pointerEvents="none">
               {card.rank >= 11 ? (
-                // 그림은 숫자 아래쪽(위에서 약 0.4h 아래)에 둔다
-                <Image source={FACE_ART[card.rank as 11 | 12 | 13]} style={{ width: w * 0.8, height: h * 0.56, marginTop: h * 0.36 }} resizeMode="contain" />
+                // 그림은 모서리 숫자 아래쪽에 크게 둔다
+                <Image source={FACE_ART[card.rank as 11 | 12 | 13]} style={{ width: w * 0.96, height: h * 0.64, marginTop: h * 0.3 }} resizeMode="contain" />
               ) : (
-                <Image source={SUIT_IMG[card.suit]} style={{ width: w * 0.5, height: w * 0.5, marginTop: h * 0.42 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                <Image source={SUIT_IMG[card.suit]} style={{ width: w * 0.68, height: w * 0.68, marginTop: h * 0.36 }} resizeMode="contain" accessibilityIgnoresInvertColors />
               )}
             </View>
           )}

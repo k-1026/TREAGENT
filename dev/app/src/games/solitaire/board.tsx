@@ -49,7 +49,7 @@ export interface BoardLayout {
 }
 
 function sizeFor(availW: number, cols: number, availH: number, rowsTall: number) {
-  const gap = Math.max(2, Math.floor(availW / cols / 12));
+  const gap = 2; // 카드 사이 틈 (좁을수록 카드가 커진다)
   let w = Math.floor((availW - gap * (cols - 1)) / cols);
   const maxW = Math.floor(availH / rowsTall / RATIO);
   if (w > maxW) w = maxW;
