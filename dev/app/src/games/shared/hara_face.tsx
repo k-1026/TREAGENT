@@ -25,12 +25,15 @@ export type HaraMood = keyof typeof CROP;
 // 기본 얼굴만 목 아래가 잘린 단독 그림을 쓴다 (2026-12-02 사용자 결정, 팀 확인 전). 웃음·놀람·상반신은 시트 그대로.
 // 같은 파일이 brand/images/characters/ui/harangi_face.webp 이다 (dev/app/assets에는 harangi_face_v2.webp 이름으로 있다).
 const NORMAL_FACE = require('../../../assets/harangi_face_v2.webp');
+// 웃는 얼굴도 단독 그림을 쓴다 (2026-12-03 사용자 결정, 팀 확인 전). 원본은 dev/app/assets/harangi_face_laugh_v1.webp.
+const LAUGH_FACE = require('../../../assets/harangi_face_laugh_v1.webp');
 
 export const HaraFace = memo(function HaraFace({ size, mood }: { size: number; mood: HaraMood }) {
-  if (mood === 'normal') {
+  if (mood === 'normal' || mood === 'laugh') {
+    const source = mood === 'laugh' ? LAUGH_FACE : NORMAL_FACE;
     return (
       <View style={{ width: size, height: size, overflow: 'hidden', zIndex: 0 }} pointerEvents="none">
-        <Image source={NORMAL_FACE} resizeMode="contain" style={{ width: size, height: size }} />
+        <Image source={source} resizeMode="contain" style={{ width: size, height: size }} />
       </View>
     );
   }
