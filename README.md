@@ -13,7 +13,7 @@
 | 워크플로우 현황 | [워크플로우 현황 보드](https://k-1026.github.io/TREAGENT/plan/workflow_status_v1.html) (팀이 함께 고치는 [공유 보드](https://claude.ai/artifact/RYHk7ixzHrzH3vafomNssB)는 초대받은 사람만) |
 
 - 앱은 로그인이 필요하고, 지금은 중구만 다룹니다. 서버 상태는 [treagent-production.up.railway.app/health](https://treagent-production.up.railway.app/health)에서 `{"status":"ok"}`로 확인합니다.
-- 앱은 `main` 병합 때 자동 배포되므로 최신 `dev` 작업은 18:00 자동 승격 뒤에 반영됩니다.
+- 앱(웹·서버)은 `dev`에 병합되면 바로 자동 배포됩니다.
 
 ## 한눈에 보기
 
@@ -61,7 +61,7 @@
 | 서버 (`dev/server/`) | 규칙(모드 결정)·기상청 날씨, 장소·코스·추천, AI 길 구성·하랑이 브리핑, 프로필, 팀 후보 길. 테스트 파일 40개 | GPS 방문 인증, 도장·완주 판정, 진행 여행, 운영자 API |
 | 앱 (`dev/app/`) | 로그인·가입, 위치와 구·군 선택(중구), 코스 목록·상세, 오늘의 길 후보 3개, 프로필, 팀 모드 | 홈, 여행 지도·진행, 방문 확인, 완주·장부, 운영자 웹 |
 | DB (`dev/supabase/`) | 장소(중구 50곳 시드), 장소 적합도, 코스(C01), 프로필, 팀 후보 길 | 방문·도장·여행 테이블 |
-| 배포 | 서버 Railway, 웹 Vercel, `dev → main` 자동 승격 | - |
+| 배포 | 서버 Railway, 웹 Vercel (둘 다 `dev` 기준), `dev → main` 자동 승격(Pages) | - |
 
 - 열린 PR: 로그인 전 화면을 목업대로 바꾸는 #208 (민지).
 - 병합되지 않은 스토리보드 브랜치: `feat/storyboard-travel-flow`, `feat/storyboard-stop-gps-fail` (소형).
@@ -165,7 +165,7 @@ TREAGENT/
 
 - 장수 브랜치는 `dev`(개발 중인 모든 작업), `main`(최종: 시연·제출·배포), `presentation`(발표 자료만) 3개입니다 ([git-convention.md](git-convention.md)).
 - 새 작업은 파일을 고치기 전에 최신 `dev`에서 `<타입>/<영역>-<설명>` 브랜치를 만들고, 작업 하나마다 브랜치와 PR을 하나씩 씁니다. PR은 `dev`로 열고(발표 자료는 `presentation`), 팀원 1명 승인 뒤 사람이 병합합니다.
-- `dev → main`은 `.github/workflows/promote-dev-to-main.yml`이 매일 18:00(한국 시간)에 자동으로 올립니다. 이 경로에는 사람의 승인이 없고, 병합되면 Vercel·Railway가 바로 다시 배포됩니다. 멈출 때는 저장소 변수 `AUTO_PROMOTE`를 `false`로 둡니다.
+- `dev → main`은 `.github/workflows/promote-dev-to-main.yml`이 매일 18:00(한국 시간)에 자동으로 올립니다. 이 경로에는 사람의 승인이 없고, 병합되면 GitHub Pages가 다시 배포됩니다. Vercel·Railway는 `dev` 병합 때 배포됩니다. 멈출 때는 저장소 변수 `AUTO_PROMOTE`를 `false`로 둡니다.
 - 공통 규칙(`CLAUDE.md`, `README.md`)도 브랜치와 PR로 고칩니다.
 - 커밋과 푸시는 요청이 있을 때만 합니다. 커밋 제목은 `<타입>/<영역>: <내용>` 형식입니다.
 - 이슈는 자동으로 만들지 않습니다. 필요할 때 사람이 직접 만듭니다.

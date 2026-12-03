@@ -38,9 +38,10 @@
 | 서버 | `https://treagent-production.up.railway.app` | Railway | `dev/server/Dockerfile`로 빌드. Root Directory는 `dev/server` |
 | 웹 | `https://treagent-web.vercel.app` | Vercel | `dev/app`을 `npx expo export --platform web`으로 빌드, 출력은 `dist` |
 
-- 둘 다 `main`을 보고 자동으로 다시 배포됩니다.
-- `dev → main`은 `.github/workflows/promote-dev-to-main.yml`이 매일 18:00(한국 시간)에 자동으로 올립니다 (승인 없음). 규칙은 [git-convention.md](../git-convention.md)를 따릅니다.
-- 새 작업은 `dev`에 병합한 시점이 사실상 배포 전 마지막 확인입니다.
+- 둘 다 `dev`를 보고 자동으로 다시 배포됩니다 (Railway는 2026-12-03 설정 확인, Vercel은 같은 날 운영 브랜치를 `dev`로 변경).
+- Vercel은 `dev` 푸시만 배포합니다. 작업 브랜치와 `main`은 배포하지 않습니다 (`dev/app/vercel.json`의 `git.deploymentEnabled`, 무료 요금제 하루 배포 100건 한도 때문).
+- 새 작업은 `dev`에 병합하기 전이 운영 배포 전 마지막 확인입니다. 작업 브랜치에는 Vercel 미리보기가 없으므로 로컬(`npx expo start --web`)에서 확인합니다.
+- `dev → main` 자동 승격(매일 18:00, 승인 없음)은 GitHub Pages 배포에만 영향을 줍니다. 규칙은 [git-convention.md](../git-convention.md)를 따릅니다.
 - Vercel은 `main`, `dev` 푸시만 배포합니다. 작업 브랜치는 미리보기 배포를 만들지 않습니다 (`dev/app/vercel.json`의 `git.deploymentEnabled`). Vercel 무료 요금제의 하루 배포 한도(100건, https://vercel.com/docs/limits)를 작업 브랜치 미리보기가 다 써서, 2026-12-03에 `main` 병합(#485, #493)이 배포되지 않은 일이 있었습니다.
 - 운영 웹이 `main`과 다르면 Vercel 대시보드 → treagent-web → Deployments에서 `main` 최신 커밋 배포가 있는지 확인하고, 없으면 Redeploy로 다시 만듭니다.
 - 서버 확인: 브라우저에서 `https://treagent-production.up.railway.app/health` → `{"status":"ok"}`.
@@ -126,7 +127,7 @@ npx expo start -c
 | 앱에 "서버에 연결하지 못했어요" | `dev/app/.env`의 서버 주소가 Railway 주소인지, 저장 후 `npx expo start -c`로 다시 시작했는지 |
 | 웹에서만 서버 오류 | Railway `CORS_ORIGIN`에 웹 주소가 글자 그대로 있는지 (끝에 `/` 없음, 여러 개는 쉼표) |
 | 폰에서 Expo가 안 열림 | 같은 Wi-Fi인지, Windows 방화벽에서 Node.js 허용, 안 되면 `--tunnel` |
-| Vercel 웹에서 `/login`이 404 | `dev/app/vercel.json`이 `main`에 있는지 |
+| Vercel 웹에서 `/login`이 404 | `dev/app/vercel.json`이 `dev`에 있는지 |
 | Docker가 안 켜짐 | CPU 가상화(BIOS)와 WSL2. 안 되면 `npm start`로 대신 |
 | 3000 포트 충돌 | `docker ps`, `docker stop <이름>` |
 

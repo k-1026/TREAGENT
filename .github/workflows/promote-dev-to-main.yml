@@ -2,7 +2,7 @@ name: dev → main 자동 승격
 
 # dev에 쌓인 변경을 정해진 시간에 main으로 올립니다.
 # 순서: 점검 → PR 만들기 → Create a merge commit으로 병합 → main을 dev에 합치기 → Pages 다시 배포
-# 병합되면 main을 보는 Vercel(웹)과 Railway(서버)가 자동으로 다시 배포됩니다.
+# Vercel(웹)과 Railway(서버)는 dev를 보므로 이 병합으로는 GitHub Pages만 다시 배포됩니다.
 #
 # 멈추기: 저장소 Settings > Secrets and variables > Actions > Variables에서 AUTO_PROMOTE를 false로 둡니다.
 # 필요한 설정(저장소 관리자가 1회): Settings > Actions > General >

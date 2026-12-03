@@ -19,7 +19,7 @@
 - 앱: React Native + Expo SDK 58 (`dev/app/package.json` 기준). 지금 화면은 Expo Go와 웹으로 열립니다. 백그라운드 위치(H 단계)는 개발 빌드(development build)가 필요합니다.
 - 서버: Node.js + Express + JavaScript(ESM). 배포는 Railway(`dev/server/Dockerfile`, Root Directory `dev/server`)이고, 로컬에서 돌릴 때는 `npm start` 또는 `docker compose up --build`입니다 (2026-11-20 확인, 팀 확인 전).
 - 웹: Vercel(`dev/app`을 `npx expo export --platform web`으로 빌드, 출력 `dist`, `dev/app/vercel.json`). `EXPO_PUBLIC_*` 값은 빌드 때 번들에 들어가므로 바꾸면 다시 배포합니다 (2026-11-20 확인, 팀 확인 전).
-- 배포 반영: `main`에 병합되면 Railway와 Vercel이 자동으로 다시 배포합니다. `dev → main`은 `.github/workflows/promote-dev-to-main.yml`이 매일 18:00(한국 시간)에 올립니다.
+- 배포 반영: `dev`에 병합되면 Railway와 Vercel이 자동으로 다시 배포합니다 (2026-12-03 변경, 팀 확인 전). Vercel은 `dev` 푸시만 배포합니다 (`dev/app/vercel.json`). `dev → main` 자동 승격(매일 18:00)은 GitHub Pages만 다시 배포합니다.
 - DB: Supabase PostgreSQL. 팀원마다 자기 프로젝트(무료 플랜)를 쓰는 안과 팀 공유 프로젝트 안 중 하나는 `[결정 필요]` (`dev/supabase/README.md`는 공유 프로젝트 전제).
 - Docker: `dev/server/Dockerfile`, `docker-compose.yml`로 서버를 컨테이너로 실행합니다 (PR #179). Docker는 선택이고, 서버는 `npm start`로도 돌아가야 합니다. CPU 가상화가 안 되는 PC가 있을 수 있어서 Docker를 필수로 만들지 않습니다. 앱은 컨테이너화하지 않습니다.
 - 환경변수: 앱(`dev/app/.env`, Vercel)은 `EXPO_PUBLIC_*` 3개만 둡니다. 서버 비밀 값은 Railway Variables와 `dev/server/.env`에만 둡니다. `CORS_ORIGIN`은 웹 주소를 글자 그대로 적고, 여러 개는 쉼표로 나눕니다 (`*`는 지원하지 않음).
