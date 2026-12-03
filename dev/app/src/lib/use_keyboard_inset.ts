@@ -1,5 +1,6 @@
 // 키보드가 올라왔는지와, 웹에서 키보드에 가려진 높이를 알려 준다 (대화 화면 today·travel·chat에서 쓴다).
-//  - 앱(iOS·안드로이드): 화면을 올리는 일은 KeyboardAvoidingView(behavior 'padding')가 한다. 여기서는 열림 여부만 알린다.
+//  - iOS: 화면을 올리는 일은 KeyboardAvoidingView(behavior 'padding')가 한다. 여기서는 열림 여부만 알린다.
+//  - 안드로이드: 키보드 높이를 inset으로 돌려준다. 화면은 그만큼 아래 여백을 준다 (KeyboardAvoidingView behavior는 끈다).
 //    Expo 58 안드로이드는 화면을 맨 아래까지 그려서(edge-to-edge) 안드로이드가 스스로 화면을 줄여 주지 않는다.
 //  - 웹(휴대폰 브라우저): 키보드가 올라오면 실제로 보이는 화면(visualViewport)이 줄어든다. 줄어든 만큼을 inset으로 돌려주고,
 //    화면은 그만큼 아래 여백을 줘서 입력칸이 키보드 위에 오게 한다.
@@ -9,6 +10,7 @@ import { Keyboard, Platform } from 'react-native';
 export function useKeyboardInset(): { inset: number; open: boolean } {
   const [inset, setInset] = useState(0);
   const [nativeOpen, setNativeOpen] = useState(false);
+  const [nativeH, setNativeH] = useState(0); // 앱에서 키보드 높이 (안드로이드는 이만큼 화면 아래를 직접 비운다)
 
   useEffect(() => {
     if (Platform.OS === 'web') {
@@ -25,8 +27,14 @@ export function useKeyboardInset(): { inset: number; open: boolean } {
         vv.removeEventListener('scroll', update);
       };
     }
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setNativeOpen(true));
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setNativeOpen(false));
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      setNativeOpen(true);
+      setNativeH(e.endCoordinates.height);
+    });
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      setNativeOpen(false);
+      setNativeH(0);
+    });
     return () => {
       show.remove();
       hide.remove();
@@ -34,7 +42,8 @@ export function useKeyboardInset(): { inset: number; open: boolean } {
   }, []);
 
   // 웹은 주소창이 접히는 정도의 작은 변화(80 미만)는 키보드로 보지 않는다
-  return { inset, open: Platform.OS === 'web' ? inset >= 80 : nativeOpen };
+  // 안드로이드: KeyboardAvoidingView 대신 키보드 높이를 inset으로 돌려줘서 화면이 직접 그만큼 비운다 (edge-to-edge라 자동으로 줄지 않음)
+  return { inset: Platform.OS === 'android' ? nativeH : inset, open: Platform.OS === 'web' ? inset >= 80 : nativeOpen };
 }
 
 // ---- 개발용 가짜 키보드 (컴퓨터 미리보기에서는 진짜 키보드가 뜨지 않아서) ----

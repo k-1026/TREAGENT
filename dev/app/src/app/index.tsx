@@ -9,7 +9,7 @@
  *    · 탁자 위 장부: 장부(/ledger)
  *    · 게임 상자: 게임 모음(/games)
  *  - 위에 겹치는 것: 왼쪽 위 날씨·지역 배지(/weather), 오른쪽 위 ★ 메뉴, 하랑이 말풍선, 장부·게임 라벨, 아래 알림 띠
- *  - ★ 메뉴: 마이페이지 · 길찾기 · 장부 · 게임주머니 · 하랑이와 대화 · 주머니 · 오늘 페이지, 그 아래 '오늘 챙길 것'
+ *  - ★ 메뉴: 마이페이지 · 길찾기 · 장부 · 게임주머니 · 하랑이와 대화 · 오늘 페이지, 그 아래 '오늘 챙길 것'
  *  - [결정 필요] 길찾기가 갈 곳, 게임주머니 대상(/games로 둠), 하단 탭을 다른 화면에서도 뺄지
  *
  * 3D 방을 그리는 방식 (components/room_3d*.tsx, 장면은 room3d/scene_core.ts 하나)
@@ -245,7 +245,7 @@ export default function HomeScreen() {
   // ★ 메뉴
   const engine = useRoomEngine();
   const menu: StarMenuItem[] = [
-    { key: 'me', label: '마이페이지', icon: require('../../assets/tab_me.png'), onPress: () => router.push('/me') },
+    { key: 'me', label: '마이페이지', icon: require('../../assets/icon_settings_v1.png'), onPress: () => router.push('/me') },
     {
       key: 'way',
       label: '길찾기',
@@ -254,11 +254,12 @@ export default function HomeScreen() {
       disabled: !ready && !s.cta.go,
       onPress: findWay,
     },
-    { key: 'ledger', label: '장부', sub: '방 안 탁자 위 책을 눌러도 열려요', icon: require('../../assets/tab_book.png'), onPress: () => router.push('/ledger') },
-    { key: 'games', label: '게임주머니', sub: '방 안 게임 상자를 눌러도 열려요', icon: require('../../assets/icon_pouch.png'), onPress: () => router.push('/games') },
+    { key: 'ledger', label: '장부', sub: '방 안 탁자 위 책을 눌러도 열려요', icon: require('../../assets/ledger_closed_sprite_v1.png'), onPress: () => router.push('/ledger') },
+    { key: 'games', label: '게임주머니', sub: '방 안 게임 상자를 눌러도 열려요', icon: require('../../assets/icon_game_box_v1.png'), onPress: () => router.push('/games') },
     { key: 'chat', label: '하랑이와 대화', icon: require('../../assets/harangi_face_v2.webp'), onPress: () => router.push('/chat') },
-    { key: 'pouch', label: '주머니', icon: require('../../assets/icon_pouch.png'), onPress: () => router.push('/pouch') },
-    { key: 'today', label: '오늘 페이지', onPress: () => router.push('/today_page') },
+    // 2026-12-03 사용자 요청: '주머니' 칸은 메뉴에서 뺐다 (게임주머니와 아이콘이 같았음). /pouch 화면 자체는 그대로 있다
+    // 오늘 페이지 아이콘은 펼친 장부 그림 (첫 만남 안내에서 쓰는 그림을 다시 씀)
+    { key: 'today', label: '오늘 페이지', icon: require('../../assets/tutorial/item_ledger_open.webp'), onPress: () => router.push('/today_page') },
   ];
 
   return (

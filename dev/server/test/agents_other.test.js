@@ -422,6 +422,44 @@ test('card: 민감한 소재는 이미지 생성을 건너뛰고 고정 카드 �
   assert.equal(llms.image.calls.length, 0);
 });
 
+const TRIP = { courseTitle: '근대골목길', courseTheme: 'history', date: '2026-12-02', places: [{ name: '약령시' }, { name: '청라언덕' }] };
+
+test('card: 여행 카드는 Claude가 쓴 장면 묘사로 그림을 한 번 그린다 (보내는 값은 길 이름·테마·장소 이름)', async () => {
+  const llms = cardLlms({ prompt: createFakeLlm(['Harangi stands proudly at the end of an old alley at sunset, warm light, no text or signs.']) });
+  const { store, recorder } = rec();
+  const r = await createCardAgent({ llms, fixedCard: FIXED, recorder, limits: LIMITS })(TRIP);
+  assert.equal(r.source, 'generated');
+  assert.equal(r.card.caption, '근대골목길을 끝까지 걸었어요.');
+  assert.equal(llms.image.calls.length, 1);
+  assert.ok(llms.image.calls[0].input.user.startsWith('Harangi stands'));
+  assert.deepEqual(JSON.parse(llms.prompt.calls[0].input.user), { title: '근대골목길', theme: 'history', places: ['약령시', '청라언덕'] });
+  await settle();
+  assert.deepEqual(runs(store)[0].steps.map((s) => s.node), ['facts', 'prompt', 'image', 'assemble', 'save']);
+});
+
+test('card: 묘사가 글자·간판을 넣으라고 하거나 금칙어가 있으면 다시 쓰고, 계속 걸리면 고정 카드', async () => {
+  const bad = 'Harangi holding a big sign with the shop logo in the old alley at dusk.';
+  const llms = cardLlms({ prompt: createFakeLlm([bad, bad, bad, bad]) });
+  const r = await createCardAgent({ llms, fixedCard: FIXED, limits: LIMITS })(TRIP);
+  assert.equal(r.source, 'fixed');
+  assert.equal(llms.image.calls.length, 0);
+});
+
+test('card: 장면 묘사 검사 — 금지 문장("no text")은 통과, 글자 요청·금칙어·길이는 거른다', async () => {
+  const { checkScenePrompt } = await import('../src/agents/card/agent.js');
+  assert.equal(checkScenePrompt('Harangi walking past brick houses, soft light, without any text, letters or logos.').ok, true);
+  assert.equal(checkScenePrompt('Harangi next to a signboard with big letters in a cozy alley.').code, 'ASKS_TEXT');
+  assert.equal(checkScenePrompt('최고의 하랑이가 골목을 걷는 따뜻한 장면이에요 정말로요.').code, 'BANNED_WORD');
+  assert.equal(checkScenePrompt('short').code, 'BAD_LENGTH');
+});
+
+test('card: Claude 키가 없으면(prompt 없음) 여행 카드도 코드 틀로 그린다', async () => {
+  const llms = cardLlms();
+  const r = await createCardAgent({ llms, fixedCard: FIXED, limits: LIMITS })(TRIP);
+  assert.equal(r.source, 'generated');
+  assert.ok(llms.image.calls[0].input.user.includes('약령시') && llms.image.calls[0].input.user.includes('다 걷고'));
+});
+
 // ---------------- 장소 DB 갱신 ----------------
 
 const RESULTS = [{ title: '새 장소', url: 'https://example.go.kr/a', snippet: '대구 중구 새 장소 안내' }];

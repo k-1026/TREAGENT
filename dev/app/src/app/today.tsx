@@ -33,6 +33,7 @@ import { line } from '../lib/talk_lines';
 import { COLOR, pxBox } from '../lib/theme';
 import { useToday } from '../lib/today_context';
 import { useKeyboardInset } from '../lib/use_keyboard_inset';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PartyEvent, useChatParty } from '../lib/use_chat_party';
 import { currentTask, useThinking } from '../lib/use_thinking';
 import type { OnStep } from '../lib/agents_api';
@@ -65,6 +66,7 @@ export default function TodayScreen() {
   // 처음 대화: 팀에 들어가 있으면 이어서(방장은 대기실, 팀원은 기다리기), 아니면 테마부터
   // 키보드: 앱은 키보드 높이만큼 올리고, 웹은 가려진 높이만큼 아래 여백을 준다 (lib/use_keyboard_inset.ts)
   const kb = useKeyboardInset();
+  const insets = useSafeAreaInsets(); // 폰의 시스템 네비게이션 바 높이 (없는 폰은 0에 가깝다)
 
   const [first] = useState<{ step: Step; messages: TalkMessage[] }>(() => {
     if (placeOnly) {
@@ -565,7 +567,7 @@ export default function TodayScreen() {
   const nowText = doing ?? baseText;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream, paddingBottom: kb.open ? kb.inset : 0 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: COLOR.cream, paddingBottom: kb.open ? kb.inset : insets.bottom }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHead title={placeOnly ? '시작 위치' : '오늘의 길'} sub={placeOnly ? '하랑이에게 어디서 걸을지 알려 줘요' : '하랑이와 대화하며 골라요'} backLabel="‹ 뒤로" onBack={leave} />
       <NowLine stage={stage} text={nowText} working={busy || step === 'searching' || (loadingMore && step === 'routes')} />
       <View style={[CONTENT, { flex: 1 }]}>

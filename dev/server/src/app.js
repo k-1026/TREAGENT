@@ -45,6 +45,8 @@ import { createAgents } from './agents/index.js';
 import { prepareImage } from './agents/mission/prepare_image.js';
 import { createPoolFromEnv } from './agents/common/failover.js';
 import { createImageGenFromEnv } from './agents/card/image_gen.js';
+import { createHiggsfieldMcpGenFromEnv } from './agents/card/higgsfield_mcp_gen.js';
+import { createClaudePromptWriterFromEnv } from './agents/card/claude_prompt.js';
 import { createGeminiLlmsWithPool } from './agents/common/gemini.js';
 import { createMemoryGameStores, createPgGameStores } from './agents/stores/game_stores.js';
 import { createDailyLimit } from './agents/common/daily_limit.js';
@@ -133,7 +135,7 @@ export function createApp({
   // 미니 게임 순위표: DATABASE_URL이 있으면 game_plays 표에, 없으면 서버 메모리에 쓴다.
   const boardStore = useDb ? createPgBoardStore({ query }) : createMemoryBoardStore();
   const aiPool = createPoolFromEnv();
-  const agents = createAgents({ pool: aiPool, stores: gameStores, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createImageGenFromEnv() });
+  const agents = createAgents({ pool: aiPool, stores: gameStores, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createHiggsfieldMcpGenFromEnv() ?? createImageGenFromEnv(), promptWriter: createClaudePromptWriterFromEnv() });
   composeRoute ??= createComposeRoute({ llm: createLlmFromEnv(), cache: createRouteCache(), courseAgent: agents.course });
   // 하랑이 대사와 오늘의 길 브리핑: 키와 모델이 없으면 makeModel이 null이라 고정 문장만 쓴다.
   harangiLine ??= createHarangiLine({ makeModel: createHarangiFactoryFromEnv(), cache: createRouteCache() });

@@ -29,6 +29,7 @@ import { placeBackground } from '../../games/shared/place_backgrounds';
 import { ScoreBox } from '../../games/shared/score_bar';
 import { useGameKeys } from '../../games/shared/use_game_keys';
 import { SolitaireBoard, layoutBoard } from '../../games/solitaire/board';
+import { nearWinGame } from '../../games/solitaire/demo_win';
 import { AutoFly, type Flight } from '../../games/solitaire/auto_fly';
 import { SolitaireButtons, solitaireKeys } from '../../games/solitaire/controls';
 import { WIN_EFFECT_MS, WinEffect, type WinCard } from '../../games/solitaire/win_effect';
@@ -43,7 +44,7 @@ import { useNavSpace } from '../../games/shared/nav_space';
 import { GAME_TEXT } from '../../games/shared/game_text';
 
 const SOLITAIRE_TITLE = '혼자 카드놀이'; // [창작] 팀 결정 전
-const PAD = 12;
+const PAD = 6; // 카드를 조금이라도 크게 하려고 여백을 줄였다 (2026-12-02 사용자 요청)
 const WAVE = require('../../../assets/harangi_sticker_01_wave.png');
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
@@ -56,11 +57,15 @@ function timeText(sec: number) {
 
 export default function SolitaireScreen() {
   const nav = useNavSpace(); // 아래 네비게이션 바 자리 (games/shared/nav_space.ts)
-  const { place, name } = useLocalSearchParams<{ place?: string; name?: string }>();
+  const { place, name, demo } = useLocalSearchParams<{ place?: string; name?: string; demo?: string }>();
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
-  const { game, status, seconds, laughing, start, tap, drop, hint, autoFinish, canAuto, undo, togglePause, pause, chooseAgain, record } = useSolitaire();
+  const { game, status, seconds, laughing, start, tap, drop, hint, autoFinish, canAuto, undo, togglePause, pause, chooseAgain, record, loadDemo } = useSolitaire();
+  // 개발 중(__DEV__)에만 ?demo=win 으로 거의 다 모은 판에서 시작한다 (날아가기·완성 연출 확인용)
+  useEffect(() => {
+    if (__DEV__ && demo === 'win') loadDemo(nearWinGame());
+  }, [demo, loadDemo]);
   // 순위표: 시작할 때 서버 씨앗을 받고, 다 모으면 한 수 목록과 시간을 보낸다 (서버가 다시 계산, 모드마다 시간이 짧은 순).
   // 막혀도 되돌리기로 이어 할 수 있어서, 다 모았을 때만 보낸다
   const board = useBoardPlay('solitaire', place, status === 'won', record);

@@ -151,9 +151,19 @@ test('API: 이야기하기, 일기(도장 장부로 사실을 정함), 카드(�
     assert.equal(diary.status, 200);
     assert.equal(diary.body.source, 'llm');
     assert.equal((await s.stores.diary.list('user-1')).length, 1);
-    const card = await s.call('/card', { courseTheme: 'history', date: '2026-11-25', placeId: 'p1' });
+    // 여행 카드: 여행(tripRef) 하나에 한 장. 같은 여행이면 다시 그리지 않고 저장된 카드를 돌려준다
+    const body = { tripRef: 'trip-1', courseTitle: '근대골목길', courseTheme: 'history', date: '2026-11-25', placeIds: ['p1'] };
+    const [card, same] = await Promise.all([s.call('/card', body), s.call('/card', body)]); // 동시에 와도 한 장
+    assert.equal(card.status, 200);
     assert.equal(card.body.card.source, 'fixed');
-    assert.equal(card.body.card.stamp, true);
+    assert.equal(card.body.card.caption, '근대골목길을 끝까지 걸었어요.');
+    assert.equal(same.body.card.caption, card.body.card.caption);
+    assert.equal((await s.call('/card', body)).status, 200);
+    assert.equal((await s.stores.card.list('user-1')).length, 1);
+    await s.call('/card', { ...body, tripRef: 'trip-2' }); // 새 여행이면 새로 만든다
+    assert.equal((await s.stores.card.list('user-1')).length, 2);
+    assert.equal((await s.call('/card', { ...body, tripRef: 'bad ref!' })).status, 400);
+    assert.equal((await s.call('/card', { ...body, tripRef: 'trip-3', placeIds: ['zzz'] })).status, 422);
   } finally { s.close(); }
 });
 
