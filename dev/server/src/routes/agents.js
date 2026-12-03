@@ -167,17 +167,40 @@ export function createAgentsRouter({ agents, stores, placeLoader, orchestrator =
     res.json({ text: r.text, source: r.source, sources: r.sources ?? [] });
   });
 
-  // 카드: 미션 결과(도장)가 있는 장소마다 한 장. 한 번에 한 장소씩 부른다.
+  // 여행 카드: 여행(tripRef) 하나에 한 장. 완주할 때 앱이 부르고, 카드 화면이 같은 요청으로 결과를 받는다 (2026-12-02 사용자 결정).
+  //   이미 있으면 저장된 카드를 그대로 돌려준다 (새로 그리지 않는다). 그리는 중이면 그 작업이 끝나길 같이 기다린다.
+  //   tripRef는 앱이 여행을 시작할 때 만든 임시 번호다. 여행 표(trips)가 생기면 trips.id로 바꾼다 [결정 필요: B-2].
+  const making = new Map(); // `${userId}:${tripRef}` → Promise (서버 한 대 기준. 여러 대면 DB 고유 제약 agent_cards_trip_once가 막는다)
   router.post('/card', small, off('card'), async (req, res) => {
-    const { courseTheme, date, placeId, tripRef } = req.body ?? {};
-    if (typeof courseTheme !== 'string' || courseTheme.length > 20 || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || typeof placeId !== 'string' || !ID.test(placeId)) return bad(res);
-    const place = await findPlace(placeId);
-    if (!place) return res.status(404).json({ error: 'NO_PLACE' });
-    const stamp = (await stores.stamp.listStamps(req.userId)).find((s) => s.placeId === placeId);
-    const r = await agents.card({ courseTheme, date, result: { placeName: place.name, kind: stamp?.kind ?? 'photo', passed: Boolean(stamp), caution: place.caution } });
+    const { tripRef, courseTitle = '', courseTheme = '', date, placeIds } = req.body ?? {};
+    if (!isId(tripRef) || typeof courseTitle !== 'string' || courseTitle.length > 40 || typeof courseTheme !== 'string' || courseTheme.length > 20) return bad(res);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !(Array.isArray(placeIds) && placeIds.length >= 1 && placeIds.length <= 7 && placeIds.every(isId))) return bad(res);
+    const send = (c) => res.json({ card: { caption: c.caption, source: c.source, image: c.image ?? null } });
+
+    const have = await stores.card.findTrip(req.userId, tripRef);
+    if (have) return send(have);
+    const key = `${req.userId}:${tripRef}`;
+    if (!making.has(key)) {
+      const job = (async () => {
+        const loaded = await placeLoader();
+        const places = loaded.ok ? placeIds.map((id) => loaded.places.find((p) => p.id === id)).filter(Boolean) : [];
+        if (places.length === 0) return { ok: false, reason: 'NO_PLACE' };
+        const r = await agents.card({ courseTitle, courseTheme, date, places: places.map((p) => ({ name: p.name, caution: p.caution })) }, { actorKey: req.userId });
+        if (!r.ok) return r;
+        try {
+          await stores.card.save({ userKey: req.userId, tripRef, placeId: null, card: r.card });
+        } catch {
+          // 다른 서버가 같은 여행 카드를 먼저 저장했다 (고유 제약). 그 카드를 돌려준다.
+          const again = await stores.card.findTrip(req.userId, tripRef);
+          if (again) return { ok: true, card: again };
+        }
+        return r;
+      })().finally(() => making.delete(key));
+      making.set(key, job);
+    }
+    const r = await making.get(key);
     if (!r.ok) return res.status(422).json({ error: r.reason ?? 'CARD_FAILED' });
-    await stores.card.save({ userKey: req.userId, tripRef: typeof tripRef === 'string' ? tripRef.slice(0, 60) : null, placeId, card: r.card });
-    res.json({ card: { placeName: r.card.placeName, caption: r.card.caption, stamp: r.card.stamp, date: r.card.date, source: r.card.source, image: r.card.image ?? null } });
+    send(r.card);
   });
 
   return router;

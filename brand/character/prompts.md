@@ -344,6 +344,31 @@ Composition: the scene fills the entire frame edge to edge, no white margins. Ke
 
 - 후보 A·B 중 하나, 미션 종류별 동작 문구.
 - 민감한 소재 장소(식민지·전쟁 등)는 틀을 쓰지 않고 고정 카드 틀로 갑니다 (코드에서 걸러냄).
+- 2026-12-02부터 이 틀은 Claude 키가 없을 때만 씁니다. 여행 카드는 아래 "여행 카드 장면 묘사 지시문"을 씁니다.
+
+## 여행 카드 장면 묘사 지시문 (2026-12-02, Claude → Higgsfield MCP)
+
+- 쓰는 곳: `dev/server/src/agents/card/agent.js`의 `PROMPT_SYSTEM`. 완주했을 때 여행 하나에 한 번, Claude가 이 지시문과 {길 이름, 테마, 장소 이름들}을 받아 영어 장면 묘사 한 문단을 씁니다. 그 묘사 앞에 캐릭터 고정 문구(`image_gen.js`의 `CHARACTER_STYLE`)를 붙여 Higgsfield MCP(`higgsfield_mcp_gen.js`, 기본 모델 `nano_banana_pro`)로 그립니다.
+- 묘사는 코드가 검사합니다: 길이, 금칙어(유일·최초·최고), 그림에 글자·간판·로고를 넣으라는 말. 걸리면 한 번 더 쓰게 하고, 그래도 걸리면 고정 카드로 갑니다.
+- 창작 항목입니다. 아래 두 후보 중 팀이 정합니다. 지금 코드에는 후보 A가 들어 있습니다 `[결정 필요]`.
+
+### 후보 A (지금 코드)
+
+"You write one image-generation prompt for a travel card. The mascot is Harangi, a chibi red squirrel with an apple on its head. Describe only the scene: pose, mood, background. Use the given places only as atmosphere. Never put text, letters, signs, logos, real people or real shop names in the picture. Answer in English, one paragraph, under 80 words, prompt text only."
+
+한국어 참고: 장면(자세·분위기·배경)만 묘사합니다. 장소는 분위기로만 쓰고, 글자·간판·로고·실존 인물·실제 가게 이름은 넣지 않습니다.
+
+### 후보 B
+
+"You write one image-generation prompt for a travel card. The mascot is Harangi, a chibi red squirrel with an apple on its head, holding a small ledger book and looking back at the path it walked today. Keep the background a soft, simple silhouette of the given places' mood. Never put text, letters, signs, logos, real people or real shop names in the picture. Answer in English, one paragraph, under 80 words, prompt text only."
+
+한국어 참고: 하랑이가 장부를 들고 오늘 걸은 길을 돌아보는 장면으로 고정합니다. 배경은 장소 분위기를 단순한 실루엣으로만 둡니다.
+
+### 결정 필요
+
+- 후보 A·B 중 하나.
+- 하랑이 참고 그림 (Higgsfield에 올려 `HF_MCP_REF_MEDIA_IDS`로 쓰는 그림): 후보 1 `brand/images/characters/sprites/harangi_fullbody_pixel_transparent.png` (픽셀 전신 정면), 후보 2 `brand/images/characters/base/harangi_sheet.webp` (기본 시트). 두 파일 모두 있음 (2026-12-02 확인).
+- 그림이 실패할 때 쓸 고정 카드 그림 (`fixedCard`, 아직 연결 안 됨).
 
 ## P17 · 손수건 스프라이트 (2026-12-01, 생성 전 초안, 홍보영상 컨셉 2용)
 

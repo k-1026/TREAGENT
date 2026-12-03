@@ -32,8 +32,14 @@ export function createMemoryGameStores() {
     diary: { async save({ userKey, tripRef, text, source }) { diaries.push({ userId: userKey, tripRef, text, source }); return { id: diaries.length }; }, list: async (userId) => diaries.filter((d) => d.userId === userId) },
     card: {
       async save({ userKey, tripRef, placeId, card }) {
-        cards.push({ userId: userKey, tripRef, placeId, caption: card.caption, stamped: card.stamp, source: card.source });
+        // DB의 agent_cards_trip_once와 같은 규칙: 여행(trip_ref) 카드는 이용자마다 한 장
+        if (tripRef && !placeId && cards.some((c) => c.userId === userKey && c.tripRef === tripRef && !c.placeId)) throw Object.assign(new Error('TRIP_CARD_EXISTS'), { code: 'TRIP_CARD_EXISTS' });
+        cards.push({ userId: userKey, tripRef, placeId, caption: card.caption, stamped: card.stamp, source: card.source, image: card.image ?? null });
         return { id: cards.length };
+      },
+      async findTrip(userId, tripRef) {
+        const c = cards.find((x) => x.userId === userId && x.tripRef === tripRef && !x.placeId);
+        return c ? { caption: c.caption, source: c.source, image: c.image } : null;
       },
       list: async (userId) => cards.filter((c) => c.userId === userId),
     },
@@ -97,6 +103,11 @@ export function createPgGameStores({ query }) {
       async save({ userKey, tripRef, placeId, card }) {
         const rows = await query('insert into public.agent_cards (user_id, trip_ref, place_id, caption, stamped, image_mime, image_data, source) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id', [userKey, tripRef ?? null, placeId ?? null, card.caption, card.stamp === true, card.image?.mime ?? null, card.image?.base64 ?? null, card.source]);
         return { id: rows[0]?.id };
+      },
+      // 여행 카드 한 장 (완주 때 만든 것). 없으면 null
+      async findTrip(userId, tripRef) {
+        const r = (await query('select caption, image_mime as "imageMime", image_data as "imageData", source from public.agent_cards where user_id = $1 and trip_ref = $2 and place_id is null limit 1', [userId, tripRef]))[0];
+        return r ? { caption: r.caption, source: r.source, image: r.imageData ? { mime: r.imageMime, base64: r.imageData } : null } : null;
       },
       list: (userId) => query('select id, trip_ref as "tripRef", place_id as "placeId", caption, stamped, image_mime as "imageMime", image_data as "imageData", source, created_at as "createdAt" from public.agent_cards where user_id = $1 order by id desc limit 50', [userId]),
     },
