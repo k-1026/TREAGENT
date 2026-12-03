@@ -1,5 +1,5 @@
 /*
- * [star_menu.tsx] 홈 ★ 메뉴 — 3D 방 홈의 오른쪽 위 별 버튼과 펼친 메뉴
+ * [star_menu.tsx] 홈 메뉴 — 3D 방 홈의 오른쪽 위 능금도장 버튼과 펼친 메뉴
  *
  * 홈에서 하단 탭과 큰 버튼을 걷어낸 대신, 갈 수 있는 곳을 모두 여기 모은다.
  * 방 안 물건(문·장부·게임 상자)으로 갈 수 있는 곳도 함께 넣는다 (3D 물건을 못 찾아도 갈 수 있게).
@@ -9,6 +9,9 @@ import { ReactNode, useState } from 'react';
 import { Image, ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from './app_text';
 import { COLOR, pxBox } from '../lib/theme';
+
+// 메뉴 버튼 그림: 기존 도장 그림 (ledger·mission 등과 같은 파일)
+const STAMP = require('../../assets/stamp_nungeum.webp');
 
 export type StarMenuItem = {
   key: string;
@@ -33,7 +36,7 @@ export function StarMenu({ top, items, children }: { top: number; items: StarMen
         accessibilityLabel="메뉴 열기"
         style={({ pressed }) => [styles.star, { top }, pressed && styles.pressed]}
       >
-        <Text style={styles.starText}>★</Text>
+        <Image source={STAMP} style={styles.stampImg} resizeMode="contain" />
       </Pressable>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -73,9 +76,8 @@ export function StarMenu({ top, items, children }: { top: number; items: StarMen
 }
 
 const styles = StyleSheet.create({
+  // 메뉴 버튼 칸 자체가 능금도장 그림이다 (노란 네모 틀은 없앴다, 2026-12-03 사용자 요청)
   star: {
-    ...pxBox(COLOR.yellow),
-    borderWidth: 2.5,
     position: 'absolute',
     right: 12,
     width: 48,
@@ -84,7 +86,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 8,
   },
-  starText: { fontSize: 24, lineHeight: 28, color: COLOR.ink, fontWeight: '900' },
+  stampImg: { width: 48, height: 48 },
   pressed: { opacity: 0.85 },
   dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'flex-end', paddingHorizontal: 12 },
   sheet: { ...pxBox(COLOR.paper), borderWidth: 2.5, width: '100%', maxWidth: 360, maxHeight: '80%', padding: 14 },
