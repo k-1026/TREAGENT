@@ -65,13 +65,21 @@ export function buildTmapHtml(appKey: string, center: LatLng, zoom = 15): string
       '<path d="M11 2 L18 18 L11 14 L4 18 Z" fill="#ffffff" stroke="#5b2a22" stroke-width="2" stroke-linejoin="round"/></g></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
-  // 길 안내 화살표: 좌회전 ⬅, 우회전 ➡, 유턴 ↩ (TMAP 회전 코드)
+  // 길 안내 화살표(회전 지점): 그 지점에서 경로가 실제로 나아가는 방향(지도 위 방위)으로 돌려 그린다 (2026-12-03 사용자 요청).
+  // 예전에는 우회전이면 항상 오른쪽 화살표(동쪽)라, 위(북쪽)로 꺾는 길에도 오른쪽 화살표가 나왔다. TMAP 회전 코드는 회전 지점인지만 본다.
   var LEFT = [12, 16, 17, 212, 214, 215], RIGHT = [13, 18, 19, 213, 216, 217];
-  function turnIcon(turn) {
-    var g = LEFT.indexOf(turn) >= 0 ? '\u2B05' : RIGHT.indexOf(turn) >= 0 ? '\u27A1' : turn === 14 ? '\u21A9' : null;
-    if (!g) return null;
+  function isTurn(t) { return LEFT.indexOf(t) >= 0 || RIGHT.indexOf(t) >= 0 || t === 14; }
+  // 전체 경로에서 이 지점과 가장 가까운 점을 찾고, 그 점에서 8m 이상 앞의 점까지의 방위
+  function outBearing(full, p) {
+    if (full.length < 2) return null;
+    var k = 0, best = Infinity;
+    for (var i = 0; i < full.length; i++) { var d = dist(full[i], p); if (d < best) { best = d; k = i; } }
+    for (var j = k + 1; j < full.length; j++) if (dist(full[k], full[j]) >= 8) return bearing(full[k], full[j]);
+    return k > 0 ? bearing(full[k - 1], full[k]) : null;
+  }
+  function turnIcon(deg) {
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><circle cx="15" cy="15" r="13" fill="#fffaf1" stroke="#5b2a22" stroke-width="3"/>' +
-      '<text x="15" y="21" text-anchor="middle" font-size="17" font-weight="800" font-family="sans-serif" fill="#dc3b30">' + g + '</text></svg>';
+      '<g transform="rotate(' + deg + ' 15 15)"><path d="M15 6 L21 15 L17 15 L17 23 L13 23 L13 15 L9 15 Z" fill="#dc3b30"/></g></svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
@@ -145,13 +153,17 @@ export function buildTmapHtml(appKey: string, center: LatLng, zoom = 15): string
     var along = typeof s.along === 'number' ? s.along : 0;
     arrows.forEach(function (a) { a.m.setMap(a.d > along ? map : null); });
 
-    // 길 안내 화살표(회전 지점)
-    var steps = (s.steps || []).filter(function (x) { return turnIcon(x.turn); });
-    var sk = JSON.stringify(steps);
+    // 길 안내 화살표(회전 지점). 전체 경로가 바뀌면 방향도 다시 계산한다
+    var steps = (s.steps || []).filter(function (x) { return isTurn(x.turn); });
+    var sk = JSON.stringify(steps) + '|' + arrowKey;
     if (sk !== stepKey) {
       stepKey = sk;
       stepMarks.forEach(function (m) { m.setMap(null); });
-      stepMarks = steps.map(function (x) { return new Tmapv2.Marker({ position: toLL(x), map: map, icon: turnIcon(x.turn), iconSize: new Tmapv2.Size(30, 30) }); });
+      stepMarks = [];
+      steps.forEach(function (x) {
+        var deg = outBearing(full, x);
+        if (deg !== null) stepMarks.push(new Tmapv2.Marker({ position: toLL(x), map: map, icon: turnIcon(deg), iconSize: new Tmapv2.Size(30, 30) }));
+      });
     }
 
     // 내 위치: 걸어간 방향에 맞춰 하랑이 4방향 중 하나를 보여 준다.
