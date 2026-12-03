@@ -203,3 +203,95 @@ test('지휘자 모델: 한 짝이 시간 안에 답하지 않으면 다음 짝�
   assert.ok(Date.now() - t0 < 1000);
   assert.equal(pool.status()[0].lastCode, 'ATTEMPT_TIMEOUT');
 });
+
+// ---- 점검 루프 지적 (2026-12-04) ----
+test('주제 검색: 일반 웹 검색이 실패해도 이미 찾은 공식 결과는 돌려주고, 기억하지 않는다', async () => {
+  const sent = [];
+  const fetchImpl = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    if (!body.include_domains) throw Object.assign(new Error('timeout'), { name: 'AbortError' });
+    return { ok: true, json: async () => ({ results: [ENC] }) };
+  };
+  const search = createTopicWebSearch({ apiKey: 'k', fetchImpl });
+  const r = await search('이상화 시인');
+  assert.deepEqual(r.results.map((x) => x.url), [ENC.url]);
+  await search('이상화 시인');
+  assert.equal(sent.length, 4); // 일부 실패한 결과는 기억하지 않아 다시 찾는다
+});
+
+test('주제 검색: Tavily가 오류 응답을 주면 빈 결과를 기억하지 않는다', async () => {
+  let n = 0;
+  const fetchImpl = async () => (n++, { ok: false, json: async () => ({}) });
+  const search = createTopicWebSearch({ apiKey: 'k', fetchImpl });
+  assert.deepEqual((await search('삼성 창업')).results, []);
+  const before = n;
+  await search('삼성 창업');
+  assert.ok(n > before); // 실패는 기억하지 않는다
+});
+
+test('주제 검색: 너무 긴 검색어는 보내지 않고 기억하지도 않는다', async () => {
+  const t = fakeTavily({ official: [ENC] });
+  const search = createTopicWebSearch({ apiKey: 'k', fetchImpl: t.fetchImpl });
+  const r = await search('가'.repeat(5000));
+  assert.deepEqual(r.results, []);
+  assert.equal(t.sent.length, 0);
+});
+
+test('칩 명령: web_search 검색어 길이에 상한이 있다', async () => {
+  const asked = [];
+  const runners = { search: async ({ query }) => (asked.push(query), { ok: true, data: { query, found: 0, results: [] } }) };
+  const r = await createOrchestrator({ model: null, runners })(request({ text: undefined, command: { tool: 'web_search', args: { query: '가'.repeat(5000) } } }));
+  assert.equal(r.error, 'INVALID_COMMAND');
+  assert.deepEqual(asked, []);
+});
+
+test('지휘자: 길 짜기 부탁이나 인사·감사에는 도구가 없어도 웹 검색을 하지 않고 AI 답을 쓴다', async () => {
+  for (const text of ['오늘 걸을 만한 길 하나 짜줘', '고마워 하랑아 오늘 정말 즐거웠어']) {
+    const asked = [];
+    const runners = { search: async ({ query }) => (asked.push(query), { ok: true, data: { query, found: 0, results: [] } }) };
+    const r = await createOrchestrator({ model: fakeModel([says('어떤 길이 좋아요? 역사, 문화, 자연 중에 골라 주세요.')]), runners })(request({ text }));
+    assert.deepEqual(asked, [], text);
+    assert.equal(r.kind, 'answer');
+    assert.equal(r.reply, '어떤 길이 좋아요? 역사, 문화, 자연 중에 골라 주세요.');
+  }
+});
+
+test('지휘자: 이야기하기가 고정 문장(실패)을 돌려주면 kind도 fixed다', async () => {
+  const runners = { talk: async () => ({ ok: true, data: { reply: '앗, 지금은 제대로 대답을 못 했어요. 잠시 뒤에 다시 물어봐 주세요!', kind: 'fixed', sources: [] } }) };
+  const r = await createOrchestrator({ model: fakeModel([asks(call('talk', { question: '안녕' }))]), runners })(request({ text: '안녕' }));
+  assert.equal(r.kind, 'fixed');
+});
+
+const RP = [{ id: 'A1', name: '계산성당' }, { id: 'A2', name: '약전골목' }, { id: 'A3', name: '청라언덕' }];
+const chatSpy = () => {
+  const seen = [];
+  const chat = async (a) => (seen.push(a), { ok: true, reply: '답', kind: 'chat', sources: [] });
+  return { seen, runners: createRunners({ agents: { chat }, stores: createMemoryGameStores(), weatherService: null }) };
+};
+
+test('이야기하기 실행기: 미션 중에는 앱이 보낸 장소만 이름 찾기에 쓴다 (퀴즈 장소 근거가 새지 않게)', async () => {
+  const { seen, runners } = chatSpy();
+  const req = { context: { step: 'mission', placeIds: ['A2', 'A3'], ticketId: 't1' }, places: [RP[1], RP[2]], allPlaces: RP };
+  await runners.talk({ question: '계산성당 언제 지어졌어?' }, req);
+  assert.deepEqual(seen[0].allPlaces.map((p) => p.id), ['A2', 'A3']);
+  // 미션이 없으면 전체 장소에서 이름을 찾는다
+  await runners.talk({ question: '계산성당 언제 지어졌어?' }, { ...req, context: { step: 'travel', placeIds: ['A2', 'A3'] } });
+  assert.deepEqual(seen[1].allPlaces.map((p) => p.id), ['A1', 'A2', 'A3']);
+});
+
+test('이야기하기 실행기: 장소를 정하지 않았고 길에 장소가 여럿이면 "여기"를 첫 장소로 정하지 않는다', async () => {
+  const { findPlaces } = await import('../src/agents/chat/agent.js');
+  const { seen, runners } = chatSpy();
+  const req = { context: { step: 'travel', placeIds: ['A1', 'A2', 'A3'] }, places: RP, allPlaces: RP };
+  await runners.talk({ question: '여기 몇 시까지 해?' }, req);
+  assert.deepEqual(findPlaces('여기 몇 시까지 해?', seen[0].places, seen[0].allPlaces), []);
+  // 이름을 말하면 길 안 장소는 그대로 찾는다
+  assert.deepEqual(findPlaces('청라언덕 몇 시까지 해?', seen[0].places, seen[0].allPlaces).map((p) => p.id), ['A3']);
+  // 장소를 정해 부르면 그 장소
+  await runners.talk({ question: '여기 몇 시까지 해?', placeId: 'A3' }, req);
+  assert.deepEqual(findPlaces('여기 몇 시까지 해?', seen[1].places, seen[1].allPlaces).map((p) => p.id), ['A3']);
+  // 길에 장소가 하나면 그 장소
+  await runners.talk({ question: '여기 몇 시까지 해?' }, { ...req, places: [RP[1]] });
+  assert.deepEqual(findPlaces('여기 몇 시까지 해?', seen[2].places, seen[2].allPlaces).map((p) => p.id), ['A2']);
+});
