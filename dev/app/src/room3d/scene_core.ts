@@ -749,21 +749,103 @@ export function createRoomScene(host: SceneHost): RoomScene {
   const SPR_ASPECT = 562 / 640; // 그림 3장의 가로/세로 (같은 칸으로 잘라 맞춤)
   const sprTex: THREE.Texture[] = [];
   const sprMat = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+  // 입체감 (2026-12-03 사용자 요청: 그림은 그대로 두고 입체감만): 그림 윤곽에서 만든 굴곡(sprNrm)으로
+  // 방 빛을 받는 쪽만 살짝 밝게 한다. 어둡게 하는 곳은 없다 (그림 원래 색보다 어두워지지 않음).
+  const sprNrm: (THREE.Texture | null)[] = [];
+  const sprU = { nMap: { value: null as THREE.Texture | null }, uL: { value: new THREE.Vector3(0, 0, 1) }, uStr: { value: 0 }, uSpec: { value: 0 } };
+  sprMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, sprU);
+    sh.fragmentShader = 'uniform sampler2D nMap;\nuniform vec3 uL;\nuniform float uStr;\nuniform float uSpec;\n' + sh.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      vec3 hn = normalize(texture2D(nMap, vMapUv).xyz * 2.0 - 1.0);
+      float hl = dot(hn, uL) - uL.z;
+      // 어둡게 하는 쪽(빛 반대쪽·가장자리)은 쓰지 않는다: 몸에 그림자가 진 것처럼 보였다 (2026-12-03 사용자 요청).
+      // 빛 받는 쪽만 살짝 밝아지고, 나머지는 그림 원래 색 그대로다
+      diffuseColor.rgb *= 1.0 + uStr * max(hl, 0.0) * 0.9;
+      // 빛 받는 둥근 곳에 아주 약한 반짝임 (인형 겉면 느낌)
+      float hs = pow(max(dot(hn, normalize(uL + vec3(0.0, 0.0, 1.0))), 0.0), 18.0) * (1.0 - hn.z) * 4.0;
+      diffuseColor.rgb += uSpec * min(hs, 1.0);`,
+    );
+  };
+  // 그림의 불투명한 부분을 부드럽게 번지게 해서 높이로 쓰고(가장자리는 둥글게, 몸통은 볼록하게), 기울기를 굴곡으로 바꾼다
+  // 그림을 줄여 캔버스에 그리고 불투명도(0~1)를 꺼낸다. 캔버스가 없는 곳(GL 방식)에서는 null
+  function alphaOf(img: CanvasImageSource & { width: number; height: number }, div: number) {
+    if (typeof document === 'undefined') return null;
+    const W = Math.round(img.width / div);
+    const H = Math.round(img.height / div);
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, W, H);
+    const m = new Float32Array(W * H);
+    for (let i = 0; i < m.length; i++) m[i] = px.data[i * 4 + 3] / 255;
+    return { W, H, cv, ctx, px, m };
+  }
+  // 상자 흐림 3번 (가우스 흐림과 비슷)
+  function boxBlur(src: Float32Array, W: number, H: number, r: number) {
+    let a = Float32Array.from(src);
+    const b = new Float32Array(a.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (const [n, len, step, lineStep] of [[H, W, 1, W], [W, H, W, 1]] as const) {
+        for (let l = 0; l < n; l++) {
+          const o = l * lineStep;
+          let s = 0;
+          for (let k = -r; k <= r; k++) s += a[o + THREE.MathUtils.clamp(k, 0, len - 1) * step];
+          for (let k = 0; k < len; k++) {
+            b[o + k * step] = s / (2 * r + 1);
+            s += a[o + Math.min(len - 1, k + r + 1) * step] - a[o + Math.max(0, k - r) * step];
+          }
+        }
+        a = Float32Array.from(b);
+      }
+    }
+    return a;
+  }
+  function makeNormalTex(img: CanvasImageSource & { width: number; height: number }): THREE.Texture | null {
+    const A = alphaOf(img, 2);
+    if (!A) return null;
+    const { W, H, cv, ctx, px, m } = A;
+    const edge = boxBlur(m, W, H, 4);
+    const dome = boxBlur(m, W, H, 30);
+    const h = new Float32Array(m.length);
+    for (let i = 0; i < h.length; i++) h[i] = edge[i] * 0.5 + dome[i] * 0.5;
+    const K = 14;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        const dx = h[y * W + Math.min(W - 1, x + 1)] - h[y * W + Math.max(0, x - 1)];
+        const dy = h[Math.max(0, y - 1) * W + x] - h[Math.min(H - 1, y + 1) * W + x]; // 그림은 아래로 갈수록 y가 커서 뒤집는다
+        const nx = -dx * K;
+        const ny = -dy * K;
+        const len = Math.hypot(nx, ny, 1);
+        px.data[i * 4] = (nx / len) * 127.5 + 127.5;
+        px.data[i * 4 + 1] = (ny / len) * 127.5 + 127.5;
+        px.data[i * 4 + 2] = (1 / len) * 127.5 + 127.5;
+        px.data[i * 4 + 3] = 255;
+      }
+    }
+    ctx.putImageData(px, 0, 0);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.NoColorSpace;
+    return t;
+  }
+  const sprLight = new THREE.Vector3();
+  const sprQ = new THREE.Quaternion();
   const spr = new THREE.Group();
   // 판을 잘게 나눠 두고, 걸을 때 다리·꼬리 부분의 점을 옮겨서 걷는 모습을 만든다 (그림 한 장으로 다리를 움직임)
   const sprGeo = new THREE.PlaneGeometry(1, 1, 20, 32).translate(0, 0.5, 0);
   const sprBase = Float32Array.from(sprGeo.attributes.position.array as Float32Array);
+  const SPR_BULGE = 0.11; // 판을 휘는 정도 (판 높이 1 기준. 2026-12-03 사용자 요청 "전체적으로 3D 느낌"으로 0.07에서 키움)
   const sprMesh = new THREE.Mesh(sprGeo, sprMat);
   sprMesh.userData.tap = 'harangi';
   spr.add(sprMesh);
   spr.visible = false;
   harangi.add(spr);
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), new THREE.MeshBasicMaterial({ color: '#2a1a10', transparent: true, opacity: 0.22, depthWrite: false }));
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.012;
-  blob.scale.set(1, 0.7, 1);
-  blob.visible = false;
-  harangi.add(blob);
+  // 그림자는 쓰지 않는다 (2026-12-03 사용자 요청: 해 그림자·모양 그림자·발밑 그림자 모두 뺌)
   let spriteMode = false;
   let sprView = -1;
   let sprAmp = 0; // 걷기 움직임 세기 (멈추면 0으로 부드럽게 줄어든다)
@@ -822,6 +904,8 @@ export function createRoomScene(host: SceneHost): RoomScene {
       if (wt > 0) dx += tailSw * wt;
       arr[i] = x0 + dx;
       arr[i + 1] = y0 + dy;
+      // 두께: 몸 가운데가 카메라 쪽으로 아주 조금 나오게 판을 둥글게 휜다 (정면에서 보이는 그림은 그대로)
+      arr[i + 2] = SPR_BULGE * Math.sin(Math.PI * THREE.MathUtils.clamp(u, 0, 1)) * Math.sin(Math.PI * THREE.MathUtils.clamp(v, 0, 1));
     }
     pa.needsUpdate = true;
   }
@@ -939,13 +1023,18 @@ float fnoise(vec3 p) {
           t.colorSpace = THREE.SRGBColorSpace;
           t.anisotropy = 4;
           sprTex[i] = t;
+          try {
+            sprNrm[i] = makeNormalTex(t.image as HTMLImageElement);
+          } catch {
+            sprNrm[i] = null; // 굴곡을 못 만들면 전처럼 평평하게 보인다
+          }
           if (++loaded < 3 || failed || disposed) return;
           spriteMode = true;
-          for (const c of harangi.children) c.visible = c === spr || c === blob;
+          for (const c of harangi.children) c.visible = c === spr;
           sprMat.map = sprTex[0];
+          sprU.nMap.value = sprNrm[0] ?? null;
           sprView = 0;
           sprMat.needsUpdate = true;
-          blob.visible = true;
           headTop = SPR_H;
           baseScale = 1;
           harangi.scale.setScalar(1);
@@ -1661,10 +1750,13 @@ float fnoise(vec3 p) {
         sprView = view;
         sprMat.map = sprTex[view];
         sprMat.needsUpdate = true;
+        sprU.nMap.value = sprNrm[view] ?? null;
       }
       const flip = view === 1 && Math.sin(a) > 0 ? -1 : 1; // 오른쪽을 볼 때는 옆모습을 뒤집는다
       spr.rotation.order = 'YXZ';
-      spr.rotation.y = cam.az - yaw; // 부모(하랑이)의 돌림을 지워서 그림이 늘 카메라를 본다
+      // 부모(하랑이)의 돌림을 지워서 그림이 늘 카메라를 본다.
+      // 걷는 쪽으로 몸을 트는 동작은 뺐다: 둥글게 휜 판을 틀면 몸이 옆으로 휘어 보였다 (2026-12-03 사용자 지적)
+      spr.rotation.y = cam.az - yaw;
       // 위에서 내려다보는 카메라 쪽으로 그림을 조금 눕혀서, 납작하게 눌려 보이지 않게 한다 (발끝이 축)
       spr.rotation.x = -(Math.PI / 2 - cam.polar) * 0.75;
       sprTurn = Math.min(1, sprTurn + dt / 0.16);
@@ -1676,8 +1768,22 @@ float fnoise(vec3 p) {
       const breath = 1 + Math.sin(now / 700) * 0.01 * (1 - sprAmp);
       const turn = 0.45 + 0.55 * Math.sin((sprTurn * Math.PI) / 2);
       sprMesh.scale.set(SPR_H * SPR_ASPECT * flip * turn, SPR_H * breath, 1);
-      sprMesh.rotation.z = sprAmp * Math.sin(sprPhase) * (view === 1 ? 0.012 : 0.022) + (1 - sprAmp) * Math.sin(now / 1600) * 0.01;
+      // 몸은 늘 똑바로: 걸을 때 좌우로 기울이던 동작도 옆으로 휘어 보여서 뺐다 (2026-12-03 사용자 지적). 다리·팔·꼬리만 움직인다
+      sprMesh.rotation.z = 0;
       sprMat.color.setScalar(Math.min(1, 0.4 + hemi.intensity * 0.55)); // 날씨(밤·비)에 따라 조금 어둡게
+      // 빛 방향(해 + 위에서 오는 하늘빛)을 그림 판 기준으로 바꿔 넘긴다. 해가 약한 날(밤·비)은 입체감도 약하게
+      if (sprU.nMap.value) {
+        sprMesh.updateWorldMatrix(true, false);
+        sprMesh.getWorldQuaternion(sprQ).invert();
+        sprLight.copy(sun.position).normalize().multiplyScalar(sun.intensity);
+        sprLight.y += hemi.intensity * 0.8;
+        sprLight.applyQuaternion(sprQ).normalize();
+        if (flip < 0) sprLight.x = -sprLight.x;
+        sprU.uL.value.copy(sprLight);
+        // 입체감 세기: 앞·옆·뒤 모두 같게 (2026-12-03 사용자 요청으로 앞 → 뒤 → 옆 차례로 세게 올림)
+        sprU.uStr.value = THREE.MathUtils.clamp(0.3 + sun.intensity * 0.15, 0.3, 0.6) * 2.5;
+        sprU.uSpec.value = 0.18 * THREE.MathUtils.clamp(sun.intensity / 1.9, 0, 1);
+      } else sprU.uStr.value = 0;
     }
 
     // 비·눈·구름·번개
