@@ -42,6 +42,8 @@
 - `dev → main`은 `.github/workflows/promote-dev-to-main.yml`이 매일 18:00(한국 시간)에 자동으로 올립니다 (승인 없음). 규칙은 [git-convention.md](../git-convention.md)를 따릅니다.
 - 새 작업은 `dev`에 병합한 시점이 사실상 배포 전 마지막 확인입니다.
 - Vercel은 `main`, `dev` 푸시만 배포합니다. 작업 브랜치는 미리보기 배포를 만들지 않습니다 (`dev/app/vercel.json`의 `git.deploymentEnabled`). Vercel 무료 요금제의 하루 배포 한도(100건, https://vercel.com/docs/limits)를 작업 브랜치 미리보기가 다 써서, 2026-12-03에 `main` 병합(#485, #493)이 배포되지 않은 일이 있었습니다.
+- `main`·`dev`에 들어온 커밋이 `dev/app/`을 바꾸지 않았으면 Vercel은 빌드를 건너뜁니다 (`dev/app/vercel.json`의 `ignoreCommand`). 문서·서버·발표만 바뀐 병합으로 배포 한도를 쓰지 않기 위해서입니다. 건너뛴 기록도 하루 100건에 들어가는지는 `[확인 필요]`.
+- Railway 서비스는 2026-12-03 확인 때 `dev`를 보고 있어서 같은 날 `main`으로 되돌렸습니다. 브랜치는 Railway 대시보드 → 서비스 → Settings → Source에서 확인합니다.
 - 운영 웹이 `main`과 다르면 Vercel 대시보드 → treagent-web → Deployments에서 `main` 최신 커밋 배포가 있는지 확인하고, 없으면 Redeploy로 다시 만듭니다.
 - 서버 확인: 브라우저에서 `https://treagent-production.up.railway.app/health` → `{"status":"ok"}`.
 
