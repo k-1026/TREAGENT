@@ -4,7 +4,9 @@
  * 모양: 높이 100 (상태 막대 40 + 제목 줄 60), 주황 바탕, 아래 잉크색 3px 선.
  *       제목은 가운데(18px), 작은 설명은 제목 아래 가운데, 뒤로 버튼은 왼쪽.
  * 오른쪽 버튼(rightLabel, onRight)은 필요할 때만 넣는다 (예: 하랑이와 대화하기의 ⌂ 홈).
+ * 글자·그림 버튼이 아닌 부품을 오른쪽에 둘 때는 right로 넘긴다 (예: 게임 소리 버튼, 2026-12-03).
  */
+import type { ReactNode } from 'react';
 import { Image, ImageSourcePropType, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './app_text';
 import { COLOR } from '../lib/theme';
@@ -18,6 +20,7 @@ export function ScreenHead({
   rightLabel,
   rightIcon,
   onRight,
+  right,
 }: {
   title: string;
   sub?: string;
@@ -26,6 +29,7 @@ export function ScreenHead({
   rightLabel?: string;
   rightIcon?: ImageSourcePropType; // 글자 대신 그림 (하단 탭 아이콘과 같은 그림을 쓴다)
   onRight?: () => void;
+  right?: ReactNode; // 오른쪽에 그대로 넣을 부품 (rightLabel·rightIcon 대신)
 }) {
   return (
     <View style={styles.head}>
@@ -54,6 +58,7 @@ export function ScreenHead({
             )}
           </Pressable>
         ) : null}
+        {right ? <View style={styles.rightSlot}>{right}</View> : null}
       </View>
     </View>
   );
@@ -86,6 +91,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLOR.ink,
   },
+  rightSlot: { position: 'absolute', top: 50, right: 12 },
   navText: { color: COLOR.ink, fontSize: 14, fontWeight: '800' },
   // 하단 탭 홈 아이콘과 같은 비율 (22×20)을 머리글에 맞게 줄인 크기
   navIcon: { width: 18, height: 16 },

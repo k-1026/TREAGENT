@@ -30,6 +30,7 @@ import { SwipeArea, TetrisButtons, tetrisKeys } from '../../games/tetris/control
 import { COLS, ROWS, viewGrid } from '../../games/tetris/engine';
 import { useTetris } from '../../games/tetris/use_tetris';
 import { useBoardPlay } from '../../games/shared/use_board_play';
+import { SoundButton, useGameBgm } from '../../games/shared/game_sound';
 import { localSeed } from '../../games/shared/seeded_rand';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
@@ -58,6 +59,7 @@ export default function TetrisScreen() {
   const { game, status, laughing, controls, start, togglePause, pause, record } = useTetris(demoOn);
   // 순위표: 시작할 때 서버 씨앗을 받고, 끝나면 한 수 목록을 보낸다 (점수는 서버가 다시 계산). 미리보기 판은 기록하지 않는다
   const board = useBoardPlay('tetris', place, status === 'over', record);
+  useGameBgm('tetris', status === 'playing'); // 노는 동안만 배경음악 (shared/game_sound.tsx)
   const { begin: beginBoard, busy } = board;
   const begin = useCallback(async () => {
     if (busy) return;
@@ -131,7 +133,7 @@ export default function TetrisScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title="하랑이 테트리스" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead right={<SoundButton />} title="하랑이 테트리스" sub={placeName} backLabel="‹ 뒤로" onBack={goBack} />
       <ImageBackground source={bg} style={[styles.bg, { backgroundColor: placeBg ? COLOR.ink : COLOR.cream2 }]} resizeMode="cover">
         {body}
       </ImageBackground>
