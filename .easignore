@@ -1,0 +1,34 @@
+# EAS 빌드(eas build)에 올릴 파일을 정합니다. 이 파일이 있으면 EAS는 .gitignore를 읽지 않습니다.
+# 앱 빌드에는 dev/app만 필요하므로 나머지 폴더(brand, presentation, dev/server 등)는 올리지 않습니다.
+# 비밀 값(.env, 서버 인증 파일)이 함께 올라가지 않게 하는 역할도 합니다.
+
+# 1) 저장소 루트는 모두 빼고 dev/app만 남깁니다
+/*
+!/dev
+/dev/*
+!/dev/app
+
+# 2) dev/app 안에서 빌드에 필요 없는 것 (dev/app/.gitignore와 같은 기준)
+/dev/app/node_modules
+/dev/app/.expo
+/dev/app/dist
+/dev/app/web-build
+/dev/app/expo-env.d.ts
+/dev/app/ios
+/dev/app/android
+/dev/app/.kotlin
+/dev/app/*.tsbuildinfo
+/dev/app/map_preview.html
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.DS_Store
+
+# 3) 비밀 값: 앱 값은 EAS 환경 변수(preview/production)로 넣습니다
+/dev/app/.env
+/dev/app/.env.*
+!/dev/app/.env.example
