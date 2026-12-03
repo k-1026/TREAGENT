@@ -28,11 +28,15 @@ export function normalizeItinerary(it) {
   const path = [];
   const legs = [];
   const steps = [];
+  // 연속으로 같은 점은 한 번만 넣는다. 반환: pts의 각 점이 들어간(또는 합쳐진) path 위치 목록.
   const push = (pts) => {
+    const at = [];
     for (const p of pts) {
       const last = path[path.length - 1];
       if (!last || last.lat !== p.lat || last.lng !== p.lng) path.push(p);
+      at.push(path.length - 1);
     }
+    return at;
   };
   for (const leg of it.legs ?? []) {
     const mode = leg.mode ?? 'WALK';
@@ -52,7 +56,7 @@ export function normalizeItinerary(it) {
       if (leg.start && Number.isFinite(leg.start.lat)) pts.push({ lat: leg.start.lat, lng: leg.start.lon });
       if (leg.end && Number.isFinite(leg.end.lat)) pts.push({ lat: leg.end.lat, lng: leg.end.lon });
     }
-    push(pts);
+    const at = push(pts);
     const stations = leg.passStopList?.stations ?? [];
     const route = leg.route ? String(leg.route).replace(/^[^:]*:/, '') : null; // "급행:급행2" → "급행2"
     legs.push({
@@ -64,13 +68,13 @@ export function normalizeItinerary(it) {
       to: leg.end?.name ?? null,
       stops: mode === 'WALK' ? null : Math.max(0, stations.length - 1),
     });
-    // 걷기 안내 지점의 pathIndex를 path 안의 위치로 맞춘다 (같은 leg 안에서의 순서)
-    for (const s of steps) if (s._off !== undefined) { s.pathIndex = Math.min(path.length - 1, Math.max(0, before + s._off)); delete s._off; }
+    // 걷기 안내 지점의 pathIndex를 path 안의 위치로 맞춘다. 중복 점을 뺀 뒤의 실제 위치(at)를 쓴다.
+    for (const s of steps) if (s._off !== undefined) { s.pathIndex = Math.min(path.length - 1, Math.max(0, at[s._off] ?? before)); delete s._off; }
     if (mode !== 'WALK') {
       const p0 = pts[0];
       const p1 = pts[pts.length - 1];
       const label = `${MODE_TEXT[mode] ?? '대중교통'}${route ? ` ${route}` : ''}`;
-      if (p0) steps.push({ lat: p0.lat, lng: p0.lng, pathIndex: Math.min(path.length - 1, before), text: `${leg.start?.name ?? '정류장'}에서 ${label} 탑승 (${legs[legs.length - 1].stops}개 정거장)`, turn: null, type: 'BOARD' });
+      if (p0) steps.push({ lat: p0.lat, lng: p0.lng, pathIndex: Math.min(path.length - 1, at[0] ?? before), text: `${leg.start?.name ?? '정류장'}에서 ${label} 탑승 (${legs[legs.length - 1].stops}개 정거장)`, turn: null, type: 'BOARD' });
       if (p1) steps.push({ lat: p1.lat, lng: p1.lng, pathIndex: Math.max(0, path.length - 1), text: `${leg.end?.name ?? '정류장'}에서 하차`, turn: null, type: 'ALIGHT' });
     }
   }
