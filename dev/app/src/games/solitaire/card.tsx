@@ -10,11 +10,11 @@
  *  - 기존 카드 게임의 왕·여왕 그림과 초록 판은 따라 하지 않는다. 색은 앱 색(COLOR)을 쓴다.
  */
 import { memo } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/app_text';
 import { COLOR } from '../../lib/theme';
 import { HaraFace } from '../shared/hara_face';
-import { Card, cardName, isRed, RANK_LABEL, SUIT_MARK } from './engine';
+import { Card, cardName, isRed, RANK_LABEL, Suit } from './engine';
 
 const FACE_ART = {
   11: require('../../../assets/harangi_walk_side_01.png'),
@@ -23,6 +23,14 @@ const FACE_ART = {
 } as const;
 
 const SUIT_BLACK = '#2b1a16';
+
+// 무늬는 글자(♠♥♦♣)가 아니라 그림으로 그린다. 폰에서 글자가 이모지로 바뀌어 커지기 때문 (2026-12-03 사용자 확인)
+const SUIT_IMG: Record<Suit, ImageSourcePropType> = {
+  S: require('../../../assets/games/solitaire/suit_s_v1.png'),
+  H: require('../../../assets/games/solitaire/suit_h_v1.png'),
+  D: require('../../../assets/games/solitaire/suit_d_v1.png'),
+  C: require('../../../assets/games/solitaire/suit_c_v1.png'),
+};
 
 export const CardView = memo(function CardView({
   card,
@@ -71,19 +79,19 @@ export const CardView = memo(function CardView({
         </View>
       ) : card.up ? (
         <View style={[styles.face, hinted && styles.hinted, selected && styles.selected]}>
-          <Text maxFontSizeMultiplier={1} selectable={false} style={[styles.corner, { fontSize: corner, lineHeight: corner + 1, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }]} numberOfLines={1}>
-            {RANK_LABEL[card.rank]}
-            {SUIT_MARK[card.suit]}
-          </Text>
+          <View style={styles.cornerRow}>
+            <Text maxFontSizeMultiplier={1} selectable={false} style={[styles.corner, { fontSize: corner, lineHeight: corner + 1, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }]} numberOfLines={1}>
+              {RANK_LABEL[card.rank]}
+            </Text>
+            <Image source={SUIT_IMG[card.suit]} style={{ width: corner * 0.85, height: corner * 0.85 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          </View>
           {!compact && (
             <View style={styles.center} pointerEvents="none">
               {card.rank >= 11 ? (
                 // 그림은 숫자 아래쪽(위에서 약 0.4h 아래)에 둔다
                 <Image source={FACE_ART[card.rank as 11 | 12 | 13]} style={{ width: w * 0.8, height: h * 0.56, marginTop: h * 0.36 }} resizeMode="contain" />
               ) : (
-                <Text maxFontSizeMultiplier={1} selectable={false} style={{ fontSize: Math.round(w * 0.5), lineHeight: Math.round(w * 0.6), marginTop: h * 0.42, color: isRed(card.suit) ? COLOR.red : SUIT_BLACK }}>
-                  {SUIT_MARK[card.suit]}
-                </Text>
+                <Image source={SUIT_IMG[card.suit]} style={{ width: w * 0.5, height: w * 0.5, marginTop: h * 0.42 }} resizeMode="contain" accessibilityIgnoresInvertColors />
               )}
             </View>
           )}
@@ -115,6 +123,7 @@ const styles = StyleSheet.create({
     paddingTop: 1,
     overflow: 'hidden',
   },
+  cornerRow: { flexDirection: 'row', alignItems: 'center', gap: 1 },
   corner: { fontWeight: '800' },
   // zIndex 0: RN 웹 Image는 그림을 zIndex -1로 깔아서, 이 상자가 쌓임 맥락을 만들지 않으면 종이색 바탕 뒤로 가 안 보인다
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 0 },

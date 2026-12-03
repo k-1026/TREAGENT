@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useReducer } from 'react';
 import { usePlayClock } from '../shared/play_clock';
 import { toArrays } from '../shared/play_record';
-import { Mode, Sel } from './engine';
+import { Game, Mode, Sel } from './engine';
 import { canAutoFinish, isStuck, isWon } from './modes';
 import { SOLITAIRE_EMPTY, solitaireReducer } from './play';
 
@@ -59,6 +59,7 @@ export function useSolitaire() {
   const togglePause = useCallback(() => dispatch({ type: 'togglePause' }), []);
   const pause = useCallback(() => dispatch({ type: 'pause' }), []);
   const chooseAgain = useCallback(() => dispatch({ type: 'choose' }), []);
+  const loadDemo = useCallback((game: Game) => dispatch({ type: 'load', game }), []);
 
   return {
     game,
@@ -76,6 +77,7 @@ export function useSolitaire() {
     pause,
     chooseAgain,
     record,
+    loadDemo,
   };
 }
 
