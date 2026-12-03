@@ -17,6 +17,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '../components/app_text';
 import { COLOR, pxBox } from '../lib/theme';
 
@@ -57,6 +58,8 @@ export default function CutsceneScreen() {
   const [done, setDone] = useState(false);
   // 화면을 열 때 한 번만 고른다 (다시 그려질 때마다 바뀌지 않게)
   const [replayLine] = useState(() => REPLAY_LINES[Math.floor(Math.random() * REPLAY_LINES.length)]);
+  // 폰 네비게이션 바 높이: 어두운 배경은 바닥까지 두고, 대사창과 점만 그만큼 올린다 (2026-12-04)
+  const insets = useSafeAreaInsets();
 
   const next = () => {
     if (idx < cut.lines.length - 1) setIdx(idx + 1);
@@ -82,12 +85,12 @@ export default function CutsceneScreen() {
           </Pressable>
 
           <View style={styles.bottom}>
-            <Pressable onPress={next} style={styles.talk} accessibilityLabel="탭하여 넘기기">
+            <Pressable onPress={next} style={[styles.talk, { marginBottom: 46 + insets.bottom }]} accessibilityLabel="탭하여 넘기기">
               <Text style={styles.who}>하랑이 [창작 후보 · 승인 대기]</Text>
               <Text style={styles.line}>{cut.lines[idx]}</Text>
               <Text style={styles.more}>{idx < cut.lines.length - 1 ? '탭하여 넘기기 ▸' : '탭하여 끝내기 ▸'}</Text>
             </Pressable>
-            <View style={styles.dots}>
+            <View style={[styles.dots, { bottom: 20 + insets.bottom }]}>
               {cut.lines.map((_, i) => (
                 <View key={i} style={[styles.dot, i === idx && { backgroundColor: COLOR.red }]} />
               ))}

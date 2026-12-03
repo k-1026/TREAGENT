@@ -21,6 +21,7 @@ const at = (p) => join(APP, p);
 const ASSETS = {
   model: ['assets/models/harangi_model_v3.glb', 'model/gltf-binary'],
   mesh: ['assets/models/harangi_mesh_v1.glb', 'model/gltf-binary'],
+  splat: ['assets/models/harangi_splat_v2.ply', 'application/octet-stream'],
   hr_front: ['assets/harangi_room_front_v1.webp', 'image/webp'],
   hr_side: ['assets/harangi_room_side_v1.webp', 'image/webp'],
   hr_back: ['assets/harangi_room_back_v1.webp', 'image/webp'],
