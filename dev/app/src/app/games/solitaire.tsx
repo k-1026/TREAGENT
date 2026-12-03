@@ -44,7 +44,7 @@ import { useNavSpace } from '../../games/shared/nav_space';
 import { GAME_TEXT } from '../../games/shared/game_text';
 
 const SOLITAIRE_TITLE = '혼자 카드놀이'; // [창작] 팀 결정 전
-const PAD = 12;
+const PAD = 6; // 카드를 조금이라도 크게 하려고 여백을 줄였다 (2026-12-02 사용자 요청)
 const WAVE = require('../../../assets/harangi_sticker_01_wave.png');
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
