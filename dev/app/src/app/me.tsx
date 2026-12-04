@@ -12,8 +12,8 @@
  * 문구는 목업의 [임시 문구]를 그대로 쓴다.
  */
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '../components/app_text';
 import { BottomTab } from '../components/bottom_tab';
 import { Chip } from '../components/chip';
@@ -31,27 +31,8 @@ import { supabase } from '../lib/supabase';
 import { COLOR, pxBox } from '../lib/theme';
 import { FONT_STEPS, useFontScale } from '../lib/font_scale';
 
-// 웹에서만 쓰는 스크롤바 모양. 이 화면의 스크롤 영역(testID "me-scroll")에만 적용한다.
-// 색은 lib/theme.ts의 COLOR와 같다 (beam 막대, cream 테두리). 누르거나 올려도 색은 바뀌지 않는다.
-// 크롬·사파리는 ::-webkit-scrollbar, 파이어폭스는 scrollbar-color를 쓴다.
-const ME_SCROLL_CSS = `
-[data-testid="me-scroll"]::-webkit-scrollbar { width: 10px; }
-[data-testid="me-scroll"]::-webkit-scrollbar-track { background: transparent; margin: 6px 0; }
-[data-testid="me-scroll"]::-webkit-scrollbar-thumb { background: #a85a24; border-radius: 6px; border: 2px solid #fbefdc; }
-@supports (-moz-appearance: none) {
-  [data-testid="me-scroll"] { scrollbar-width: thin; scrollbar-color: #a85a24 transparent; }
-}
-`;
-
 export default function MeScreen() {
   const { step: fontStep, setStep: setFontStep } = useFontScale();
-  useEffect(() => {
-    if (Platform.OS !== 'web' || document.getElementById('me-scroll-style')) return;
-    const style = document.createElement('style');
-    style.id = 'me-scroll-style';
-    style.textContent = ME_SCROLL_CSS;
-    document.head.appendChild(style);
-  }, []);
 
   const { profile, save, check } = useProfile();
   const { place } = usePlace();
