@@ -517,7 +517,7 @@ const styles = StyleSheet.create({
   pickBtn: { paddingVertical: 6, paddingHorizontal: 12, ...pxBox(COLOR.cream), borderWidth: 2.5, boxShadow: 'none' },
   bottomBtn: { position: 'absolute', left: 12, zIndex: 7, paddingVertical: 10, paddingHorizontal: 14 },
 
-  bubble: { ...pxBox(COLOR.paper), borderWidth: 2.5, boxShadow: 'none', position: 'absolute', zIndex: 4, paddingVertical: 6, paddingHorizontal: 8 },
+  bubble: { ...pxBox(COLOR.paper), borderWidth: 2.5, boxShadow: 'none', position: 'absolute', zIndex: 8, paddingVertical: 6, paddingHorizontal: 8 }, // 메뉴 글자(zIndex 5)보다 위에 떠야 가리지 않는다
   bubbleText: { fontSize: 13, lineHeight: 18, color: COLOR.ink },
   tail: { position: 'absolute', top: '100%' },
 
