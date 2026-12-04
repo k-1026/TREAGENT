@@ -1,4 +1,4 @@
-// 순위표 저장소: 한 판 기록 추가(add)와 순위 조회(board), 게임 미션용 깬 판 조회(hasClear).
+// 순위표 저장소: 한 판 기록 추가(add)와 순위 조회(board), 깬 판 조회(hasClear, 2026-12-04부터 게임 미션은 쓰지 않는다).
 // DB 판(createPgBoardStore)과 서버 메모리 판(createMemoryBoardStore)이 같은 모양이다. DATABASE_URL이 없으면 메모리 판을 쓴다.
 // 테이블: dev/supabase/migrations/create_game_plays.sql. 추가만 한다.
 // 바깥으로 내보내는 것: 순위, 닉네임(없으면 "길동무"), 점수, 시간, 수, 내 기록인지. 사용자 id는 내보내지 않는다.

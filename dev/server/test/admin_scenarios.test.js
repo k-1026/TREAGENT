@@ -86,12 +86,10 @@ test('photo_exhaust: 판정 확인(코드)이 계속 거부하면 상한을 다 
   assert.deepEqual(run.steps.filter((s) => s.verdict === 'fail').map((s) => [s.node, s.reasonCode]), [['judge_check', 'GPS_OUT'], ['judge_check', 'GPS_OUT']]);
 });
 
-test('game_pass, game_retry: 게임 흐름이 돌고 못 깬 판은 다시 제출한다', async () => {
-  assert.equal((await play('game_pass')).result.outcome, 'normal');
-  const { result, run } = await play('game_retry');
+test('game_pass: 게임 흐름이 한 번에 돌고 도장이 기록된다', async () => {
+  const { result, run } = await play('game_pass');
   assert.equal(result.outcome, 'normal');
-  assert.equal(run.steps.find((s) => s.verdict === 'fail').reasonCode, 'GAME_NOT_CLEARED');
-  assert.ok(nodes(run).includes('submit#2'));
+  assert.equal(nodes(run).at(-1), 'stamp');
 });
 
 test('모든 시나리오가 기록한 노드 이름은 그 에이전트 구조도에 있다 (구조도와 같음)', async () => {
@@ -134,7 +132,7 @@ test('되돌이 횟수는 구조도 계산과 맞는다', async () => {
 });
 
 test('기록에 좌표·계정 같은 키가 없다', async () => {
-  for (const name of ['swap_place', 'photo_resubmit', 'game_retry']) {
+  for (const name of ['swap_place', 'photo_resubmit', 'game_pass']) {
     const { store } = await play(name);
     assert.ok(!/"(lat|lng|latitude|longitude|userId|email|token|photo|receipt|image)"/i.test(JSON.stringify(store.events)), name);
   }

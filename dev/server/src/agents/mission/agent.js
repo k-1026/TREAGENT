@@ -15,7 +15,7 @@ import {
 //                   퀴즈는 AI가 근거(DB·확인된 문장·웹)로 문제·정답을 내고, 코드가 정답이 근거에 있는지 확인한다 (2026-12-01).
 //                   확인에 실패하거나 AI가 실패하면 DB 값(운영 시각·쉬는 요일) 문제 틀로 낸다. 포즈 촬영·게임은 AI를 부르지 않는다.
 //                   장소 설명은 미션이 아니라 이야기하기 도구(talk)가 맡는다.
-//   2단계 submit(): 제출 → 제출 점검(코드) → 퀴즈: 채점(코드) / 포즈 촬영: 판정(Gemini) / 게임: 깬 판 조회(코드)
+//   2단계 submit(): 제출 → 제출 점검(코드) → 퀴즈: 채점(코드) / 포즈 촬영: 판정(Gemini) / 게임: [미션 완료] 확인(코드, 순위표는 보지 않음)
 //                   → 판정 확인(코드, 거부권) → 도장 기록(코드)
 //   2026-12-03 변경 (사용자 결정, 팀 확인 전): 영수증 미션을 없애고 게임 미션을 넣었다.
 //   퀴즈 힌트는 코드가 만든다. 포즈 촬영·게임은 다시 보기(replay)가 있다.
@@ -82,8 +82,7 @@ function createDeferredRun(recorder, actorKey) {
 //   기본값은 항상 실패한다 (준비되지 않은 사진은 Gemini로 보내지 않는다).
 // random: 종류·문제·포즈를 고르는 난수 (테스트에서 고정한다)
 // evidence: 공통 근거 조회 (agents/common/place_evidence.js). 퀴즈 출제에만 쓴다.
-// gameClears: async (userKey, placeId, sinceMs, gameId) => boolean — 그 시각 뒤에 이 장소에서 도착 확인 후 그 게임을 깬 판이 있는가 (순위표 저장소).
-//   없으면 게임 미션은 늘 통과하지 못한다.
+// 게임 미션은 순위표 기록을 보지 않는다 (2026-12-04 사용자 결정, 팀 확인 전). [미션 완료]를 내면 과제를 한 것으로 본다.
 // simPhoto: true면 앱이 sim:true로 낸 사진을 AI 판정 없이 통과시킨다 (개발용 걷기 시뮬레이션).
 //   서버 환경변수 MISSION_SIM_ALLOWED=1일 때만 켠다. 배포 서버(Railway)에는 넣지 않는다.
 export function createMissionAgent({
@@ -92,7 +91,6 @@ export function createMissionAgent({
   evidence = async () => [],
   prepareImage = async () => ({ ok: false, code: 'IMAGE_PREP_UNAVAILABLE' }),
   recorder = null,
-  gameClears = null,
   simPhoto = false,
   limits = AGENT_LIMITS,
   mlimits = MISSION_LIMITS,
@@ -306,12 +304,9 @@ export function createMissionAgent({
         id: 'game_check',
         kind: 'code',
         summary: () => ({ kind: 'game', game: t.game?.id ?? null }),
-        // 미션을 받은 뒤(t.at) 이 장소에서 도착 확인 후 고른 게임을 깬 판이 순위표 기록에 있는가. 점수는 서버가 다시 계산한 값이다.
-        run: async () => {
-          const cleared = gameClears && t.game ? await gameClears(userKey, t.place.id, t.at, t.game.id) : false;
-          const taskCode = cleared ? null : 'GAME_NOT_CLEARED';
-          return { ok: true, output: { taskCode }, patch: { taskCode } };
-        },
+        // 2026-12-04 사용자 결정 (팀 확인 전): 순위표 기록(깬 판)을 보지 않는다. [미션 완료]를 내면 과제를 한 것으로 본다.
+        // 도착 위치 확인과 도장 중복 확인은 다음 단계(judge_check → confirmStamp)가 그대로 한다.
+        run: () => ({ ok: true, output: { taskCode: null }, patch: { taskCode: null } }),
       },
     }[t.kind];
     // 개발용 걷기 시뮬레이션: 서버가 허락했을 때만 포즈 사진을 AI에 보내지 않고 통과시킨다 (사진 형식 점검·GPS·도장 확인은 그대로)
