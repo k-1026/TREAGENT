@@ -101,7 +101,12 @@ export function createRunners({ agents, stores, weatherService, composeRoute = n
     async talk({ question, placeId }, request) {
       if (!agents.chat) return fail('AGENT_OFF');
       const one = findPlace(request, placeId);
-      const r = await agents.chat({ question, places: one ? [one] : (request.places ?? []), allPlaces: request.allPlaces ?? request.places ?? [], rulesText: GAME_RULES });
+      const routePlaces = request.places ?? [];
+      // "여기"는 장소가 하나로 정해질 때만 그 장소다. 길 전체 목록의 첫 장소는 지금 있는 곳이 아닐 수 있다 (2026-12-04 점검 루프).
+      const here = one ? [one] : (routePlaces.length === 1 ? routePlaces : []);
+      // 미션 중에는 앱이 보낸 장소(퀴즈 중인 장소는 앱이 뺀다)에서만 이름을 찾는다. 전체 장소에서 찾으면 퀴즈 장소 근거가 답으로 샌다.
+      const named = request.context?.ticketId ? routePlaces : (request.allPlaces ?? routePlaces);
+      const r = await agents.chat({ question, places: here, allPlaces: [...here, ...named], rulesText: GAME_RULES });
       return ok({ reply: r.reply, kind: r.kind, sources: r.sources ?? [] });
     },
 
