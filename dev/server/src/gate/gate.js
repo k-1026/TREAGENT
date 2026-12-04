@@ -32,11 +32,23 @@ function walk(value) {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, TEXT_KEYS.has(k) && typeof v === 'string' ? checkOut(v) : walk(v)]));
 }
 
+// 라우터는 대소문자를 가리지 않고 끝의 '/'도 받으므로, 문지기도 같은 모양으로 맞춘 뒤 비교한다 (예: '/CHAT/' → '/chat').
+const routeOf = (req) => req.path.toLowerCase().replace(/\/+$/, '') || '/';
+
 export function createGate() {
-  const parse = express.json({ limit: '8mb' }); // /agents는 사진이 있어 크다. 라우터의 파서는 이미 읽은 본문을 다시 읽지 않는다.
+  // 위험한 말을 보는 주소만 여기서 읽고, 크기 제한은 routes/agents.js의 같은 주소와 맞춘다 (/talk는 사진이 있어 크다).
+  // 나머지 주소는 라우터가 자기 크기 제한으로 읽는다. 여기서 크게 읽어 두면 라우터의 작은 제한이 무력해진다.
+  const parsers = new Map([
+    ['/talk', express.json({ limit: '8mb' })],
+    ['/chat', express.json({ limit: '16kb' })],
+  ]);
+  const parse = (req, res, next) => {
+    const parser = req.method === 'POST' ? parsers.get(routeOf(req)) : null;
+    return parser ? parser(req, res, next) : next();
+  };
   const danger = (req, res, next) => {
     const said = req.body?.text ?? req.body?.question;
-    if (req.method === 'POST' && (req.path === '/talk' || req.path === '/chat') && typeof said === 'string' && isDanger(said)) {
+    if (req.method === 'POST' && parsers.has(routeOf(req)) && typeof said === 'string' && isDanger(said)) {
       return res.json({ reply: SAFETY_REPLY, kind: 'safety' }); // 에이전트·AI를 부르지 않는다
     }
     return next();

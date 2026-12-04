@@ -63,9 +63,20 @@ export function findFirst(obj, test) {
   return undefined;
 }
 
-const TERMINAL_FAIL = ['failed', 'nsfw', 'ip_detected', 'canceled', 'cancelled'];
+const TERMINAL_FAIL = ['failed', 'nsfw', 'ip_detected', 'canceled', 'cancelled', 'error', 'rejected', 'timeout', 'expired'];
+const TERMINAL_DONE = ['completed', 'complete', 'succeeded', 'success', 'done', 'finished'];
+// 진행 중으로 보는 상태. 이 밖의 상태(모르는 값)는 끝난 것으로 보고 멈춘다. 상태가 없으면 진행 중으로 본다.
+const RUNNING = ['queued', 'pending', 'in_progress', 'processing', 'running', 'waiting', 'starting', 'submitted'];
+const POLL_GAP_MS = 2000; // jobs_wait가 바로 돌아와도 MCP를 쉬지 않고 부르지 않게 한다
+const POLL_MAX = 30; // 되돌이 상한 (signal이 없을 때도 끝나게 한다)
 
-export function createHiggsfieldMcpGen({ saved, model = DEFAULT_HF_MCP_MODEL, refMediaIds = [], fetchFn = fetch, connectFn = null }) {
+const pause = (ms, signal) => new Promise((resolve) => {
+  if (signal?.aborted) return resolve();
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener?.('abort', () => { clearTimeout(t); resolve(); }, { once: true });
+});
+
+export function createHiggsfieldMcpGen({ saved, model = DEFAULT_HF_MCP_MODEL, refMediaIds = [], fetchFn = fetch, connectFn = null, pollGapMs = POLL_GAP_MS }) {
   const provider = storedProvider(saved);
   let mcp = null;
   const connect = async () => {
@@ -98,12 +109,20 @@ export function createHiggsfieldMcpGen({ saved, model = DEFAULT_HF_MCP_MODEL, re
     if (!jobId || !UUID.test(jobId)) throw fail('HF_NO_JOB'); // 무제한 거절, 요청 거절은 여기서 끝난다
 
     let url = null;
-    while (!url) {
+    for (let i = 0; !url; i += 1) {
+      if (signal?.aborted || i >= POLL_MAX) throw fail('IMAGE_TIMEOUT');
+      if (i > 0) await pause(pollGapMs, signal);
       if (signal?.aborted) throw fail('IMAGE_TIMEOUT');
       const w = await call('jobs_wait', { jobs: [{ index: 0, job_id: jobId }], timeout_seconds: 15 });
       const status = findFirst(w, (k, v) => (k === 'status' && typeof v === 'string' ? v.toLowerCase() : undefined));
       if (TERMINAL_FAIL.includes(status)) throw fail(`IMAGE_${status.toUpperCase()}`);
       url = findFirst(w, (k, v) => (typeof v === 'string' && /^https:\/\//.test(v) && /url/i.test(k) ? v : undefined)) ?? null;
+      // 응답 모양은 미확인이다 [확인 필요]. 'url'이 없는 키에 주소가 있으면 https 값을 하나 더 찾아본다.
+      if (!url && TERMINAL_DONE.includes(status)) {
+        url = findFirst(w, (_k, v) => (typeof v === 'string' && /^https:\/\//.test(v) ? v : undefined)) ?? null;
+        if (!url) throw fail('IMAGE_NO_URL');
+      }
+      if (!url && status && !TERMINAL_DONE.includes(status) && !RUNNING.includes(status)) throw fail('IMAGE_UNKNOWN_STATUS');
     }
     const img = await fetchFn(url, { signal });
     if (!img.ok) throw fail('IMAGE_DOWNLOAD');

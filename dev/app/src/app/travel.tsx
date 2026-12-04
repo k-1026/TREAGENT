@@ -913,12 +913,18 @@ export default function TravelScreen() {
                 </Text>
               </Pressable>
             </View>
-            <Pressable
-              onPress={() => setFull((v) => !v)}
-              style={{ position: 'absolute', right: 10, bottom: 10, zIndex: 5, backgroundColor: COLOR.ink, paddingVertical: 6, paddingHorizontal: 9 }}
-            >
-              <Text style={{ color: '#fff3e0', fontWeight: '800', fontSize: 13 }}>{full ? '⤡ 줄이기' : '⤢ 확대'}</Text>
-            </Pressable>
+            {/* [확대] 버튼. 확대 중에는 위 헤더의 [‹ 줄이기]와 겹쳐서 숨긴다 (2026-12-04 사용자 결정).
+                아래 TMAP 로고·축척 막대를 덮지 않게 조금 올린다 */}
+            {!full ? (
+              <Pressable
+                onPress={() => setFull(true)}
+                accessibilityRole="button"
+                accessibilityLabel="지도 확대"
+                style={{ position: 'absolute', right: 10, bottom: 34, zIndex: 5, backgroundColor: COLOR.ink, paddingVertical: 6, paddingHorizontal: 9 }}
+              >
+                <Text style={{ color: '#fff3e0', fontWeight: '800', fontSize: 13 }}>⤢ 확대</Text>
+              </Pressable>
+            ) : null}
           </>
         ) : null}
       </View>

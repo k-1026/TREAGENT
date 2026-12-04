@@ -1,3 +1,5 @@
+import { isUsableSupabaseUrl } from '../auth/verify_token.js';
+
 // 아이디 로그인: 서버가 찾은 이메일과 입력받은 비밀번호로 Supabase에 로그인해 토큰을 받는다.
 // 공개(anon, publishable) 키만 쓴다. service role 키는 쓰지 않는다.
 // 이메일, 비밀번호, 토큰, 오류 원문은 로그에 남기지 않는다.
@@ -31,8 +33,9 @@ export function createPasswordLogin({ supabaseUrl, anonKey, fetchImpl = globalTh
 }
 
 // 환경 변수에서 만든다. 설정이 없으면 null (그러면 아이디 로그인은 503).
+//   주소 기준은 로그인 토큰 검사와 같다 (https, 또는 이 컴퓨터의 로컬 Supabase http).
 export function createPasswordLoginFromEnv(env = process.env) {
   const url = env.SUPABASE_URL;
-  if (!url || /YOUR_PROJECT_REF/.test(url) || !/^https:\/\//.test(url) || !env.SUPABASE_ANON_KEY) return null;
+  if (!isUsableSupabaseUrl(url) || !env.SUPABASE_ANON_KEY) return null;
   return createPasswordLogin({ supabaseUrl: url, anonKey: env.SUPABASE_ANON_KEY });
 }

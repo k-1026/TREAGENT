@@ -115,3 +115,25 @@ test('POST /walk mode=transit: 내 위치에서 출발하면 첫 구간이 내 �
     assert.equal(s.calls.transit.length, 1);
   } finally { s.close(); }
 });
+
+test('normalizeItinerary: 앞 step 끝점과 다음 step 시작점이 같아도 pathIndex가 실제 path 위치를 가리킨다', () => {
+  const r = normalizeItinerary({
+    legs: [
+      {
+        mode: 'WALK',
+        steps: [
+          { description: '첫 안내', linestring: '1,1 2,2 3,3' },
+          { description: '둘째 안내', linestring: '3,3 4,4 5,5' },
+          { description: '셋째 안내', linestring: '5,5 6,6' },
+        ],
+      },
+    ],
+  });
+  assert.equal(r.path.length, 6);
+  const idx = r.steps.map((s) => s.pathIndex);
+  assert.deepEqual(idx, [0, 2, 4]);
+  for (const s of r.steps) {
+    assert.equal(r.path[s.pathIndex].lat, s.lat);
+    assert.equal(r.path[s.pathIndex].lng, s.lng);
+  }
+});

@@ -22,7 +22,8 @@ test('퀴즈: DB의 운영 시간·휴관 요일로 문제를 만들고, 값이 
 test('퀴즈 채점(코드): 표기가 달라도 같은 값이면 맞다', () => {
   const q = { type: 'close', answer: 18 };
   for (const a of ['18', '18시', '18 시', '오후 6시', '오후6시', '저녁 6시', '18:00']) assert.equal(gradeQuiz(q, a), true, a);
-  for (const a of ['6시', '17시', '오전 6시', '모름', '']) assert.equal(gradeQuiz(q, a), false, a);
+  for (const a of ['17시', '오전 6시', '모름', '']) assert.equal(gradeQuiz(q, a), false, a);
+  assert.equal(gradeQuiz(q, '6시'), true); // 오전·오후 없는 12시간제 답 (2026-12-04 점검 루프)
   const o = { type: 'open', answer: 9 };
   for (const a of ['9시', '오전 9시', '09:00', '아홉 시']) assert.equal(gradeQuiz(o, a), a !== '아홉 시', a);
   const d = { type: 'closed_day', answer: 1 };

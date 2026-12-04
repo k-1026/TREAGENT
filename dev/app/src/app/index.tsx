@@ -46,6 +46,7 @@ import { useProfile } from '../lib/profile_context';
 import { ROOM_ENGINE_LABEL, setRoomEngine, useRoomEngine, type RoomEngine } from '../lib/room_engine';
 import { COLOR, pxBox } from '../lib/theme';
 import { getRoom, saveRoom } from '../lib/server_api';
+import { useHomeSound } from '../lib/home_sound';
 import { useHomeWeather } from '../lib/use_home_weather';
 import { useRoomSkyPref, type RoomSkyPref } from '../lib/room_sky_pref';
 import { useToday } from '../lib/today_context';
@@ -161,6 +162,8 @@ export default function HomeScreen() {
   // 날씨와 상태 (좌표는 요청 본문으로만 보낸다, 개발 중 ?state= 미리보기 포함)
   const hw = useHomeWeather();
   const s = HOME_STATES[hw.stateKey];
+  // 홈 소리: 낮/밤 배경음악과 비·더위 효과음 (방 날씨와 같은 값을 따른다)
+  useHomeSound(skyPref === 'auto' ? roomWeather(s.room, hw.hour) : skyPref);
   const tone = BADGE_TONE[s.tone];
   const bubbleText = useMemo(() => pickBubble(s.bubbles), [hw.stateKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const areaName = !place ? '중구' : place.kind === 'district' ? (findDistrict(place.code)?.name ?? '선택한 동네') : '현재 위치';

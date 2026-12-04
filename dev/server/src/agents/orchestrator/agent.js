@@ -93,6 +93,15 @@ export const isChitChat = (text) => {
   if (ABOUT_HARANGI.test(t)) return true;
   return t.length <= 12 && !FACT_WORDS.test(t);
 };
+// 자동 웹 검색을 하지 않는 말 (2026-12-04 점검 루프): 사실 낱말이 없는 인사·감사, 길 짜기·고르기 부탁.
+//   이런 말에 AI가 도구 없이 답했으면(예: 테마 되묻기, 인사 답) 그 답을 쓴다. 시스템 지시(테마를 모르면 되묻기, 인사는 도구 없이)와 맞춘다.
+const GREETING = /(고마워|고맙|감사|즐거웠|재밌었|재미있었|반가|안녕|잘\s*가|잘\s*자|수고)/;
+const COURSE_ASK = /(길|코스|산책|경로)[^?!.]{0,12}(짜|골라|고르|추천|만들|정해)/;
+export const skipAutoSearch = (text) => {
+  const t = String(text ?? '').trim();
+  if (FACT_WORDS.test(t)) return false;
+  return GREETING.test(t) || COURSE_ASK.test(t);
+};
 
 // autoQuery: AI가 도구를 하나도 고르지 않았을 때 대신 찾아볼 검색어 (사용자 결정 2026-12-02: 도구가 없으면 바로 웹 검색). 잡담이면 null. null이면 하지 않는다.
 function buildGraph({ model, tools, results, limits, deadline, autoQuery = null }) {
@@ -168,7 +177,12 @@ function buildGraph({ model, tools, results, limits, deadline, autoQuery = null 
 
   async function finish(state) {
     const evidence = JSON.stringify(results.map((r) => r.data));
-    if (talkOnly(state)) return { reply: await polish(results.findLast((r) => r.tool === 'talk' && r.ok).data.reply, evidence), kind: 'answer' };
+    if (talkOnly(state)) {
+      const talked = results.findLast((r) => r.tool === 'talk' && r.ok).data;
+      // 이야기하기가 실패해 고정 문장을 줬으면 실패로 알린다 (정상 답으로 다루지 않게).
+      if (talked.kind === 'fixed') return { reply: talked.reply, kind: 'fixed' };
+      return { reply: await polish(talked.reply, evidence), kind: 'answer' };
+    }
     const last = state.messages.at(-1);
     if (!state.failed && !(last?.tool_calls?.length > 0)) {
       const story = results.some((r) => r.tool === 'web_search' && r.ok && r.data?.found > 0);
@@ -222,7 +236,7 @@ export function createOrchestrator({ model, runners, limits = ORCH_LIMITS }) {
     const { tools, results } = createAgentTools({ runners, request });
     // 도구를 고르지 않으면 바로 웹 검색: 검색 실행기가 있을 때만, 이용자 말을 그대로 검색어로 쓴다 (길이 제한 없음, 실행기가 숫자·메일을 지운다).
     const said = clean(sanitize(request.text ?? '', { maxChars: 200 }) ?? '').replace(/[?？!~.]+/g, ' ').replace(/\s+/g, ' ').trim();
-    const autoQuery = runners.search && said.length >= 2 && !isChitChat(said) ? said : null;
+    const autoQuery = runners.search && said.length >= 2 && !isChitChat(said) && !skipAutoSearch(said) ? said : null;
     const graph = buildGraph({ model, tools, results, limits, deadline: Date.now() + limits.deadlineMs, autoQuery });
     const out = await graph.invoke({
       messages: [new SystemMessage(SYSTEM_PROMPT), new HumanMessage(buildUserMessage(request))],

@@ -3,7 +3,7 @@
  *
  *  - useGameSound(): 모든 게임이 함께 쓰는 소리 켜짐/꺼짐. 기기에 저장해서 다음에 열어도 그대로다 (AsyncStorage).
  *  - useGameBgm(곡, 노는중): 노는 동안(playing)에만 배경음악을 되풀이해 튼다.
- *      멈춤·끝·판 고르기·다른 화면으로 가기·소리 끄기 때는 멈춘다. 다시 놀면 멈춘 곳부터 이어 튼다.
+ *      멈춤·끝·판 고르기·다른 화면으로 가기·소리 끄기 때는 0.8초 줄인 뒤 멈춘다. 다시 놀면 멈춘 곳부터 이어 튼다.
  *  - <SoundButton />: 스피커 모양 버튼. 게임 화면 머리글 오른쪽에 둔다 (<ScreenHead right={<SoundButton />} />).
  *      점수 줄에 넣으면 좁은 폰(360px)에서 숨바꼭질 말풍선이 너무 줄어서 머리글로 옮겼다.
  *
@@ -26,10 +26,13 @@ export const BGM = {
   sacheon: require('../../../assets/games/bgm_sacheon_v1.wav'),
   card_flip: require('../../../assets/games/bgm_card_flip_v1.wav'),
   solitaire: require('../../../assets/games/bgm_solitaire_v1.wav'),
+  chat: require('../../../assets/bgm/chat_theme_v3.mp3'), // 하랑이와 대화하기 (게임 아님, 화면 배경음악)
 } as const;
 
 // 배경음악 크기 (효과음보다 작게). 0~1
 const BGM_VOLUME = 0.35;
+const STOP_FADE_MS = 800; // 멈출 때 음량을 줄이는 시간
+const STEP_MS = 50;
 const KEY = 'harangi_game_sound';
 
 // ---- 소리 켜짐/꺼짐 (화면 여러 개가 같은 값을 보도록 모듈 하나에 둔다) ----
@@ -91,13 +94,38 @@ export function useGameBgm(song: keyof typeof BGM, playing: boolean) {
     };
   }, [song]);
 
+  // 멈출 때(화면 떠나기·소리 끄기·멈춤)는 0.8초 동안 줄인 뒤 멈춘다. 켤 때는 페이드 없이 바로 최대 음량으로 튼다
   useEffect(() => {
-    try {
-      if (go) player.current?.play();
-      else player.current?.pause();
-    } catch {
-      // 소리를 못 내도 게임은 그대로
+    const p = player.current;
+    if (!p) return;
+    if (go) {
+      try {
+        p.volume = BGM_VOLUME;
+        p.play();
+      } catch {
+        // 소리를 못 내도 게임은 그대로
+      }
+      return;
     }
+    const steps = Math.max(1, Math.round(STOP_FADE_MS / STEP_MS));
+    let i = 0;
+    const timer = setInterval(() => {
+      i += 1;
+      try {
+        p.volume = BGM_VOLUME * Math.max(0, 1 - i / steps);
+      } catch {
+        // 무시
+      }
+      if (i >= steps) {
+        clearInterval(timer);
+        try {
+          p.pause();
+        } catch {
+          // 무시
+        }
+      }
+    }, STEP_MS);
+    return () => clearInterval(timer);
   }, [go, song]);
 }
 

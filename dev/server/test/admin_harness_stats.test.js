@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HARNESS_CHECKS, parseRalphState, readHarnessLive, readHarnessRuns, readRalphState, summarizeHarness } from '../src/admin/harness_stats.js';
+import { HARNESS_CHECKS, laneOf, parseRalphState, readHarnessLive, readHarnessRuns, readRalphState, summarizeHarness } from '../src/admin/harness_stats.js';
 
 const run = (runId, results) => ({ runId, startedAt: '2026-12-03T00:00:00Z', endedAt: '2026-12-03T00:01:00Z', ms: 60000, allPass: results.every((r) => r === 'pass'), checks: HARNESS_CHECKS.map((c, i) => ({ id: c.id, result: results[i] ?? 'skipped', ms: 10, reason: results[i] === 'fail' ? `${c.id} 깨짐` : null })) });
 
@@ -45,4 +45,15 @@ test('summarizeHarness: 점검마다 통과 수와 마지막 실패 이유를 �
   const unit = s.byCheck.find((x) => x.id === 'unit');
   assert.deepEqual([unit.pass, unit.runs, unit.lastFailReason], [1, 2, 'unit 깨짐']);
   assert.equal(s.byCheck.find((x) => x.id === 'e2e').runs, 0);
+});
+
+test('summarizeHarness: 레인 실행(--lane)은 전체 점검 통계에 넣지 않고 따로 센다', () => {
+  const lane = { ...run('2026-12-03T00-00-00-000Z_lane-admin', ['pass', 'skipped', 'skipped', 'skipped', 'skipped', 'pass']), lane: 'admin' };
+  const byId = run('2026-12-03T00-00-00-000Z_lane-card_r1', ['pass']); // lane 필드가 없는 옛 기록은 runId로 본다
+  const full = run('full', ['fail', 'pass']);
+  assert.equal(laneOf(byId), 'card');
+  assert.equal(laneOf(full), null);
+  const s = summarizeHarness([lane, byId, full]);
+  assert.deepEqual([s.total, s.allPassRuns, s.laneRuns, s.laneAllPassRuns], [1, 0, 2, 1]);
+  assert.deepEqual(s.byCheck.find((x) => x.id === 'unit').runs, 1);
 });

@@ -180,3 +180,34 @@ test('게임 시간 없이 동작만 잔뜩 적은 기록은 TOO_FAST', () => {
   const times = Array.from({ length: 100 }, (_, i) => i);
   assert.deepEqual(replay({ game: 'solitaire', mode: 'freecell', seed: 1, log: Array(100).fill(-1), times }), { ok: false, code: 'TOO_FAST' });
 });
+
+test('짝 맞추기·사천성: 깬 판인데 times를 거의 0으로 적은 기록은 TOO_FAST (BURST 안에 숨기지 못한다)', () => {
+  const seed = 5;
+  const g0 = cardFlip.newGame('4x3', APP_ITEM_IDS, seededRand(seed));
+  const byItem = new Map();
+  g0.deck.forEach((c, i) => byItem.set(c.itemId, [...(byItem.get(c.itemId) ?? []), i]));
+  const log = [...byItem.values()].flat();
+  assert.equal(replay({ game: 'card_flip', mode: '4x3', seed, log, times: log.map(() => 0) }).code, 'TOO_FAST');
+  const ok = replay({ game: 'card_flip', mode: '4x3', seed, log, times: log.map((_, i) => 300 * (i + 1)) });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.cleared, true);
+  const rand = seededRand(21);
+  let g = sacheon.newGame('easy', APP_ITEM_IDS, rand);
+  const slog = [];
+  while (!sacheon.isDone(g)) {
+    const m = sacheon.findMove(g);
+    g = sacheon.tap(g, m[0], rand); slog.push(m[0]);
+    g = sacheon.tap(g, m[1], rand); slog.push(m[1]);
+  }
+  assert.equal(replay({ game: 'sacheon', mode: 'easy', seed: 21, log: slog, times: slog.map((_, i) => i * 10) }).code, 'TOO_FAST');
+});
+
+test('두더지: 틱마다 구멍을 모두 누르는 기록은 TOO_FAST', () => {
+  const log = [];
+  for (let i = 0; i < 600; i++) log.push(CODES.mole.tick, 0, 1, 2, 3, 4, 5, 6, 7, 8);
+  const r = replay({ game: 'mole', mode: 'default', seed: 1, log });
+  assert.equal(r.code === 'TOO_FAST' || r.code === 'ACTION_AFTER_END', true);
+  const short = [];
+  for (let i = 0; i < 200; i++) short.push(CODES.mole.tick, 0, 1, 2, 3, 4, 5, 6, 7, 8); // 판이 끝나기 전
+  assert.equal(replay({ game: 'mole', mode: 'default', seed: 1, log: short }).code, 'TOO_FAST');
+});

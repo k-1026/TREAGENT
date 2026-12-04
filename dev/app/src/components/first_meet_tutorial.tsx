@@ -16,6 +16,7 @@ import { AGE_OPTIONS } from '../lib/labels';
 import { checkNickname, NICKNAME_MAX, NICKNAME_MIN } from '../lib/profile';
 import type { AgeGroup } from '../lib/server_api';
 import { TUTORIAL_SCENES, type Pose, type Wait } from '../lib/tutorial_script';
+import { useTutorialBgm } from '../lib/tutorial_sound';
 import { COLOR, pxBox } from '../lib/theme';
 
 const POSE: Record<Pose, ImageSourcePropType> = {
@@ -159,6 +160,7 @@ export function FirstMeetTutorial({
   const [pose, setPose] = useState<Pose>('calm');
   const [spriteOn, setSpriteOn] = useState(!TUTORIAL_SCENES[0].hideSprite);
   const [bg, setBg] = useState<'alley' | 'home' | 'shade'>('alley');
+  useTutorialBgm(bg); // 장소(골목길·그늘길·집)마다 배경음악이 바뀐다 (lib/tutorial_sound.ts)
   // 능금은 APPLE_START_MS 뒤에 나타난다 (처음에는 안 보인다)
   const [appleOn, setAppleOn] = useState(false);
   const [hankyOn, setHankyOn] = useState(false);

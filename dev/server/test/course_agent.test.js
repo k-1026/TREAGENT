@@ -401,3 +401,24 @@ test('walkTime: T맵 결과는 24시간이 지나면 버리고 다시 부른다 
   await walk(a, b);
   assert.equal(n, 2);
 });
+
+test('walkTime: T맵 호출이 실패한 결과는 기억하지 않고 다음 요청 때 다시 부른다', async () => {
+  let n = 0;
+  let fail = true;
+  const walk = createWalkTime({
+    getRoute: async () => {
+      n += 1;
+      if (fail) throw new Error('TMAP_HTTP_429');
+      return { time: 600 };
+    },
+    env: {},
+  });
+  const a = { lat: 1, lng: 2 };
+  const b = { lat: 3, lng: 4 };
+  assert.equal(await walk(a, b), null);
+  fail = false;
+  assert.equal(await walk(a, b), 10);
+  assert.equal(n, 2);
+  assert.equal(await walk(a, b), 10);
+  assert.equal(n, 2);
+});

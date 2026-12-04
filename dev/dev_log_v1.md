@@ -2,8 +2,8 @@
 
 대프리카 히든 퀘스트(가칭) 저장소에서 한 작업을 날짜순으로 정리한 기록입니다. 개발뿐 아니라 리서치·기획·브랜드·발표 작업도 포함합니다.
 
-- 기간: 2026-11-03 ~ 2026-12-03 (한국 시간)
-- 기준: 2026-12-03 조회, `origin/dev` `d9c8633` (이 로그를 올리는 PR은 제외)
+- 기간: 2026-11-03 ~ 2026-12-04 (한국 시간)
+- 기준: 2026-12-04 조회, `origin/dev` `6fecb09` (이 로그를 올리는 PR은 제외)
 - PR별 변경 내용: [dev_log_detail_v1.md](dev_log_detail_v1.md)
 - 병합·커밋 기록입니다. 기능이 동작한다는 확인이 아닙니다.
 
@@ -11,17 +11,17 @@
 
 | 항목 | 값 |
 |---|---|
-| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 578 |
-| 커밋 (`origin/dev`) | 496 |
-| PR | 405 (병합 396, 열림 1, 닫힘 8) |
-| 병합 PR 중 자동 승격(`dev → main`) | 14 |
+| 커밋 (원격 브랜치 전체, 병합 커밋 포함) | 686 |
+| 커밋 (`origin/dev`) | 596 |
+| PR | 473 (병합 464, 열림 0, 닫힘 9) |
+| 병합 PR 중 자동 승격(`dev → main`) | 20 |
 
 | 담당 | GitHub 계정 | 병합 PR |
 |---|---|---|
-| 소형 | `lovechoi527` | 151 |
-| 소정 | `so-jung0729` | 142 |
-| 민지 | `pmj1124` | 89 |
-| 자동 | `app/github-actions` | 14 |
+| 소형 | `lovechoi527` | 167 |
+| 소정 | `so-jung0729` | 180 |
+| 민지 | `pmj1124` | 97 |
+| 자동 | `app/github-actions` | 20 |
 
 - 담당은 PR을 연 계정 기준입니다. 실제 작업 분담과 다를 수 있습니다.
 - PR 도입(2026-11-12) 전 작업은 커밋 작성자 기준입니다.
@@ -38,7 +38,8 @@
 | 11/30 | 보강 | 코스 후보 113개, 도착·미션 흐름 수정, 조사 자료 Supabase 연동, 운영자 장소 상태, 계정 찾기·탈퇴, 홍보 영상 |
 | 12/01 | 대화형 전환 | 에이전트 지휘자·문지기 구조, 하랑이 대화로 오늘의 길·여행·미션 진행, 모델별 반복 시험, E2E 점검, 여행 지도 다듬기(4방향 하랑이·길 다시 짜기·위치 권한 안내), 첫 만남 튜토리얼, 구글·카카오 로그인, `/health` 설정 확인, 캐릭터 소개·광고 스크립트 |
 | 12/02 | 미니 게임 | 웹 홈 3D 방, 게임 주머니(테트리스·두더지·카드 뒤집기·계단·사천성·카드 쌓기)와 순위표 서버·화면, 게임 설명 페이지, 하랑이 대화 웹 검색, 첫 만남 튜토리얼 다듬기·스킵, 로그인 화면 편의, 3D 방 데모·하랑이 3D 모형, 캐릭터 소개 v18~v41 |
-| 12/03 | 화면 맞춤 | 글자 크기 설정과 화면 폭 맞춤, 게임 화면 다듬기, 완주 카드 그림·공유 링크, 홈 3D 섬 방과 꾸미기 저장, 위치 바꾸기·여행 알림을 대화로, 하랑이 말투 다듬기, 폰 3D 방 수정, 안드로이드 APK 빌드 설정, 시장 규모·손익 문서 |
+| 12/03 | 화면 맞춤 | 글자 크기 설정과 화면 폭 맞춤, 게임 화면 다듬기, 완주 카드 그림·공유 링크, 홈 3D 섬 방과 꾸미기 저장, 위치 바꾸기·여행 알림을 대화로, 하랑이 말투 다듬기, 폰 3D 방 수정, 안드로이드 APK 빌드 설정, 시장 규모·손익 문서, 미션 3종(포즈·퀴즈·게임), 게임 소리, 가입 마무리, 여행 카드 그리기, 12/03 설계서 |
+| 12/04 | 점검·정리 | 관리자 하네스 탭과 점검 결과 공유, E2E 맞춤, 3D 방 점 모형 하랑이, 화면 아래 네비게이션 바 여백, 방 바깥 연출 고르기, 병렬 점검 루프 설계와 실행(서버 레인 7개 수정), 홈·대화·튜토리얼 배경음악 |
 
 ## 날짜별 기록
 
@@ -719,6 +720,17 @@
 - 안드로이드 APK 빌드 설정(EAS `preview`): 앱 이름 `대프리카`, 패키지 `com.treagent.daeprica`, 업로드를 앱 폴더로 제한하는 `.easignore`. 이름·패키지·EAS 계정은 팀 확인 전
 - 시장 규모·손익 v1, 3년 손익 시뮬레이션 v2(3명 인건비 포함), 기획 요약 v2 html(배포 제외), 여행사 납품 방식 v1 문서 추가. 가정값 여러 개가 `[확인 필요]` (PR 본문 기준)
 - 개발 로그에 12/02 나머지와 12/03 작업 덧붙임 (2회)
+- 혼자 카드놀이: 판 고르기 상자 정리, 완성 연출을 줄지어 튕기는 카드로, 무늬를 그림으로, 개발용 확인 판, 정지 아이콘 통일과 자동 채우기 위치 수정
+- 게임: 공통 글자 규칙(`game_text.ts`), 게임 화면 아래 빈칸 줄이기, 사천성 다시 섞일 때 안내, 게임마다 배경음악·효과음과 소리 켜기·끄기, 웃는 하랑이 얼굴 새 그림, 게임 주머니 카드 묶음 위치
+- 홈: ★ 메뉴 아이콘 정리, 메뉴 버튼을 능금도장 그림으로, 방 하랑이를 3D 그림(앞·옆·뒤)과 걷는 모습 → 입체감 → 새 메시 모형(#519)으로, 방 바닥 햇빛 자국 제거
+- 미션을 포즈 촬영·퀴즈·게임으로 바꾸고 걷기 시뮬레이션·완주 카드 팝업·장부 카드 추가, 지도 회전 화살표를 실제 꺾이는 방향으로
+- 여행 카드를 여행 하나에 한 장 그리기(Claude 장면 묘사 + Higgsfield MCP). 실제 키 호출과 Supabase 마이그레이션 실행은 미확인 (PR [499](https://github.com/k-1026/TREAGENT/pull/499) 본문 기준)
+- 가입 마무리(이메일 인증·아이디·비밀번호 필수)와 구글 로그인만 남기기. 인증 메일 발송은 Gmail SMTP 535로 막혀 미확인 (PR [509](https://github.com/k-1026/TREAGENT/pull/509) 본문 기준)
+- 순위표 보안 검사(사람당 열린 판 3개, 동작 빠르기·실제 시간 검사), `game_plays` 공유 DB 실행 기록, 대화 화면 아래 시스템 바 여백, 하랑이 몸 색을 "빨간 능금"으로
+- 도구: `main` 승격 이력을 `dev`에 합치기(#486·#487은 squash로 병합돼 무효, #490을 merge commit으로), `main → dev` 합치기는 merge commit만 쓰는 규칙, Vercel은 `main`·`dev` 푸시만 배포하고 `dev/app`이 안 바뀐 커밋은 빌드 건너뛰기, 에이전트 스킬 설정. [502](https://github.com/k-1026/TREAGENT/pull/502)(배포 기준을 `dev`로)는 병합하지 않고 닫음
+- 발표(`presentation`): 12/03 설계서 html·화면 캡처·PDF·PPT, 12/04 발표 정체성 조각 html v1·v2
+- 스토리보드: 캐릭터 홍보 영상 v53 렌더러, 하랑이 영상 모음 8개. 영상 내용 검수(실존 인물·가게 이름, 금칙어)는 미확인 (PR [523](https://github.com/k-1026/TREAGENT/pull/523) 본문 기준)
+- 개발 로그에 12/03 저녁 작업 덧붙임 (#484)
 - 서버 테스트는 #471에서 914개 중 912 통과, 실패 2개는 이전부터 실패하던 항목입니다 (PR 본문 기준).
 - 폰 실기기 확인은 미확인입니다 (각 PR 본문 기준).
 
@@ -740,16 +752,95 @@
 | [479](https://github.com/k-1026/TREAGENT/pull/479) | 소정 | `dev` | docs/기획: 시장 규모·손익 v1, 3년 손익 시뮬레이션 v2, 요약 v2, 여행사 납품 방식 v1 추가 |
 | [480](https://github.com/k-1026/TREAGENT/pull/480) | 소정 | `dev` | chore/개발부분: 안드로이드 APK 빌드 설정 추가 (EAS) |
 | [481](https://github.com/k-1026/TREAGENT/pull/481) | 소정 | `dev` | docs/개발부분: 개발 로그에 12/03 나머지 작업 덧붙이기 (#469~#477) |
+| [482](https://github.com/k-1026/TREAGENT/pull/482) | 민지 | `dev` | fix/개발부분: 혼자 카드놀이 판 고르기 상자 정리 (낱말 줄바꿈·가운데 정렬·같은 줄 높이 맞춤·화면 세로 가운데) |
+| [483](https://github.com/k-1026/TREAGENT/pull/483) | 소형 | `dev` | fix/개발부분: 혼자 카드놀이 완성 연출을 튕기는 카드로 바꾸고 결과창을 뒤로 미룸 |
+| [484](https://github.com/k-1026/TREAGENT/pull/484) | 소정 | `dev` | docs/개발부분: 개발 로그에 12/03 저녁 작업 덧붙이기 (#478~#481) |
+| [486](https://github.com/k-1026/TREAGENT/pull/486) | 소정 | `dev` | fix/도구: main의 squash 승격 커밋(#441·#447) 이력을 dev에 합치기 (내용 변경 없음) |
+| [487](https://github.com/k-1026/TREAGENT/pull/487) | 소정 | `dev` | fix/도구: main 승격 이력을 dev에 합치기 다시 (#486이 squash로 병합돼 이력이 빠짐) |
+| [488](https://github.com/k-1026/TREAGENT/pull/488) | 소형 | `dev` | fix/개발부분: 혼자 카드놀이 완성 연출을 줄지어 튕기는 카드로 변경 |
+| [489](https://github.com/k-1026/TREAGENT/pull/489) | 소형 | `dev` | fix/개발부분: 하랑이 몸 색을 빨간 능금으로, 사과로 바꿔 부르지 않음 |
+| [490](https://github.com/k-1026/TREAGENT/pull/490) | 소정 | `dev` | fix/도구: main 승격 이력을 dev에 합치기 (merge commit 전용, #486·#487 squash로 무효) |
+| [491](https://github.com/k-1026/TREAGENT/pull/491) | 민지 | `dev` | feat/개발부분: 게임 화면 글자 크기·굵기·색 통일 (공통 글자 규칙 game_text.ts) |
+| [492](https://github.com/k-1026/TREAGENT/pull/492) | 소정 | `dev` | docs/도구: main을 dev에 합치는 PR은 merge commit으로만 병합하도록 규칙 추가 |
+| [494](https://github.com/k-1026/TREAGENT/pull/494) | 소형 | `dev` | fix/개발부분: 혼자 카드놀이 무늬를 그림으로 바꾸고 개발용 확인 판 추가 |
+| [495](https://github.com/k-1026/TREAGENT/pull/495) | 민지 | `dev` | feat/개발부분: 게임 주머니 카드 묶음을 살짝 아래로 |
+| [496](https://github.com/k-1026/TREAGENT/pull/496) | 소정 | `dev` | fix/도구: Vercel은 main·dev 푸시만 배포하도록 제한 (하루 배포 한도 초과 방지) |
+| [497](https://github.com/k-1026/TREAGENT/pull/497) | 민지 | `dev` | feat/개발부분: 홈 ★ 메뉴 아이콘 정리 (주머니 칸 빼기, 오늘 페이지·장부·마이페이지·게임주머니 아이콘 교체) |
+| [498](https://github.com/k-1026/TREAGENT/pull/498) | 소정 | `dev` | fix/개발부분: 대화 화면 아래 시스템 바 여백과 여행 대화 정리 |
+| [499](https://github.com/k-1026/TREAGENT/pull/499) | 소정 | `dev` | feat/개발부분: 여행 카드를 여행 하나에 한 장 그리기 (Claude 장면 묘사 + Higgsfield MCP) |
+| [500](https://github.com/k-1026/TREAGENT/pull/500) | 소정 | `dev` | fix/개발부분: 게임 화면 아래 빈칸 줄이고 혼자 카드놀이 카드 크게 |
+| [501](https://github.com/k-1026/TREAGENT/pull/501) | 소형 | `dev` | docs/supabase: 29번 game_plays 공유 DB 실행 기록 추가 |
+| [504](https://github.com/k-1026/TREAGENT/pull/504) | 소형 | `dev` | feat/개발부분: 사천성 다시 섞일 때 판 위쪽에 안내 표시 |
+| [505](https://github.com/k-1026/TREAGENT/pull/505) | 소정 | `dev` | fix/도구: dev/app이 안 바뀐 커밋은 Vercel 빌드 건너뛰기 |
+| [506](https://github.com/k-1026/TREAGENT/pull/506) | 민지 | `dev` | feat/개발부분: 홈 3D 방 하랑이를 3D 그림(앞·옆·뒤)으로 바꾸고 걷는 모습 추가 |
+| [507](https://github.com/k-1026/TREAGENT/pull/507) | 소형 | `dev` | feat/개발부분: 웃는 하랑이 얼굴을 새 그림으로 교체 |
+| [508](https://github.com/k-1026/TREAGENT/pull/508) | 소정 | `dev` | fix/개발부분: 순위표 보안 검사 반영 (사람당 열린 판 3개, 동작 빠르기·실제 시간 검사) |
+| [509](https://github.com/k-1026/TREAGENT/pull/509) | 소정 | `dev` | feat/개발부분: 가입 마무리(이메일 인증·아이디·비밀번호 필수)와 구글 로그인만 남기기 |
+| [510](https://github.com/k-1026/TREAGENT/pull/510) | 소정 | `presentation` | docs/발표: 12/03 설계서 html 추가 (시스템·AI 아키텍처, 화면·DB·API 설계) |
+| [511](https://github.com/k-1026/TREAGENT/pull/511) | 소정 | `dev` | chore/도구: 에이전트 스킬 설정 (interview-me 스킬, 이슈 트래커·라벨·도메인 문서) |
+| [512](https://github.com/k-1026/TREAGENT/pull/512) | 소형 | `dev` | fix/개발부분: 정지 아이콘 통일, 카드 쌓기 자동 채우기 위치·그림·완성 연출 수정 |
+| [513](https://github.com/k-1026/TREAGENT/pull/513) | 민지 | `dev` | feat/개발부분: 방 하랑이 그림에 입체감 더하기 (그림은 그대로, 그림자는 뺌) |
+| [514](https://github.com/k-1026/TREAGENT/pull/514) | 소정 | `presentation` | docs/발표: 12/03 설계서 남은 화면 캡처와 PDF·PPT 추가 |
+| [515](https://github.com/k-1026/TREAGENT/pull/515) | 소형 | `dev` | feat/개발부분: 홈 메뉴 버튼을 능금도장 그림으로 변경 |
+| [516](https://github.com/k-1026/TREAGENT/pull/516) | 소형 | `presentation` | docs/발표: 12/04 발표 정체성 조각 html 추가 (v1, v2) |
+| [517](https://github.com/k-1026/TREAGENT/pull/517) | 소정 | `dev` | feat/개발부분: 미션을 포즈 촬영·퀴즈·게임으로 바꾸고 걷기 시뮬레이션·완주 카드 팝업·장부 카드 추가, 화면 개발 문구 정리 |
+| [518](https://github.com/k-1026/TREAGENT/pull/518) | 소정 | `dev` | fix/개발부분: 지도 회전 화살표를 실제 꺾이는 방향으로 그리기 |
+| [519](https://github.com/k-1026/TREAGENT/pull/519) | 소정 | `dev` | feat/개발부분: 홈 3D 방 하랑이를 새 메시 모형으로 바꾸기 |
+| [520](https://github.com/k-1026/TREAGENT/pull/520) | 민지 | `dev` | feat/개발부분: 게임마다 배경음악 넣기, 대프리카 오르기 한 칸 효과음, 소리 켜기·끄기 버튼 |
+| [521](https://github.com/k-1026/TREAGENT/pull/521) | 소형 | `dev` | fix/개발부분: 방 바닥 햇빛 자국 제거 |
+| [522](https://github.com/k-1026/TREAGENT/pull/522) | 소형 | `dev` | feat/스토리보드: 캐릭터 홍보 영상 v53 렌더러·스토리보드 추가 |
+| [523](https://github.com/k-1026/TREAGENT/pull/523) | 민지 | `dev` | feat/스토리보드: 하랑이 영상 모음 8개 추가 (광고·릴스·소개·게임 영상) |
 
-## 아직 병합되지 않은 작업 (2026-12-03 조회)
+- 자동 승격 PR: [485](https://github.com/k-1026/TREAGENT/pull/485), [493](https://github.com/k-1026/TREAGENT/pull/493), [503](https://github.com/k-1026/TREAGENT/pull/503), [524](https://github.com/k-1026/TREAGENT/pull/524)
 
-### 열린 PR
+### 2026-12-04 (금)
+
+- 12/03 설계서와 PDF·PPT를 `dev`에도 추가(#525), `presentation`에서 설계서를 최신 `dev` 화면·관리자 탭·DB 표에 맞춰 갱신(#537)
+- 관리자 웹: 대시보드 막대 그래프 수정, 하네스(전체 점검) 탭과 탭별 설명 상자, 하네스·E2E 결과 요약을 공유 DB에 올려 배포된 관리자 화면에서 보기
+- E2E 점검을 새 미션 3종과 완주 카드 요청 형식에 맞춤, 서버 게임 규칙 복사본 다시 만들기, "누구야" 같은 인물 질문을 웹 검색하도록 잡담 판정 수정
+- 홈 3D 방 하랑이를 점 모형(가우시안 스플랫)으로: 조끼·배 색 나누기, 몸 윤곽과 팔 테두리, 더 낮은 시점, 밤 하늘 가로선 제거. 점 모형 원본의 출처와 사용 허가는 `[확인 필요]` (PR [532](https://github.com/k-1026/TREAGENT/pull/532) 본문 기준)
+- 폰 시스템 네비게이션 바가 있으면 모든 화면 내용과 버튼을 그 위로 올림 (홈·첫 만남 안내 아래 띠 수정 포함)
+- 홈 방 바깥 연출(날씨·시간)을 꾸미기에서 자동 또는 직접 고르기
+- 기능별 병렬 점검·리뷰·수정 루프 설계안 v1과 한 번에 돌리는 실행 프롬프트
+- 배경음악: 홈 낮·밤 곡(3초 교차)과 비·더위 효과음, 하랑이와 대화하기 화면 곡과 소리 버튼, 첫 만남 튜토리얼 장소별 곡(1.2초 교차), 멈출 때 0.8초 줄이기. 기기에서 듣는 확인은 미확인 (각 PR 본문 기준)
+- 기능별 병렬 점검 루프 실행: 하네스 `--lane` 옵션과 레인 8개 정의(#543), 레인별 검증된 지적 수정 7건(계정 #544, 코스·장소 #545, 하랑이 대화 #546, 미션 #547, 카드·일기 #548, 게임 #549, 관리자 #550). 로컬 통합에서 하네스 6개 통과·E2E 50세트 통과, 배포 서버 확인은 미확인 (PR 본문 기준)
+- 레인 수정 PR의 임시값(로그인 실패 한도 30, 이용자당 미션 티켓 5개, 게임 시간 하한 150ms·60ms, 관리자 쿠키 신뢰 30일)은 팀 결정 전입니다 `[결정 필요]`
+- 폰 실기기(안드로이드·아이폰)와 배포 화면 확인은 미확인입니다 (각 PR 본문 기준).
 
 | PR | 담당 | 대상 | 제목 |
 |---|---|---|---|
-| [482](https://github.com/k-1026/TREAGENT/pull/482) | 민지 | `dev` | fix/개발부분: 혼자 카드놀이 판 고르기 상자 정리 (낱말 줄바꿈·가운데 정렬·같은 줄 높이 맞춤·화면 세로 가운데) |
+| [525](https://github.com/k-1026/TREAGENT/pull/525) | 소정 | `dev` | docs/발표: 12/03 설계서와 PDF·PPT를 dev에 추가 |
+| [526](https://github.com/k-1026/TREAGENT/pull/526) | 소정 | `dev` | fix/개발부분: 관리자 대시보드 막대 그래프가 보이게 고치고 화면 정리 |
+| [527](https://github.com/k-1026/TREAGENT/pull/527) | 소정 | `dev` | fix/개발부분: E2E 점검을 새 미션 3종과 완주 카드 요청 형식에 맞추기 |
+| [528](https://github.com/k-1026/TREAGENT/pull/528) | 소정 | `dev` | feat/개발부분: 관리자 웹에 하네스(전체 점검) 탭과 탭별 설명 상자 추가 |
+| [529](https://github.com/k-1026/TREAGENT/pull/529) | 소정 | `dev` | fix/개발부분: 서버 게임 규칙 복사본 다시 만들고 "누구야" 질문을 웹 검색하도록 잡담 판정 고치기 |
+| [530](https://github.com/k-1026/TREAGENT/pull/530) | 소정 | `dev` | feat/개발부분: 하네스·E2E 점검 결과 요약을 공유 DB에 올려 배포된 관리자 화면에서 보이게 하기 |
+| [532](https://github.com/k-1026/TREAGENT/pull/532) | 소정 | `dev` | feat/개발부분: 홈 3D 방 하랑이를 점 모형(가우시안 스플랫)으로 바꾸고 조끼·팔 테두리, 정면 시점, 하늘 지평선 정리 |
+| [533](https://github.com/k-1026/TREAGENT/pull/533) | 소정 | `dev` | fix/개발부분: 폰 네비게이션 바가 있으면 모든 화면 내용을 그 위로 올리기 |
+| [534](https://github.com/k-1026/TREAGENT/pull/534) | 소정 | `dev` | feat/개발부분: 홈 방 바깥 연출을 꾸미기에서 자동 또는 직접 고르기 |
+| [535](https://github.com/k-1026/TREAGENT/pull/535) | 소정 | `dev` | docs/기획: 기능별 병렬 점검·리뷰·수정 루프 설계안 v1과 한 번에 돌리는 실행 프롬프트 추가 |
+| [537](https://github.com/k-1026/TREAGENT/pull/537) | 소정 | `presentation` | docs/발표: 12/03 설계서를 최신 dev 화면·관리자 탭·DB 표에 맞춰 갱신하고 PDF 다시 내보내기 |
+| [538](https://github.com/k-1026/TREAGENT/pull/538) | 소정 | `dev` | docs/개발부분: 개발 로그에 12/03 남은 작업과 12/04 작업 덧붙이기 (#482~#537) |
+| [539](https://github.com/k-1026/TREAGENT/pull/539) | 소형 | `dev` | feat/개발부분: 홈 낮·밤 배경음악과 비·더위 효과음 추가 |
+| [540](https://github.com/k-1026/TREAGENT/pull/540) | 소형 | `dev` | feat/개발부분: 하랑이와 대화하기 화면 배경음악 추가 |
+| [541](https://github.com/k-1026/TREAGENT/pull/541) | 소형 | `dev` | feat/개발부분: 배경음악을 멈출 때 0.8초 줄이기 |
+| [542](https://github.com/k-1026/TREAGENT/pull/542) | 소형 | `dev` | feat/개발부분: 첫 만남 튜토리얼 배경음악 추가 (장소별 곡, 교차) |
+| [543](https://github.com/k-1026/TREAGENT/pull/543) | 소정 | `dev` | feat/개발부분: 하네스 --lane 옵션과 레인 정의 추가 |
+| [544](https://github.com/k-1026/TREAGENT/pull/544) | 소정 | `dev` | fix/개발부분: 계정 점검 루프 지적 수정 |
+| [545](https://github.com/k-1026/TREAGENT/pull/545) | 소정 | `dev` | fix/개발부분: 코스·장소 점검 루프 지적 수정 |
+| [546](https://github.com/k-1026/TREAGENT/pull/546) | 소정 | `dev` | fix/개발부분: 하랑이 대화 점검 루프 지적 수정 |
+| [547](https://github.com/k-1026/TREAGENT/pull/547) | 소정 | `dev` | fix/개발부분: 미션 점검 루프 지적 수정 |
+| [548](https://github.com/k-1026/TREAGENT/pull/548) | 소정 | `dev` | fix/개발부분: 카드 장면 묘사 금지 목록 판정, 일기 퀴즈 통과 표시, 이미지 작업 기다리기 상한 고치기 |
+| [549](https://github.com/k-1026/TREAGENT/pull/549) | 소정 | `dev` | fix/개발부분: 시간 게임의 0초 기록과 두더지 몰아 누르기 막기 |
+| [550](https://github.com/k-1026/TREAGENT/pull/550) | 소정 | `dev` | fix/개발부분: 관리자 화면 미션 중단 오분류, 레인 실행 구분, E2E 실행 기록 상한, 로그인 전체 잠금 고치기 |
 
-- 이 로그를 올리는 PR은 제외했습니다.
+- 자동 승격 PR: [531](https://github.com/k-1026/TREAGENT/pull/531), [536](https://github.com/k-1026/TREAGENT/pull/536)
+
+## 아직 병합되지 않은 작업 (2026-12-04 조회)
+
+### 열린 PR
+
+- 없음 (이 로그를 올리는 PR은 제외)
 
 ### 병합하지 않고 닫은 PR
 
@@ -763,6 +854,7 @@
 | [278](https://github.com/k-1026/TREAGENT/pull/278) | `presentation` | docs/발표: 11/27 발표 HTML 초안 추가 |
 | [346](https://github.com/k-1026/TREAGENT/pull/346) | `main` | docs/기획: 역사 소재 규칙을 스토리 진행으로 한정 |
 | [446](https://github.com/k-1026/TREAGENT/pull/446) | `main` | dev → main: 홈 말풍선 승인 문구 제거 외 미반영 커밋 |
+| [502](https://github.com/k-1026/TREAGENT/pull/502) | `dev` | docs/도구: 웹·서버 배포 기준을 dev로 바꾸고 Vercel은 dev만 배포 |
 
 - 닫은 이유는 확인하지 않았습니다. 같은 내용이 다른 PR로 반영됐을 수 있습니다 `[확인 필요]`.
 
@@ -791,11 +883,12 @@
 
 - [ ] 로그 위치를 `dev/`로 둘지 (전체 작업 로그라 `archive/`도 후보)
 - [ ] 로그를 누가 언제 갱신할지 (갱신 방법은 `CLAUDE.md` "개발 로그")
+- [ ] 점검 루프 레인 수정의 임시값: 로그인 실패 한도 30(#544), 이용자당 미션 티켓 5개·시각 퀴즈 정답 범위(#547), 게임 시간 하한 150ms·60ms(#549), 관리자 쿠키 신뢰 30일(#550, D-19)
 - [ ] 아이폰에서 카드 저장에 daeprica 앨범을 쓸지 (PR [340](https://github.com/k-1026/TREAGENT/pull/340) 본문의 결정 칸이 비어 있음, 이후 결정 여부 `[확인 필요]`)
 
 ## 출처
 
-- `git log --remotes`, `git rev-list --count` (2026-12-03 조회)
-- GitHub PR 목록과 본문: `gh pr list --state all` (2026-12-03 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
+- `git log --remotes`, `git rev-list --count` (2026-12-04 조회)
+- GitHub PR 목록과 본문: `gh pr list --state all` (2026-12-04 조회), <https://github.com/k-1026/TREAGENT/pulls?q=is%3Apr>
 - 담당 이름과 역할: `README.md` "누가 무엇을", `plan/team_roles_v1.md`
 - 날짜별 요약은 커밋·PR 제목을 줄여 쓴 것입니다.

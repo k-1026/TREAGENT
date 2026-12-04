@@ -466,6 +466,8 @@ test('card: 장면 묘사 검사 — 금지 문장("no text")은 통과, 글자 
   const { checkScenePrompt } = await import('../src/agents/card/agent.js');
   assert.equal(checkScenePrompt('Harangi walking past brick houses, soft light, without any text, letters or logos.').ok, true);
   assert.equal(checkScenePrompt('Harangi next to a signboard with big letters in a cozy alley.').code, 'ASKS_TEXT');
+  assert.equal(checkScenePrompt('A warm alley at dusk with Harangi, warm light, no text, letters, or signs.').ok, true); // 쉼표 뒤 or 목록
+  assert.equal(checkScenePrompt('Old market street with Harangi, soft light, no readable text or shop signs.').ok, true); // 꾸밈말
   assert.equal(checkScenePrompt('최고의 하랑이가 골목을 걷는 따뜻한 장면이에요 정말로요.').code, 'BANNED_WORD');
   assert.equal(checkScenePrompt('short').code, 'BAD_LENGTH');
 });

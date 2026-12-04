@@ -20,7 +20,9 @@ const topN = (map, n) => [...map.values()].sort((a, b) => b.count - a.count).sli
 
 export function computeStats(runs, { now = Date.now(), range = 'day', limits = {}, staleAfterMs = 60_000 } = {}) {
   const duration = (r) => (r.endedAt ? Date.parse(r.endedAt) - Date.parse(r.startedAt) : null);
-  const isStale = (r) => !r.endedAt && now - Date.parse(r.startedAt) > staleAfterMs;
+  // staleAfterMs는 숫자 또는 (agent) => 숫자 (미션처럼 이용자를 기다리는 실행은 더 길게 본다)
+  const staleMs = (r) => (typeof staleAfterMs === 'function' ? staleAfterMs(r.agent) : staleAfterMs);
+  const isStale = (r) => !r.endedAt && now - Date.parse(r.startedAt) > staleMs(r);
 
   const agents = new Map();
   const reasons = new Map(); // agent|node|reason → count (코드 판정이 막은 이유, 에러)

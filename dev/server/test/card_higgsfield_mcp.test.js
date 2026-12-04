@@ -19,7 +19,7 @@ test('Higgsfield MCP: 작업을 하나 맡기고(use_unlim) 끝날 때까지 기
     jobs_wait: [{ structuredContent: { all_terminal: false, jobs: [{ index: 0, status: 'in_progress' }] } }, text({ all_terminal: true, jobs: [{ index: 0, status: 'completed', result_url: 'https://cdn.example/x.png' }] })],
   });
   const fetched = [];
-  const gen = createHiggsfieldMcpGen({ saved: { client: {}, tokens: {} }, refMediaIds: [REF], connectFn: m.connectFn, fetchFn: async (u) => (fetched.push(u), png) });
+  const gen = createHiggsfieldMcpGen({ saved: { client: {}, tokens: {} }, refMediaIds: [REF], connectFn: m.connectFn, pollGapMs: 0, fetchFn: async (u) => (fetched.push(u), png) });
   const r = await gen({ system: 's', user: 'Harangi at the alley' });
   assert.deepEqual(r.value, { base64: Buffer.from('PNG').toString('base64'), mime: 'image/png' });
   const sub = m.calls[0];
@@ -55,4 +55,26 @@ test('Higgsfield MCP 읽기 도우미: 어느 깊이에 있든 첫 값을 찾고
   assert.deepEqual(readResult(text({ a: 1 })), { a: 1 });
   assert.deepEqual(readResult({ content: [{ type: 'text', text: 'plain' }] }), { text: 'plain' });
   assert.throws(() => readResult({ isError: true }), { code: 'HF_TOOL_ERROR' });
+});
+
+test('Higgsfield MCP: 끝났는데 주소를 못 찾거나 모르는 상태면 되풀이하지 않고 멈추고, 주소 키에 url이 없어도 https 값을 쓴다', async () => {
+  const sub = () => [text({ jobs: [{ index: 0, job_id: JOB }] })];
+  const noUrl = fakeMcp({ generate_image_batch: sub(), jobs_wait: [text({ jobs: [{ status: 'completed', result: 'not-a-link' }] })] });
+  await assert.rejects(createHiggsfieldMcpGen({ saved: {}, connectFn: noUrl.connectFn, pollGapMs: 0 })({ user: 'u' }), { code: 'IMAGE_NO_URL' });
+  assert.equal(noUrl.calls.filter((c) => c.name === 'jobs_wait').length, 1);
+  const odd = fakeMcp({ generate_image_batch: sub(), jobs_wait: [text({ jobs: [{ status: 'mystery' }] })] });
+  await assert.rejects(createHiggsfieldMcpGen({ saved: {}, connectFn: odd.connectFn, pollGapMs: 0 })({ user: 'u' }), { code: 'IMAGE_UNKNOWN_STATUS' });
+  const err = fakeMcp({ generate_image_batch: sub(), jobs_wait: [text({ jobs: [{ status: 'error' }] })] });
+  await assert.rejects(createHiggsfieldMcpGen({ saved: {}, connectFn: err.connectFn, pollGapMs: 0 })({ user: 'u' }), { code: 'IMAGE_ERROR' });
+  const other = fakeMcp({ generate_image_batch: sub(), jobs_wait: [text({ jobs: [{ status: 'completed', image: 'https://cdn.example/y.png' }] })] });
+  const fetched = [];
+  await createHiggsfieldMcpGen({ saved: {}, connectFn: other.connectFn, pollGapMs: 0, fetchFn: async (u) => (fetched.push(u), png) })({ user: 'u' });
+  assert.deepEqual(fetched, ['https://cdn.example/y.png']);
+});
+
+test('Higgsfield MCP: 진행 중이면 정해진 간격을 두고 다시 묻고, 상한에서 멈춘다', async () => {
+  const waits = Array.from({ length: 40 }, () => text({ jobs: [{ status: 'in_progress' }] }));
+  const m = fakeMcp({ generate_image_batch: [text({ jobs: [{ index: 0, job_id: JOB }] })], jobs_wait: waits });
+  await assert.rejects(createHiggsfieldMcpGen({ saved: {}, connectFn: m.connectFn, pollGapMs: 0 })({ user: 'u' }), { code: 'IMAGE_TIMEOUT' });
+  assert.equal(m.calls.filter((c) => c.name === 'jobs_wait').length, 30);
 });

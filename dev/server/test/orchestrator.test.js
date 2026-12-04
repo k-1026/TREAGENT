@@ -368,3 +368,12 @@ test('칩 명령은 AI가 없어도(모델 null) 실행한다', async () => {
   assert.equal(r.kind, 'command');
   assert.equal(r.results[0].ok, true);
 });
+
+test('일기: 사진·게임 도장은 퀴즈가 없던 것이라 퀴즈 통과 여부를 비운다 (미통과로 쓰지 않는다)', async () => {
+  const stores = createMemoryGameStores();
+  await stores.stamp.addStamp({ userKey: 'user-1', placeId: 'J10', kind: 'photo', ticketId: 't' });
+  let input;
+  const diary = async (a) => { input = a; return { ok: true, text: '일기', source: 'llm' }; };
+  await createRunners(deps({ agents: { diary }, stores })).diary({}, request({ allPlaces: PLACES }));
+  assert.deepEqual(input.visits[0], { placeName: '계산성당', stamped: true, quizPassed: null });
+});

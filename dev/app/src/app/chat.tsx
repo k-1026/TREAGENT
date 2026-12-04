@@ -16,6 +16,7 @@ import { Text } from '../components/app_text';
 import { CONTENT } from '../components/phone_column';
 import { PixelSprite } from '../components/pixel_book';
 import { ScreenHead } from '../components/screen_head';
+import { SoundButton, useGameBgm } from '../games/shared/game_sound';
 import { COLOR } from '../lib/theme';
 import { askHarangi } from '../lib/agents_api';
 import { useKeyboardInset } from '../lib/use_keyboard_inset';
@@ -44,6 +45,7 @@ export default function ChatScreen() {
   const [input, setInput] = useState('');
   const nextId = useRef(1);
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useGameBgm('chat', true); // 이 화면에 있는 동안 배경음악 (소리 끄기·다른 화면으로 가면 멈춤)
 
   async function ask(text: string) {
     if (busy) return;
@@ -70,6 +72,7 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView style={[styles.safe, { paddingBottom: kb.open ? kb.inset : insets.bottom }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScreenHead
+        right={<SoundButton />}
         title="하랑이와 대화하기"
         sub="궁금한 걸 물어보세요"
         backLabel="‹ 뒤로"
