@@ -126,21 +126,30 @@ test('Supabase가 막거나 응답하지 않으면 429·503으로 알린다', as
 const loginFrom = (call, i, password = PASSWORD, username = 'harang01') =>
   call('/login', { body: { username, password }, headers: { 'X-Forwarded-For': `198.51.${Math.floor(i / 250)}.${i % 250}` } });
 
-test('같은 아이디는 접속 위치를 바꿔도 실패가 10번이 넘으면 429', async () => {
+test('같은 아이디는 접속 위치를 바꿔도 실패가 30번이 넘으면 429', async () => {
   await withServer(async (call) => {
-    for (let i = 0; i < 10; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
-    assert.equal((await loginFrom(call, 10)).status, 429);
+    for (let i = 0; i < 30; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
+    assert.equal((await loginFrom(call, 30)).status, 429);
     // 다른 아이디는 막히지 않는다
-    assert.equal((await loginFrom(call, 11, 'wrong', 'nobody99')).status, 401);
+    assert.equal((await loginFrom(call, 31, 'wrong', 'nobody99')).status, 401);
+  });
+});
+
+test('접속 위치 하나에서 남의 아이디로 틀린 비밀번호를 보내도, 주인은 다른 곳에서 로그인할 수 있다', async () => {
+  await withServer(async (call) => {
+    const attacker = { 'X-Forwarded-For': '203.0.113.7' };
+    for (let i = 0; i < 10; i += 1) assert.equal((await call('/login', { body: { username: 'harang01', password: 'wrong' }, headers: attacker })).status, 401);
+    assert.equal((await call('/login', { body: { username: 'harang01', password: 'wrong' }, headers: attacker })).status, 429); // 공격한 곳만 막힌다
+    assert.equal((await loginFrom(call, 0)).status, 200);
   });
 });
 
 test('성공한 로그인은 아이디별 실패 횟수에 세지 않는다', async () => {
   await withServer(async (call) => {
-    for (let i = 0; i < 9; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
-    for (let i = 9; i < 30; i += 1) assert.equal((await loginFrom(call, i)).status, 200);
-    assert.equal((await loginFrom(call, 30, 'wrong')).status, 401); // 10번째 실패
-    assert.equal((await loginFrom(call, 31)).status, 429);
+    for (let i = 0; i < 29; i += 1) assert.equal((await loginFrom(call, i, 'wrong')).status, 401);
+    for (let i = 29; i < 60; i += 1) assert.equal((await loginFrom(call, i)).status, 200);
+    assert.equal((await loginFrom(call, 60, 'wrong')).status, 401); // 30번째 실패
+    assert.equal((await loginFrom(call, 61)).status, 429);
   });
 });
 
@@ -267,6 +276,15 @@ test('SUPABASE_URL이나 SUPABASE_ANON_KEY가 없으면 아이디 로그인을 �
 });
 
 // ---------- CAPTCHA: 검사는 Supabase가 하고, 서버는 앱이 받은 값을 그대로 넘긴다 ----------
+test('로그인 토큰 검사처럼, 이 컴퓨터의 로컬 Supabase(http)에서도 아이디 로그인을 만든다', () => {
+  for (const url of ['http://127.0.0.1:54321', 'http://localhost:54321/']) {
+    assert.equal(typeof createPasswordLoginFromEnv({ SUPABASE_URL: url, SUPABASE_ANON_KEY: 'k' }), 'function', url);
+  }
+  for (const url of ['http://abc.supabase.test', 'http://127.0.0.1.example.test', 'http://localhost:54321/evil']) {
+    assert.equal(createPasswordLoginFromEnv({ SUPABASE_URL: url, SUPABASE_ANON_KEY: 'k' }), null, url);
+  }
+});
+
 test('아이디 로그인은 CAPTCHA 값을 Supabase 호출에 넘긴다 (긴 값도 받는다)', async () => {
   const seen = [];
   const passwordLogin = async (input) => { seen.push(input); return fakeLogin(input); };

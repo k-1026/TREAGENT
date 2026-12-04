@@ -25,8 +25,7 @@ test('출구: 좌표처럼 보이는 숫자는 지우고, 긴 글은 자르지 �
 });
 
 async function serve(handler) {
-  const app = express();
-  app.use(express.json());
+  const app = express(); // app.js처럼 /agents 앞에 전체 본문 파서를 두지 않는다
   const gate = createGate();
   app.use('/agents', gate.in, gate.out, handler);
   app.use('/recommend', gate.out, (req, res) => res.json({ route: { title: '맑은날 근대골목길', reason: '유일한 길이에요.', placeReasons: [{ placeId: 'a', reason: '최초의 성당이에요.' }] } }));
@@ -35,7 +34,7 @@ async function serve(handler) {
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = async (path, body) => {
     const res = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    return { status: res.status, body: await res.json() };
+    return { status: res.status, body: await res.json().catch(() => null) };
   };
   return { post, close: () => new Promise((r) => server.close(r)) };
 }
@@ -68,4 +67,44 @@ test('출구: 모든 에이전트 답의 글(reply·text·caption·hint·reason)
     assert.equal(rec.body.route.placeReasons[0].reason, OUT_FALLBACK);
     assert.equal(rec.body.route.title, '맑은날 근대골목길');
   } finally { await s.close(); }
+});
+
+test('입구: 주소 끝의 / 나 대문자로 바꿔도 위험한 말 검사를 건너뛰지 못한다', async () => {
+  let reached = 0;
+  const s = await serve((req, res) => { reached += 1; res.json({ reply: '안녕하세요' }); });
+  try {
+    for (const path of ['/agents/chat/', '/agents/CHAT', '/agents/Chat//', '/agents/TALK/']) {
+      const body = /chat/i.test(path) ? { question: '쓰러질 것 같아' } : { text: '숨이 안 쉬어져요' };
+      assert.deepEqual((await s.post(path, body)).body, { reply: SAFETY_REPLY, kind: 'safety' }, path);
+    }
+    assert.equal(reached, 0);
+  } finally { await s.close(); }
+});
+
+test('입구: 문지기는 작은 본문 주소의 크기 제한을 풀지 않는다', async () => {
+  const app = express();
+  const gate = createGate();
+  const router = express.Router();
+  const small = express.json({ limit: '16kb' });
+  const big = express.json({ limit: '8mb' });
+  let reached = 0;
+  const ok = (req, res) => { reached += 1; res.json({ reply: 'ok' }); };
+  router.post('/chat', small, ok);
+  router.post('/mission/hint', small, ok);
+  router.post('/talk', big, ok);
+  app.use('/agents', gate.in, gate.out, router);
+  const server = http.createServer(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.status);
+  try {
+    const huge = 'a'.repeat(200 * 1024);
+    assert.equal(await send('/agents/chat', { question: huge }), 413);
+    assert.equal(await send('/agents/chat/', { question: huge }), 413);
+    assert.equal(await send('/agents/mission/hint', { placeId: huge }), 413);
+    assert.equal(reached, 0);
+    assert.equal(await send('/agents/talk', { text: '안녕', imageBase64: huge }), 200); // 사진이 있는 /talk는 크게 받는다
+    assert.equal(await send('/agents/chat', { question: '안녕' }), 200);
+    assert.equal(reached, 2);
+  } finally { await new Promise((r) => server.close(r)); }
 });

@@ -147,15 +147,20 @@ export function createTokenVerifier({ supabaseUrl, mode = 'jwks', anonKey, fetch
   };
 }
 
+// Supabase 주소로 쓸 수 있는지 본다. 토큰 검사와 아이디 로그인(account/password_login.js)이 같은 기준을 쓴다.
+// https만 받는다. 예외: 이 컴퓨터의 로컬 Supabase(supabase start, http://127.0.0.1:54321 등)는 http도 받는다 (개발·E2E 점검용)
+export function isUsableSupabaseUrl(url) {
+  if (!url || /YOUR_PROJECT_REF/.test(url)) return false;
+  return /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(url);
+}
+
 // 환경 변수에서 만든다. 설정이 없으면 null (그러면 일행 API는 503 AUTH_NOT_CONFIGURED).
 //   SUPABASE_URL: Supabase 프로젝트 주소.
 //   SUPABASE_AUTH_MODE: jwks(기본) 또는 user. 프로젝트가 이전 방식(HS256)이면 user.
 //   SUPABASE_ANON_KEY: user 방식에서만 필요한 공개(anon, publishable) 키. service role 키를 넣지 않는다.
 export function createTokenVerifierFromEnv(env = process.env) {
   const url = env.SUPABASE_URL;
-  // https만 받는다. 예외: 이 컴퓨터의 로컬 Supabase(supabase start, http://127.0.0.1:54321 등)는 http도 받는다 (개발·E2E 점검용)
-  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(url ?? '');
-  if (!url || /YOUR_PROJECT_REF/.test(url) || (!/^https:\/\//.test(url) && !local)) return null;
+  if (!isUsableSupabaseUrl(url)) return null;
   const mode = env.SUPABASE_AUTH_MODE === 'user' ? 'user' : 'jwks';
   if (mode === 'user' && !env.SUPABASE_ANON_KEY) return null;
   return createTokenVerifier({ supabaseUrl: url, mode, anonKey: env.SUPABASE_ANON_KEY });
