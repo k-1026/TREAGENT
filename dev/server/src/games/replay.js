@@ -42,9 +42,13 @@ export const RATE = {
   tetrisClearMs: 1000, // 줄을 지우면 앱 중력 타이머가 새로 걸려 게임 시간이 덜 세지므로 지운 번마다 1초를 더 쳐 준다
   stairsStepMs: 30, // 계단: 한 칸에 게임 시간 30ms
   timedActionMs: 40, // 짝 맞추기·사천성·카드 쌓기: 한 동작에 40ms
+  timedMinActionMs: 150, // 시간 게임: 판 전체 게임 시간이 동작 수 × 150ms보다 짧으면 거절 (BURST로 봐주지 않는다) [확인 필요: 실제 플레이로 맞추기]
+  moleTapMs: 60, // 두더지: 누르기 한 번에 게임 시간 60ms
   burst: 20,
 };
 const tooFast = (actions, gameMs, perMs) => actions > RATE.burst + gameMs / perMs;
+// 시간 게임(깬 판)은 앱이 보낸 times로 줄을 세우므로, 몇 번 안 되는 동작을 0ms로 적어 BURST 안에 숨기는 기록을 막는다.
+const tooQuick = (actions, gameMs) => gameMs < actions * RATE.timedMinActionMs;
 
 // 그림 이름 대신 쓰는 id. 짝 규칙은 "같은 id인가"만 보므로 이름이 달라도 결과가 같다.
 const PLACEHOLDER_IDS = Array.from({ length: 16 }, (_, i) => `i${i}`);
@@ -95,6 +99,7 @@ function replayMole(log, rand) {
       g = mole.whack(g, a, rand);
     } else return fail('BAD_ACTION');
   }
+  if (tooFast(n, g.now, RATE.moleTapMs)) return fail('TOO_FAST'); // 틱마다 구멍을 모두 누르는 기록을 막는다
   return { ok: true, score: g.score, cleared: g.over, gameMs: g.now, moves: n };
 }
 
@@ -137,6 +142,7 @@ function replayCardFlip(log, times, rand, mode) {
   }
   if (tooFast(log.length, lastT, RATE.timedActionMs)) return fail('TOO_FAST');
   const cleared = cardFlip.isDone(g);
+  if (cleared && tooQuick(log.length, lastT)) return fail('TOO_FAST'); // 깬 판만 줄을 세우고 미션을 통과하므로 깬 판만 본다
   return { ok: true, score: cleared ? 1 : 0, cleared, gameMs: lastT, moves: g.moves };
 }
 
@@ -157,6 +163,7 @@ function replaySacheon(log, times, rand, mode) {
   }
   if (tooFast(log.length, lastT, RATE.timedActionMs)) return fail('TOO_FAST');
   const cleared = sacheon.isDone(g);
+  if (cleared && tooQuick(log.length, lastT)) return fail('TOO_FAST'); // 깬 판만 줄을 세우고 미션을 통과하므로 깬 판만 본다
   return { ok: true, score: cleared ? 1 : 0, cleared, gameMs: lastT, moves: taps, hints: g.hints };
 }
 
@@ -181,6 +188,7 @@ function replaySolitaire(log, times, rand, modeKey) {
   }
   if (tooFast(log.length, lastT, RATE.timedActionMs)) return fail('TOO_FAST');
   const cleared = solitaireWon(g);
+  if (cleared && tooQuick(log.length, lastT)) return fail('TOO_FAST');
   return { ok: true, score: cleared ? 1 : 0, cleared, gameMs: lastT, moves: g.moves };
 }
 
