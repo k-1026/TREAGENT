@@ -122,7 +122,13 @@ export default function TitleScreen() {
 
       {/* 장부·능금·로고 묶음: 원래 크기로 그린 뒤 화면에 맞춰 통째로 줄인다 */}
       <View style={styles.stage} onLayout={onStageLayout}>
-        <View style={[styles.stageInner, { transform: [{ scale }] }]}>
+        {/* 줄인 만큼 위아래 여백을 음수로 빼서, 화면에서 차지하는 높이가 줄어든 크기와 같게 한다 (버튼과 겹치지 않음) */}
+        <View
+          style={[
+            styles.stageInner,
+            { transform: [{ scale }], marginTop: -(STAGE_H * (1 - scale)) / 2, marginBottom: -(STAGE_H * (1 - scale)) / 2 },
+          ]}
+        >
           <View style={styles.scene}>
             <View style={styles.bookWrap}>
               <Image
@@ -179,7 +185,7 @@ const styles = StyleSheet.create({
   wind: { position: 'absolute', left: 0, height: 3, backgroundColor: '#fff' },
 
   // 묶음 자리: 버튼과 아래 여백을 뺀 나머지 세로 공간 전부
-  stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
+  stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'flex-end' },
   // 묶음 본체: 늘 원래 크기로 그리고, transform scale로 가운데를 기준으로 줄인다
   stageInner: { width: STAGE_W, height: STAGE_H, alignItems: 'center' },
   // 장면: 위 여백 20 + 장부 210 + 능금이 장부 아래로 튀어나온 45
@@ -190,10 +196,10 @@ const styles = StyleSheet.create({
 
   // 로고 그림(assets/title_logo.webp, 원본 1807x870): 가로 320에 맞춘다
   // marginLeft 14: 로고 그림의 보이는 중심을 책+능금 묶음의 보이는 중심(약 x=487)에 맞춘다 (약 7px 오른쪽)
-  logo: { width: 320, height: 154, marginTop: 10, marginLeft: 14 }, // marginTop 10: 능금 아래에서 시작
+  logo: { width: 320, height: 154, marginTop: -30, marginBottom: -30, marginLeft: 14 }, // marginTop -30: 장면 아래 여백을 줄임 (로고 그림 위쪽 빈 부분이 겹쳐 붙는다)
 
   // 버튼 (아래쪽 고정)
-  actions: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 24, gap: 14 },
+  actions: { paddingHorizontal: 24, paddingTop: 0, paddingBottom: 24, gap: 14 },
   // 아래 여백: 남는 공간의 1/6만 갖고 최대 126. 나머지는 묶음 자리가 가져간다
   bottomSpace: { flexGrow: 0.2, flexBasis: 0, maxHeight: 126 },
   button: { paddingVertical: 13, paddingHorizontal: 14, alignItems: 'center' },
