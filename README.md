@@ -28,7 +28,17 @@
 <img src="brand/images/characters/motion/harangi_title_screen.gif" alt="하랑이 타이틀 화면" width="280">
 </div>
 
-**시연 영상**
+**시연 영상** (그림은 영상 전체를 빨리 돌린 미리보기입니다. 누르면 전체 영상이 열립니다)
+
+<table>
+<tr>
+<td align="center"><a href="storyboard/harangi_video/game_full_v2.mp4"><img src="storyboard/harangi_video/game_full_v2_preview.webp" width="150" alt="전체 게임 영상 빨리보기"></a><br>전체 게임 영상<br>51.8초</td>
+<td align="center"><a href="storyboard/harangi_video/app_demo_signup_v1.mp4"><img src="storyboard/harangi_video/app_demo_signup_preview.webp" width="150" alt="실기기: 가입과 첫 이야기 빨리보기"></a><br>실기기: 가입과 첫 이야기<br>95.4초</td>
+<td align="center"><a href="storyboard/harangi_video/app_demo_trip_v1.mp4"><img src="storyboard/harangi_video/app_demo_trip_preview.webp" width="150" alt="실기기: 여행 한 번 빨리보기"></a><br>실기기: 여행 한 번<br>4분 15초</td>
+<td align="center"><a href="storyboard/harangi_video/route_sim_v1.mp4"><img src="storyboard/harangi_video/route_sim_preview.webp" width="150" alt="길찾기 시뮬레이션 빨리보기"></a><br>길찾기 시뮬레이션<br>33.0초</td>
+<td align="center"><a href="storyboard/harangi_video/game_screen_v1.mp4"><img src="storyboard/harangi_video/game_screen_preview.webp" width="150" alt="게임 화면 영상 빨리보기"></a><br>게임 화면 영상<br>39.9초</td>
+</tr>
+</table>
 
 | 영상 | 내용 | 길이 |
 |---|---|---|
