@@ -36,6 +36,7 @@ import { ScoreBox } from '../../games/shared/score_bar';
 import { COLOR, pxBox } from '../../lib/theme';
 import { useNavSpace } from '../../games/shared/nav_space';
 import { GAME_TEXT } from '../../games/shared/game_text';
+import { requestGameMissionDone } from '../../lib/game_mission_request';
 
 const HEAD_H = 100; // ScreenHead 높이
 const BAR_H = 64; // 시도·쌍·하랑이 줄
@@ -44,7 +45,13 @@ const PAD = 16;
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/games'));
 
 export default function CardFlipScreen() {
-  const { place, name } = useLocalSearchParams<{ place?: string; name?: string }>();
+  const { place, name, mission } = useLocalSearchParams<{ place?: string; name?: string; mission?: string }>();
+  // 미션으로 연 게임: [미션 완료]를 누르면 여행 화면으로 돌아가 바로 미션 완료를 낸다 (도장 판정은 서버, 도착 위치만 확인)
+  const fromMission = mission === '1';
+  const missionDone = () => {
+    requestGameMissionDone();
+    goBack();
+  };
   const placeName = name ?? (place ? stations[place]?.name : undefined);
   const bg = placeBackground(place);
 
@@ -140,11 +147,12 @@ export default function CardFlipScreen() {
               <GameCover
                 title="다 찾았어요!"
                 sub={`${game.moves}번 만에 짝을 다 맞췄어요.`}
-                button="다시 하기"
-                onPress={() => void begin(game.size)}
+                button={fromMission ? '미션 완료' : '다시 하기'}
+                onPress={fromMission ? missionDone : () => void begin(game.size)}
                 note={board.line}
                 button2="순위 보기"
                 onPress2={board.openBoard}
+                {...(fromMission ? { button3: '다시 하기', onPress3: () => void begin(game.size) } : {})}
               />
             )}
           </View>

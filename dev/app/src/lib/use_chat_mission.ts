@@ -45,7 +45,7 @@ async function readPosition(): Promise<{ pos?: { latitude: number; longitude: nu
 
 // think: 생각 과정 (lib/use_thinking.ts). 시작·제출 동안 서버 단계를 보여 주고 끝나면 접은 요약을 남긴다.
 type Think = { begin: () => void; onStep: OnStep; end: () => TalkCard | null };
-export function useChatMission(o: { placeIds: string[]; courseTitle: string; theme?: string; onEnd: (stamped: boolean) => void; think?: Think }) {
+export function useChatMission(o: { placeIds: string[]; courseTitle: string; theme?: string; onEnd: (stamped: boolean, placeId?: string) => void; think?: Think }) {
   const talk = useTripTalk();
   const { push, setMission, currentMission, nextSeq } = talk;
   const { placeIds, courseTitle, theme, onEnd, think } = o;
@@ -105,9 +105,10 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
       return;
     }
     if (r.data.status === 'stamped') {
+      const placeId = currentMission()?.placeId; // 개발 모드에서 이 여행의 도장으로 남긴다 (travel.tsx endMission)
       push({ who: 'hara', text: line('stamped'), card: { type: 'stamp' } });
       setMission(null);
-      onEnd(true);
+      onEnd(true, placeId);
       return;
     }
     if (r.data.status === 'held') {
@@ -118,7 +119,7 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     }
     push({ who: 'hara', text: retryText(r.data.code, r.data.submitsLeft) });
     setMission((cur) => (cur ? { ...cur, status: 'ready', submitsLeft: r.data.submitsLeft ?? cur.submitsLeft } : cur));
-  }, [push, setMission, onEnd]);
+  }, [push, setMission, onEnd, currentMission]);
 
   const context = { step: 'mission' as const, placeIds, courseTitle, theme };
 
@@ -136,7 +137,8 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
       return;
     }
     think?.begin();
-    const r = await submitMissionAnswer(m.ticketId, { answer: text }, context, pos, think?.onStep);
+    // 개발 모드면 시연용 제출로 표시한다 (서버가 MISSION_SIM_ALLOWED=1이면 도장을 DB에 쓰지 않는다)
+    const r = await submitMissionAnswer(m.ticketId, { answer: text, ...(__DEV__ ? { sim: true } : {}) }, context, pos, think?.onStep);
     thinkEnd();
     if (stale(m.seq)) return;
     settle(r);
@@ -181,7 +183,7 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     const m = currentMission();
     if (!m || m.status !== 'ready' || m.kind !== 'game' || !m.game) return;
     setMission({ ...m, played: true });
-    router.push({ pathname: `/games/${m.game.id}` as never, params: { place: m.placeId, name: m.placeName } });
+    router.push({ pathname: `/games/${m.game.id}` as never, params: { place: m.placeId, name: m.placeName, mission: '1' } }); // mission: 끝 화면에 [미션 완료]를 보인다
   }, [currentMission, setMission]);
 
   // 게임 미션 제출 ([미션 완료]): 낼 것은 없다. 서버는 도착 위치만 확인하고 도장을 준다 (순위표는 보지 않는다)
@@ -199,7 +201,7 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
       return;
     }
     think?.begin();
-    const r = await submitMissionAnswer(m.ticketId, {}, context, pos, think?.onStep);
+    const r = await submitMissionAnswer(m.ticketId, __DEV__ ? { sim: true } : {}, context, pos, think?.onStep); // 개발 모드: 시연용 제출
     thinkEnd();
     if (stale(m.seq)) return;
     settle(r);
