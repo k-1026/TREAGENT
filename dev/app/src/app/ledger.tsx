@@ -16,7 +16,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/app_text';
-import { BottomTab } from '../components/bottom_tab';
 import { EmptyState } from '../components/empty_state';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
@@ -71,7 +70,7 @@ export default function LedgerScreen() {
 
   return (
     <View style={styles.safe}>
-      <ScreenHead title="장부" sub="하랑이와 함께 걸어 확인한 기록" />
+      <ScreenHead title="장부" sub="하랑이와 함께 걸어 확인한 기록" backLabel="‹ 뒤로" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
 
       <ScrollView contentContainerStyle={[CONTENT, styles.scroll]}>
         <View style={styles.seg} accessibilityRole="tablist">
@@ -164,7 +163,6 @@ export default function LedgerScreen() {
         ) : null}
       </ScrollView>
 
-      <BottomTab current="ledger" />
     </View>
   );
 }
