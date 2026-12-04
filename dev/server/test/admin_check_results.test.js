@@ -55,7 +55,7 @@ test('createPgCheckReader: DB 줄을 파일 기록과 같은 모양으로 바꾼
     ? [{ run_id: 'h1', label: null, started_at: new Date('2026-12-04T00:00:00Z'), ended_at: null, ms: 3, all_pass: true, body: { checks: [{ id: 'unit', result: 'pass' }] } }]
     : [{ body: { runId: 'e', setNo: 2, startedAt: 'b', steps: [] } }, { body: { runId: 'e', setNo: 1, startedAt: 'a', steps: [] } }]);
   const reader = createPgCheckReader({ query });
-  assert.deepEqual(await reader.harnessRuns(), [{ runId: 'h1', label: null, startedAt: '2026-12-04T00:00:00.000Z', endedAt: null, ms: 3, allPass: true, checks: [{ id: 'unit', result: 'pass' }], source: 'db' }]);
+  assert.deepEqual(await reader.harnessRuns(), [{ runId: 'h1', label: null, startedAt: '2026-12-04T00:00:00.000Z', endedAt: null, ms: 3, allPass: true, lane: null, checks: [{ id: 'unit', result: 'pass' }], source: 'db' }]);
   assert.deepEqual((await reader.e2eSets()).map((s) => [s.setNo, s.source]), [[1, 'db'], [2, 'db']]);
 });
 

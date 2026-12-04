@@ -65,3 +65,17 @@ test('기간 값: 모르는 값은 day, since 계산', () => {
   assert.equal(sinceOf('day', NOW), iso(NOW - 86400_000));
   assert.equal(sinceOf('all', NOW), null);
 });
+
+test('computeStats: staleAfterMs를 에이전트별 함수로 주면 미션처럼 이용자를 기다리는 실행은 더 길게 본다', async () => {
+  const { computeStats } = await import('../src/admin/stats.js');
+  const now = Date.parse('2026-12-03T00:10:00Z');
+  const runs = [
+    { runId: 'm', agent: 'mission_photo', startedAt: '2026-12-03T00:05:00Z', endedAt: null, status: 'running', steps: [], calls: [] },
+    { runId: 'c', agent: 'course', startedAt: '2026-12-03T00:05:00Z', endedAt: null, status: 'running', steps: [], calls: [] },
+  ];
+  const fixed = computeStats(runs, { now, staleAfterMs: 60_000 });
+  const perAgent = computeStats(runs, { now, staleAfterMs: (agent) => (agent.startsWith('mission_') ? 30 * 60_000 : 60_000) });
+  const st = (r, a) => r.byAgent.find((x) => x.agent === a).stale;
+  assert.deepEqual([st(fixed, 'mission_photo'), st(fixed, 'course')], [1, 1]);
+  assert.deepEqual([st(perAgent, 'mission_photo'), st(perAgent, 'course')], [0, 1]);
+});

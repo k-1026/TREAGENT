@@ -897,6 +897,7 @@ function pageE2e() {
   return h('div', {}, head,
     notes.map((n) => h('p', { class: 'notice' }, n)),
     e.badLines ? h('p', { class: 'notice' }, `읽지 못한 기록 ${e.badLines}줄이 있습니다.`) : null,
+    e.runsCapped ? h('p', { class: 'notice' }, '실행 기록이 많아 최근 것만 이었습니다. 오래된 세트는 단계별 실패 노드가 비어 보일 수 있습니다.') : null,
     e2eLiveCard(e),
     h('div', { class: 'kpis' },
       kpi('세트', num(t.sets), `파일 ${e.files.length}개${e.dbSets ? ` · 공유 DB ${e.dbSets}세트` : ''}`),
@@ -961,7 +962,7 @@ function pageHarness() {
   const head = h('div', {}, h('div', { class: 'card-head' }, h('h2', {}, '하네스 (전체 점검)'), h('button', { type: 'button', onclick: refreshPage }, '새로 읽기')),
     h('p', { class: 'muted' }, '이 화면은 3초마다 새로 읽습니다. 실행: 서버를 node --env-file=.env.e2e src/index.js로 켠 뒤, dev/server에서 node --env-file=.env.e2e scripts/harness.mjs --base http://127.0.0.1:3010 --upload (로컬 Supabase 전용, --upload를 붙이면 결과 요약이 공유 DB에 올라가 배포된 관리자 화면에서도 보입니다). 시각은 한국 시간입니다.'));
   if (!hn) return h('div', {}, head, h('p', { class: 'muted' }, '불러오는 중…'));
-  const last = hn.runs[0];
+  const last = hn.runs.find((r) => !r.lane) ?? hn.runs[0]; // 레인 실행(--lane)은 일부 점검만 돌므로 전체 실행을 먼저 보인다
   const tried = last ? last.checks.filter((c) => c.result !== 'skipped') : [];
   return h('div', {}, head,
     hn.badFiles ? h('p', { class: 'notice' }, `읽지 못한 기록 ${hn.badFiles}개가 있습니다.`) : null,
@@ -969,19 +970,19 @@ function pageHarness() {
     harnessLiveCard(hn),
     !last ? h('p', { class: 'notice' }, '아직 끝난 실행이 없습니다. 로컬에서 실행기를 돌리면 HARNESS_RESULTS_DIR(기본 dev/server/harness_results)에 기록이 쌓이고, --upload를 붙이면 공유 DB에도 올라갑니다.') : h('div', {},
       h('div', { class: 'kpis' },
-        kpi('마지막 결과', last.allPass ? '전체 통과' : '실패 있음', fmtKst(last.endedAt), last.allPass ? '' : 'bad'),
+        kpi('마지막 결과', last.lane ? (last.allPass ? `레인 ${last.lane} 통과` : `레인 ${last.lane} 실패`) : last.allPass ? '전체 통과' : '실패 있음', fmtKst(last.endedAt), last.allPass ? '' : 'bad'),
         kpi('통과한 점검', `${tried.filter((c) => c.result === 'pass').length}/${tried.length}`, last.checks.length > tried.length ? `건너뜀 ${last.checks.length - tried.length}` : '건너뜀 없음'),
         kpi('걸린 시간', fmtMs(last.ms), `${last.label ?? last.runId} · ${last.source === 'db' ? '공유 DB' : '로컬'}`),
-        kpi('최근 실행', `${hn.allPassRuns}/${hn.total}`, '전체 통과한 실행 수', hn.allPassRuns < hn.total ? 'bad' : '')),
+        kpi('최근 실행', `${hn.allPassRuns}/${hn.total}`, hn.laneRuns ? `전체 통과한 실행 수 (레인 실행 ${hn.laneAllPassRuns ?? 0}/${hn.laneRuns}은 따로 셈)` : '전체 통과한 실행 수', hn.allPassRuns < hn.total ? 'bad' : '')),
       h('div', { class: 'card' }, h('h3', {}, '마지막 실행의 점검별 결과'),
         table(['점검', '무엇을 보나', '결과', '시간', '이유', '자세히'], last.checks.map((c) => {
           const meta = hn.checks.find((x) => x.id === c.id) ?? { label: c.id, what: '' };
           return [meta.label, meta.what, harnessChip(c.result), fmtMs(c.ms), c.reason ?? '-', c.detail ? textDetails(c.detail, true) : '-'];
         }), '점검 기록이 없습니다.')),
-      h('div', { class: 'card' }, h('h3', {}, '점검별 최근 기록'),
+      h('div', { class: 'card' }, h('h3', {}, '점검별 최근 기록 (전체 실행만)'),
         table(['점검', '통과', '마지막 실패 이유'], hn.byCheck.map((b) => [b.label, b.runs ? `${b.pass}/${b.runs}` : '-', b.lastFailReason ?? '-']), '기록이 없습니다.')),
       h('div', { class: 'card' }, h('h3', {}, '최근 실행'),
-        table(['시각', '이름', '출처', ...hn.checks.map((c) => c.label), '시간'], hn.runs.map((r) => [fmtKst(r.startedAt), r.label ?? '-', r.source === 'db' ? '공유 DB' : '로컬', ...hn.checks.map((c) => {
+        table(['시각', '이름', '출처', ...hn.checks.map((c) => c.label), '시간'], hn.runs.map((r) => [fmtKst(r.startedAt), [r.lane ? `레인 ${r.lane}` : null, r.label].filter(Boolean).join(' · ') || '-', r.source === 'db' ? '공유 DB' : '로컬', ...hn.checks.map((c) => {
           const row = r.checks.find((x) => x.id === c.id);
           return row ? harnessChip(row.result) : '-';
         }), fmtMs(r.ms)]), '기록이 없습니다.'))));

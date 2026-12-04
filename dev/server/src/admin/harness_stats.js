@@ -87,13 +87,22 @@ export async function readRalphState(file) {
   }
 }
 
+// 레인 실행(--lane)인지: 기록의 lane 값, 없으면 runId 끝의 '_lane-<id>'로 본다.
+export function laneOf(run) {
+  if (typeof run?.lane === 'string' && run.lane) return run.lane;
+  return /_lane-([a-z0-9_]+?)(?:_|$)/i.exec(String(run?.runId ?? ''))?.[1] ?? null;
+}
+
 // 점검별 최근 결과 요약: 최근 실행들에서 점검마다 통과 횟수와 마지막 실패 이유를 센다.
-export function summarizeHarness(runs) {
+//   레인 실행은 그 레인 테스트와 호출만 돌므로 전체 점검 통계(byCheck, allPassRuns)에는 넣지 않고 따로 센다.
+export function summarizeHarness(allRuns) {
+  const runs = allRuns.filter((r) => !laneOf(r));
   const byCheck = HARNESS_CHECKS.map((c) => {
     const rows = runs.map((r) => r.checks.find((x) => x.id === c.id)).filter(Boolean);
     const tried = rows.filter((x) => x.result !== 'skipped');
     const lastFail = rows.find((x) => x.result === 'fail') ?? null;
     return { id: c.id, label: c.label, what: c.what, runs: tried.length, pass: tried.filter((x) => x.result === 'pass').length, lastFailReason: lastFail?.reason ?? null };
   });
-  return { checks: HARNESS_CHECKS, byCheck, total: runs.length, allPassRuns: runs.filter((r) => r.allPass).length };
+  const lanes = allRuns.filter((r) => laneOf(r));
+  return { checks: HARNESS_CHECKS, byCheck, total: runs.length, allPassRuns: runs.filter((r) => r.allPass).length, laneRuns: lanes.length, laneAllPassRuns: lanes.filter((r) => r.allPass).length };
 }
