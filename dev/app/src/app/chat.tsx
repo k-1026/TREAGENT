@@ -45,7 +45,7 @@ export default function ChatScreen() {
   const [input, setInput] = useState('');
   const nextId = useRef(1);
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  useGameBgm('chat', true); // 이 화면에 있는 동안 배경음악 (소리 끄기·다른 화면으로 가면 멈춤)
+  useGameBgm('chat', true, 1500); // 이 화면에 있는 동안 배경음악 (1.5초 페이드인, 소리 끄기·다른 화면으로 가면 멈춤)
 
   async function ask(text: string) {
     if (busy) return;
