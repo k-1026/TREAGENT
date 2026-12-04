@@ -32,7 +32,7 @@
 
 | 영상 | 내용 | 길이 |
 |---|---|---|
-| ▶ [전체 게임 영상 최종본 v2](storyboard/harangi_video/game_full_v2.mp4) | 앱 전체 흐름 시연 (대표, 이전 [v1](storyboard/harangi_video/game_full_v1.mp4) 39.9초) | 44.4초 |
+| ▶ [전체 게임 영상 최종본 v2](storyboard/harangi_video/game_full_v2.mp4) | 앱 전체 흐름 시연 (대표, 가입·방 꾸미기·능금도장 메뉴 포함, 이전 [v1](storyboard/harangi_video/game_full_v1.mp4) 44.4초) | 51.8초 |
 | ▶ [길찾기 시뮬레이션](storyboard/harangi_video/route_sim_v1.mp4) | 길찾기 과정 시뮬레이션 | 33.0초 |
 | ▶ [게임 화면 영상](storyboard/harangi_video/game_screen_v1.mp4) | 실제 앱 화면 | 39.9초 |
 
