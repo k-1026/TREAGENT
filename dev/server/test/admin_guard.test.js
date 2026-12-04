@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { createAdminGuard, createAdminGuardFromEnv, sameOriginOnly } from '../src/admin/admin_guard.js';
 
 // 가짜 요청·응답: 결과를 { passed, status, body }로 돌려준다
-async function run(guard, { addr = '203.0.113.5', cookie } = {}) {
+async function run(guard, { addr = '203.0.113.5', cookie, method } = {}) {
   const out = { passed: false, status: null, body: null };
-  const req = { socket: { remoteAddress: addr }, headers: cookie === undefined ? {} : { cookie } };
+  const req = { method, socket: { remoteAddress: addr }, headers: cookie === undefined ? {} : { cookie } };
   const res = {
     status(code) { out.status = code; return this; },
     json(body) { out.body = body; return this; },
@@ -62,6 +62,32 @@ test('환경변수 ADMIN_DEV_OPEN=true일 때만 로컬 열기가 켜진다', as
   const off = createAdminGuardFromEnv({ ADMIN_DEV_OPEN: 'yes' }, undefined);
   assert.equal((await run(on, { addr: '127.0.0.1' })).passed, true);
   assert.equal((await run(off, { addr: '127.0.0.1' })).passed, false);
+});
+
+test('publicView면 보기 요청(GET·HEAD)은 로그인 없이 통과한다', async () => {
+  const guard = createAdminGuard({ auth, publicView: true });
+  for (const method of ['GET', 'HEAD']) {
+    assert.equal((await run(guard, { method })).passed, true, method);
+  }
+});
+
+test('publicView여도 바꾸는 요청(POST)은 로그인이 필요하다', async () => {
+  const guard = createAdminGuard({ auth, publicView: true });
+  const r = await run(guard, { method: 'POST' });
+  assert.deepEqual([r.passed, r.status, r.body], [false, 401, { error: 'LOGIN_REQUIRED' }]);
+  assert.equal((await run(guard, { method: 'POST', cookie: GOOD })).passed, true);
+});
+
+test('publicView가 꺼져 있으면 GET도 로그인이 필요하다', async () => {
+  const r = await run(createAdminGuard({ auth }), { method: 'GET' });
+  assert.deepEqual([r.passed, r.status], [false, 401]);
+});
+
+test('환경변수 ADMIN_PUBLIC_VIEW=true일 때만 보기 공개가 켜진다', async () => {
+  const on = createAdminGuardFromEnv({ ADMIN_PUBLIC_VIEW: 'true' }, auth);
+  const off = createAdminGuardFromEnv({ ADMIN_PUBLIC_VIEW: 'yes' }, auth);
+  assert.equal((await run(on, { method: 'GET' })).passed, true);
+  assert.equal((await run(off, { method: 'GET' })).passed, false);
 });
 
 // sameOriginOnly: 다른 사이트에서 온 쓰기 요청을 막는다
