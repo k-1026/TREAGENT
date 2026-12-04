@@ -5,7 +5,7 @@ import { FORBIDDEN_WORDS } from '../../ai/ai_config.js';
 //   - 종류(퀴즈·포즈 촬영·게임)는 코드가 무작위로 고른다. 장소 설명은 미션이 아니라 이야기하기 도구가 맡는다.
 //     2026-12-03 변경 (사용자 결정, 팀 확인 전): 영수증 미션을 없애고 게임 미션을 넣었다.
 //   - 퀴즈는 DB 값으로 코드가 내고 코드가 채점한다. 포즈 촬영 과제는 고정 대사이고, 확인만 AI(Gemini)를 쓴다.
-//   - 게임은 순위표 기록(game_plays)에서 "미션을 받은 뒤 이 장소에서 깬 판"이 있는지만 코드가 본다. 점수는 서버가 다시 계산한 값이다.
+//   - 게임은 순위표 기록을 보지 않고, [미션 완료]를 내면 과제를 한 것으로 본다 (2026-12-04 사용자 결정, 팀 확인 전). 도착 위치는 그대로 확인한다.
 //   - LLM 검토(설명 검토·출제 검토)는 없다. 도착·판정 확인·도장은 코드가 한다 (거부권).
 // 사용자 좌표(position)는 여기서 거리 계산에만 쓰고 저장·기록하지 않는다 (절대 규칙 1).
 
@@ -193,7 +193,7 @@ export function checkArrival({ position, place, radiusM = MISSION_LIMITS.arriveR
 // 제출 점검(코드): 형식과 크기. 이미지는 prepareImage가 EXIF를 지운 뒤의 값만 쓴다.
 export async function checkSubmission({ kind, submission, prepareImage, limits = MISSION_LIMITS }) {
   if (submission === null || typeof submission !== 'object') return { ok: false, code: 'NOT_OBJECT' };
-  if (kind === 'game') return { ok: true }; // 게임은 낼 것이 없다. 깬 판은 순위표 기록에서 본다
+  if (kind === 'game') return { ok: true }; // 게임은 낼 것이 없다. 순위표 기록도 보지 않는다
   if (kind === 'quiz') {
     const a = typeof submission.answer === 'string' ? submission.answer.trim() : '';
     if (a.length === 0 || a.length > limits.answerMaxChars) return { ok: false, code: 'ANSWER_FORMAT' };

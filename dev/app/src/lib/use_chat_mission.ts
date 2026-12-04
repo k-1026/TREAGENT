@@ -7,7 +7,8 @@
  *  - 위치는 시작·제출 때 한 번씩 읽어 요청 본문으로만 보낸다. 사진 원본은 대화에 남기지 않는다.
  *  - 모든 await 뒤에 "지금도 같은 미션인가"(seq)를 확인한다. [나중에 하기] 뒤에 늦게 온 응답은 버린다.
  *  - 종류: 포즈 촬영·퀴즈·게임 (2026-12-03 사용자 결정, 영수증은 뺐다).
- *    게임은 [게임 하기]로 서버가 고른 게임 화면을 열고, 다 하고 돌아오면 제출한다. 깬 판인지는 서버가 순위표 기록에서 찾는다.
+ *    게임은 [게임 하기]로 서버가 고른 게임 화면을 열고, 돌아와서 [미션 완료]를 누르면 제출한다.
+ *    2026-12-04 사용자 결정 (팀 확인 전): 서버는 순위표(깬 판)를 보지 않고, 도착 위치만 확인해 도장을 준다.
  *  - 개발용 걷기 시뮬레이션 중이면 위치는 시뮬레이션 위치이고(lib/location.ts), 사진은 시뮬레이션 제출(sim)로 표시한다.
  */
 import * as ImagePicker from 'expo-image-picker';
@@ -20,16 +21,15 @@ import { LOCATION_HELP, LocationIssue, locationIssue } from './location_help';
 import type { OnStep } from './agents_api';
 import type { TalkCard } from './talk_input';
 import { line } from './talk_lines';
-import { MissionState, useTripTalk } from './trip_talk_context';
+import { useTripTalk } from './trip_talk_context';
 
-const GAME_NOTE = '게임 화면에서 끝까지 깨고 돌아오면 바로 확인해 드려요.';
+const GAME_NOTE = '게임을 하고 돌아와서 [미션 완료]를 누르면 도장을 받아요.';
 const HELD = '이번에는 도장을 보류했어요. 나중에 다시 도전할 수 있어요.';
 const LOST = '미션 정보가 사라졌어요. 미션을 다시 받아 주세요.';
 
 // 다시 해 볼 때의 문구 (live_mission.tsx와 같음)
-function retryText(code: string | null, kind: Mission['kind'], left: number | null): string {
+function retryText(code: string | null, left: number | null): string {
   const c = code ?? '';
-  if (c === 'GAME_NOT_CLEARED' && kind === 'game') return `아직 깬 기록이 없어요. 게임을 끝까지 깨고 다시 내 주세요. (남은 기회 ${left ?? 0}번)`;
   if (c === 'DUPLICATE') return '이미 낸 사진이에요. 다른 사진으로 다시 해 봐요.';
   if (c === 'IMAGE_FORMAT' || c === 'GPS_OUT' || c === 'ALREADY_STAMPED') return missionErrorText(c);
   return `아쉬워요. 다시 해 봐요. (남은 기회 ${left ?? 0}번)`;
@@ -89,7 +89,7 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
   }, [currentMission, nextSeq, setMission, push, stale, adopt, placeIds, think, thinkEnd]);
 
   // 제출 결과를 말로 바꾼다
-  const settle = useCallback((r: AgentResult<MissionSubmit>, m: MissionState) => {
+  const settle = useCallback((r: AgentResult<MissionSubmit>) => {
     if (!r.ok) {
       if (r.code === 'NO_TICKET') {
         push({ who: 'hara', text: LOST });
@@ -112,7 +112,7 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
       onEnd(false);
       return;
     }
-    push({ who: 'hara', text: retryText(r.data.code, m.kind ?? 'quiz', r.data.submitsLeft) });
+    push({ who: 'hara', text: retryText(r.data.code, r.data.submitsLeft) });
     setMission((cur) => (cur ? { ...cur, status: 'ready', submitsLeft: r.data.submitsLeft ?? cur.submitsLeft } : cur));
   }, [push, setMission, onEnd]);
 
@@ -135,7 +135,7 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     const r = await submitMissionAnswer(m.ticketId, { answer: text }, context, pos, think?.onStep);
     thinkEnd();
     if (stale(m.seq)) return;
-    settle(r, m);
+    settle(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMission, push, setMission, stale, settle, placeIds, courseTitle, theme, think, thinkEnd]);
 
@@ -165,7 +165,7 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     const r = await submitMissionAnswer(m.ticketId, { imageBase64: b64, ...(isSimLocation() ? { sim: true } : {}) }, context, pos, think?.onStep);
     thinkEnd();
     if (stale(m.seq)) return;
-    settle(r, m);
+    settle(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMission, push, setMission, stale, settle, placeIds, courseTitle, theme, think, thinkEnd]);
 
@@ -177,24 +177,25 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
     router.push({ pathname: `/games/${m.game.id}` as never, params: { place: m.placeId, name: m.placeName } });
   }, [currentMission, setMission]);
 
-  // 게임 미션 제출: 낼 것은 없고, 깬 판이 있는지는 서버가 찾는다
+  // 게임 미션 제출 ([미션 완료]): 낼 것은 없다. 서버는 도착 위치만 확인하고 도장을 준다 (순위표는 보지 않는다)
+  //   인증에 실패해도 played는 그대로 둬서 [미션 완료]를 다시 누를 수 있게 한다
   const gameCheck = useCallback(async () => {
     const m = currentMission();
     if (!m || m.status !== 'ready' || !m.ticketId || m.kind !== 'game') return;
-    push({ who: 'me', text: '게임 다 했어요' });
-    setMission({ ...m, status: 'checking', played: false });
+    push({ who: 'me', text: '미션 완료' });
+    setMission({ ...m, status: 'checking' });
     const { pos, issue } = await readPosition();
     if (stale(m.seq)) return;
     if (!pos) {
       push({ who: 'hara', text: missionErrorText('NO_POSITION'), ...(issue ? { note: LOCATION_HELP[issue] } : {}) });
-      setMission({ ...m, status: 'ready', played: false });
+      setMission({ ...m, status: 'ready' });
       return;
     }
     think?.begin();
     const r = await submitMissionAnswer(m.ticketId, {}, context, pos, think?.onStep);
     thinkEnd();
     if (stale(m.seq)) return;
-    settle(r, m);
+    settle(r);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentMission, push, setMission, stale, settle, placeIds, courseTitle, theme, think, thinkEnd]);
 

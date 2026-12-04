@@ -24,8 +24,8 @@ const DEFS = {
   quiz_pass: { agent: 'mission_quiz', title: '미션 퀴즈 · 한 번에 통과', description: '종류·문제를 코드가 내고, 제출과 코드 채점·판정 확인을 통과해 도장이 기록됩니다.', script: {} },
   photo_resubmit: { agent: 'mission_photo', title: '미션 포즈 촬영 · 중복 제출 후 다시 제출', description: '제출 점검이 DUPLICATE로 거부해서 사진을 다시 내고 통과합니다.', script: { submit_check: ['DUPLICATE', 'ok'] } },
   photo_exhaust: { agent: 'mission_photo', title: '미션 포즈 촬영 · 판정 확인 불통과 후 폴백', description: '판정 확인(코드)이 GPS_OUT으로 계속 거부해서 상한을 다 쓰고 도장 보류(폴백)로 끝납니다.', script: { judge_check: ALWAYS_FAIL('GPS_OUT') } },
-  game_pass: { agent: 'mission_game', title: '미션 게임 · 한 번에 통과', description: '게임을 깬 뒤 제출해서 깬 판 조회와 판정 확인을 통과해 도장이 기록됩니다.', script: {} },
-  game_retry: { agent: 'mission_game', title: '미션 게임 · 못 깬 뒤 다시 제출', description: '깬 판이 없어 판정 확인이 GAME_NOT_CLEARED로 거부하고, 게임을 다시 깬 뒤 제출해서 통과합니다.', script: { judge_check: ['GAME_NOT_CLEARED', 'ok'] } },
+  // 2026-12-04 사용자 결정 (팀 확인 전): 게임 미션은 순위표(깬 판)를 보지 않아서 "못 깬 뒤 다시 제출" 시나리오는 뺐다.
+  game_pass: { agent: 'mission_game', title: '미션 게임 · 한 번에 통과', description: '게임을 하고 [미션 완료]를 내면 판정 확인(도착 위치)을 통과해 도장이 기록됩니다.', script: {} },
 };
 
 // 화면과 라우터에 보여 주는 정보 (대본은 내보내지 않는다)

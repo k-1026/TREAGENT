@@ -15,7 +15,7 @@ const loop = (from, to, label, exhaustTo) => ({ from, to, on: 'fail', label, exh
 const COURSE_THEME_NODES = [['history', '역사 AI'], ['culture', '문화 AI'], ['nature', '자연 AI']];
 
 // 미션 (2026-11-30 구조 변경): 시작은 코드만 (도착 확인 → 종류 무작위 → 과제 대사). LLM 검토 단계는 없다.
-// 제출 뒤 과제 확인만 종류마다 다르다: 퀴즈는 코드 채점, 포즈 촬영은 Gemini 사진 판정, 게임은 깬 판 조회(코드).
+// 제출 뒤 과제 확인만 종류마다 다르다: 퀴즈는 코드 채점, 포즈 촬영은 Gemini 사진 판정, 게임은 [미션 완료] 확인(코드, 순위표는 보지 않음).
 // 2026-12-03: 영수증 미션을 없애고 게임 미션을 넣었다 (사용자 결정, 팀 확인 전).
 // 통과 여부와 도장은 판정 확인(코드)이 정한다.
 function mission(title, { submitNote, verify, help, make = [] }) {
@@ -76,8 +76,8 @@ export const GRAPHS = Object.freeze({
     help: n('replay', '다시 보기', 'code', { optional: true, note: '과제 대사를 다시 보여 줌 (LLM 호출 없음)' }),
   }),
   mission_game: mission('미션 · 게임', {
-    submitNote: '낼 것 없음 (앱이 게임을 마치면 제출)',
-    verify: n('game_check', '깬 판 조회', 'code', { note: '미션을 받은 뒤 이 장소에서 도착 확인 후 깬 판이 순위표 기록에 있는지 (점수는 서버가 다시 계산한 값)' }),
+    submitNote: '낼 것 없음 (게임을 하고 [미션 완료]를 누르면 제출)',
+    verify: n('game_check', '미션 완료 확인', 'code', { note: '[미션 완료]를 내면 통과. 순위표 기록(깬 판)은 보지 않는다 (2026-12-04 사용자 결정, 팀 확인 전). 도착 위치는 판정 확인이 본다' }),
     help: n('replay', '다시 보기', 'code', { optional: true, note: '과제 대사를 다시 보여 줌 (LLM 호출 없음)' }),
   }),
   // 이야기하기 (2026-12-01): 자유 대화. 위험한 말·금칙어는 문지기(gate)가 보고, 분류 AI와 답변 검증은 없다.

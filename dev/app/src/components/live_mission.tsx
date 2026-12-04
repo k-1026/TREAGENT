@@ -5,7 +5,8 @@
  *   → 퀴즈는 글로 답을 내고(힌트 가능), 판정과 도장은 서버가 한다 → 도장을 받으면 완료 화면.
  *  - 판정은 앱이 하지 않는다 (dev 절대 규칙 3). 앱은 서버가 알려 준 결과만 보여 준다. 정답은 서버만 알고 앱에는 오지 않는다.
  *  - 포즈 촬영은 사진을 찍거나 골라 서버로 보낸다. 서버가 EXIF(위치 정보)를 잘라 낸 뒤에만 판정에 쓴다.
- *  - 게임은 [게임 하기]로 서버가 고른 게임을 이 장소로 열고, 돌아와서 [게임 결과 내기]를 누른다. 깬 판인지는 서버가 본다.
+ *  - 게임은 [게임 하기]로 서버가 고른 게임을 이 장소로 열고, 돌아와서 [미션 완료]를 누른다.
+ *    2026-12-04 사용자 결정 (팀 확인 전): 서버는 순위표(깬 판)를 보지 않고 도착 위치만 확인한다.
  *  - 2026-12-03: 영수증 미션을 없애고 게임 미션을 넣었다 (사용자 결정, 팀 확인 전).
  */
 import * as ImagePicker from 'expo-image-picker';
@@ -172,7 +173,7 @@ export function LiveMission({ placeId, placeName }: { placeId: string; placeName
     if (r.data.status === 'stamped') return setPhase({ name: 'done' });
     if (r.data.status === 'held') return setPhase({ name: 'held' });
     const code = r.data.code ?? '';
-    setNote(code === 'GPS_OUT' || code === 'ALREADY_STAMPED' ? missionErrorText(code) : `아직 깬 기록이 없어요. 게임을 끝까지 깨고 다시 내 주세요. (남은 기회 ${r.data.submitsLeft ?? 0}번)`);
+    setNote(code === 'GPS_OUT' || code === 'ALREADY_STAMPED' ? missionErrorText(code) : `아쉬워요. 다시 해 봐요. (남은 기회 ${r.data.submitsLeft ?? 0}번)`);
   };
   return (
     <>
@@ -209,7 +210,7 @@ export function LiveMission({ placeId, placeName }: { placeId: string; placeName
       ) : mission.kind === 'game' ? (
         <>
           <WxButton label={mission.game ? `${mission.game.name} 게임 하기` : '게임 하기'} primary onPress={playGame} />
-          <WxButton label={busy ? '확인하는 중…' : '게임 결과 내기'} onPress={sendGame} />
+          <WxButton label={busy ? '미션 인증 중…' : '미션 완료'} onPress={sendGame} />
           <WxButton label="과제 다시 보기" onPress={again} />
         </>
       ) : (
