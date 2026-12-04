@@ -949,6 +949,13 @@ float fnoise(vec3 p) {
     return m;
   }
   let disposed = false;
+  // 진짜 하랑이(점·메시·그림·v3)를 다 받기 전에는 코드로 그린 임시 하랑이를 숨긴다.
+  // 안 숨기면 받는 동안 옛 모양이 1초쯤 먼저 보인다. 모두 실패했을 때만 임시 모형을 보여 준다.
+  let loadingReal = true;
+  function revealHarangi() {
+    loadingReal = false;
+    harangi.visible = true;
+  }
   function useModel(root: THREE.Object3D) {
     if (disposed || spriteMode) return;
     const model = root.getObjectByName('harangi_v3_root') || root;
@@ -970,6 +977,7 @@ float fnoise(vec3 p) {
     const parts = { l0: by('leg_0'), l1: by('leg_1'), a0: by('arm_0'), a1: by('arm_1'), e0: by('eye_0'), e1: by('eye_1'), up: by('upper'), hd: by('head'), tl: by('tail') };
     if (Object.values(parts).some((p) => !p)) {
       host.emit({ type: 'error', message: '하랑이 v3 모형의 부품 이름이 달라 임시 모형을 씁니다' });
+      revealHarangi();
       return;
     }
     model.position.set(0, 0, 0);
@@ -978,6 +986,7 @@ float fnoise(vec3 p) {
     harangi.add(model);
     baseScale = 1;
     harangi.scale.setScalar(1);
+    revealHarangi();
     legs.splice(0, legs.length, parts.l0!, parts.l1!);
     arms.splice(0, arms.length, parts.a0!, parts.a1!);
     eyes.splice(0, eyes.length, parts.e0!, parts.e1!);
@@ -995,14 +1004,18 @@ float fnoise(vec3 p) {
     headTop = box.max.y - harangi.position.y;
   }
   const gltf = new GLTFLoader();
-  const modelFail = (e: unknown) => host.emit({ type: 'error', message: `하랑이 v3 모형을 못 불러와 임시 모형을 씁니다: ${String(e)}` });
+  const modelFail = (e: unknown) => {
+    host.emit({ type: 'error', message: `하랑이 v3 모형을 못 불러와 임시 모형을 씁니다: ${String(e)}` });
+    revealHarangi(); // 마지막 단계 실패: 임시 모형을 보여 준다
+  };
   function startModel() {
     if (dom && host.urls?.model) gltf.load(host.urls.model, (r) => useModel(r.scene), undefined, modelFail);
     else if (host.loadModel) {
       host.loadModel().then((buf) => {
         if (buf) gltf.parse(buf, '', (r) => useModel(r.scene), modelFail);
+        else modelFail('빈 모형 파일');
       }, modelFail);
-    }
+    } else revealHarangi(); // 불러올 방법이 없으면 임시 모형
   }
   // ───────── 하랑이 메시 모형 (2026-12-03 사용자 요청: 팀이 만든 3D 모형을 방에 적용) ─────────
   // 부품(다리·팔)이 나뉘지 않은 한 덩어리 모형이라, 몸 전체를 통통 튀고 좌우로 흔들어 걷는 느낌을 낸다.
@@ -1048,6 +1061,7 @@ float fnoise(vec3 p) {
     harangi.add(body);
     meshMode = true;
     spriteMode = false;
+    revealHarangi();
     baseScale = 1;
     harangi.scale.setScalar(1);
     // 몸짓 코드가 쓰는 부품 자리: 몸 전체(upper)만 움직이고, 다리·팔·눈·머리·꼬리는 빈 자리로 둔다
@@ -1092,18 +1106,22 @@ float fnoise(vec3 p) {
         // WebView에는 공유 메모리(SharedArrayBuffer)가 없을 수 있어서 끈다. 하랑이가 돌 때마다 점 순서를 다시 맞추도록 dynamicScene을 켠다.
         const viewer = new GS.DropInViewer({ sharedMemoryForWorkers: false, gpuAcceleratedSort: false, dynamicScene: true }) as unknown as SplatViewer;
         splatViewer = viewer;
-        return viewer.addSplatScene(url, { format: GS.SceneFormat.Ply, showLoadingUI: false }).then(() => useSplat(viewer));
+        // 점 내용이 비어 있으면 조용히 멈추지 않고 실패로 보내 메시 → 그림 → 모형 순서로 넘어간다
+        return viewer.addSplatScene(url, { format: GS.SceneFormat.Ply, showLoadingUI: false }).then(() => {
+          if (!viewer.splatMesh) throw new Error('점 모형 내용이 비었어요');
+          useSplat(viewer);
+        });
       })
       .catch(fail);
   }
   function useSplat(viewer: SplatViewer) {
-    if (disposed || !viewer.splatMesh) return;
+    const sm = viewer.splatMesh;
+    if (disposed || !sm) return;
     // 점 파일은 위쪽이 Z축이다 → X축으로 -90° 돌려 위쪽을 Y축으로, 정면(-Y 쪽)을 +Z 쪽(하랑이 앞)으로 맞춘다
     const turn = new THREE.Group();
     turn.rotation.x = -Math.PI / 2;
     turn.add(viewer);
     // 크기·자리: 메시와 같은 방식 (키를 MESH_H로, 발 가운데를 원점에)
-    const sm = viewer.splatMesh;
     const n = sm.getSplatCount();
     const p = new THREE.Vector3();
     const box = new THREE.Box3();
@@ -1131,6 +1149,7 @@ float fnoise(vec3 p) {
     splatMode = true;
     meshMode = true; // 걷는 몸짓은 메시와 같다 (몸 전체를 뒤뚱이기)
     spriteMode = false;
+    revealHarangi();
     baseScale = 1;
     harangi.scale.setScalar(1);
     upper = body;
@@ -1185,6 +1204,7 @@ float fnoise(vec3 p) {
           headTop = SPR_H;
           baseScale = 1;
           harangi.scale.setScalar(1);
+          revealHarangi();
         },
         undefined,
         () => {
@@ -1906,7 +1926,7 @@ float fnoise(vec3 p) {
       target = null;
       fade = 1;
       departedSent = false;
-      harangi.visible = true;
+      harangi.visible = !loadingReal; // 진짜 모형이 아직이면 임시 모형은 계속 숨긴다
     }
     if (!state.doorReady && !state.departing) doorFired = false;
     wasDeparting = state.departing;
