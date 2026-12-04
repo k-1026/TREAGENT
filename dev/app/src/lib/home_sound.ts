@@ -28,7 +28,8 @@ type Key = keyof typeof SOURCES;
 const BGM_VOLUME = 0.35; // 게임 배경음악과 같은 크기
 const RAIN_BGM_RATIO = 0.75; // 비 올 때 BGM을 75%로 (음성 참고 안내)
 const AMB_VOLUME = 0.5; // 효과음 크기
-const FADE_MS = 3000; // 교차·페이드 시간 (2~4초 권장)
+const FADE_MS = 3000; // 날씨가 바뀔 때 교차 시간 (2~4초 권장)
+const STOP_FADE_MS = 800; // 멈출 때 음량을 줄이는 시간
 const STEP_MS = 50;
 
 export function useHomeSound(sky: RoomWeather) {
@@ -90,30 +91,63 @@ export function useHomeSound(sky: RoomWeather) {
     }, STEP_MS);
   };
 
-  // 지금 날씨에 맞는 음량 목표
+  // 지금 날씨에 맞는 음량 목표. 처음 켤 때는 페이드 없이 바로 맞추고, 날씨가 바뀔 때만 교차한다
   const night = sky === 'night';
   const rain = sky === 'rain';
   const heat = sky === 'heat';
+  const primed = useRef(false);
   useEffect(() => {
+    const ms = primed.current ? FADE_MS : 0;
+    primed.current = true;
     const bgm = BGM_VOLUME * (rain ? RAIN_BGM_RATIO : 1);
-    fade('day', night ? 0 : bgm, FADE_MS);
-    fade('night', night ? bgm : 0, FADE_MS);
-    fade('rain', rain ? AMB_VOLUME : 0, FADE_MS);
-    fade('heat', heat ? AMB_VOLUME : 0, FADE_MS);
+    fade('day', night ? 0 : bgm, ms);
+    fade('night', night ? bgm : 0, ms);
+    fade('rain', rain ? AMB_VOLUME : 0, ms);
+    fade('heat', heat ? AMB_VOLUME : 0, ms);
   }, [night, rain, heat]);
 
-  // 노는 것처럼 보이는 동안(화면이 보이고 소리 켜짐) 모두 같이 재생하고, 아니면 함께 멈춘다
+  // 노는 것처럼 보이는 동안(화면이 보이고 소리 켜짐) 모두 같이 재생한다.
+  // 멈출 때는 0.8초 동안 줄인 뒤 멈추고, 다시 켜면 줄이기 전 음량으로 바로 이어 튼다 (시작에는 페이드 없음)
   useEffect(() => {
     const all = Object.keys(SOURCES) as Key[];
-    try {
+    if (go) {
+      try {
+        for (const key of all) {
+          const p = players.current[key];
+          if (!p) continue;
+          p.volume = vols.current[key] ?? 0;
+          p.play();
+        }
+      } catch {
+        // 소리를 못 내도 홈은 그대로
+      }
+      return;
+    }
+    const steps = Math.max(1, Math.round(STOP_FADE_MS / STEP_MS));
+    let i = 0;
+    const timer = setInterval(() => {
+      i += 1;
+      const k = Math.max(0, 1 - i / steps);
       for (const key of all) {
         const p = players.current[key];
         if (!p) continue;
-        if (go) p.play();
-        else p.pause();
+        try {
+          p.volume = (vols.current[key] ?? 0) * k;
+        } catch {
+          // 무시
+        }
       }
-    } catch {
-      // 소리를 못 내도 홈은 그대로
-    }
+      if (i >= steps) {
+        clearInterval(timer);
+        for (const key of all) {
+          try {
+            players.current[key]?.pause();
+          } catch {
+            // 무시
+          }
+        }
+      }
+    }, STEP_MS);
+    return () => clearInterval(timer);
   }, [go]);
 }
