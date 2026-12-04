@@ -159,7 +159,7 @@ export function createAgentsRouter({ agents, stores, placeLoader, orchestrator =
     const walked = placeIds.map((id) => loaded.places.find((p) => p.id === id)).filter(Boolean);
     const visits = walked.map((p) => {
       const s = stamps.find((x) => x.placeId === p.id);
-      return { placeName: p.name, stamped: Boolean(s), quizPassed: s ? s.kind === 'quiz' : null };
+      return { placeName: p.name, stamped: Boolean(s), quizPassed: s?.kind === 'quiz' ? true : null };
     });
     if (visits.length === 0) return bad(res);
     const r = await agents.diary({ courseTitle, date, visits, places: walked }); // 걸은 장소의 근거로 쓴다 (RAG)
