@@ -68,7 +68,7 @@ export function createPgCheckReader({ query }) {
         `select run_id, label, started_at, ended_at, ms, all_pass, body from public.check_results where kind = 'harness' order by started_at desc limit $1`,
         [limit],
       );
-      return rows.map((r) => ({ runId: r.run_id, label: r.label, startedAt: iso(r.started_at), endedAt: iso(r.ended_at), ms: r.ms, allPass: r.all_pass, checks: r.body?.checks ?? [], source: 'db' }));
+      return rows.map((r) => ({ runId: r.run_id, label: r.label, startedAt: iso(r.started_at), endedAt: iso(r.ended_at), ms: r.ms, allPass: r.all_pass, lane: r.body?.lane ?? null, checks: r.body?.checks ?? [], source: 'db' }));
     },
     async e2eSets(limit = 500) {
       const rows = await query(`select body from public.check_results where kind = 'e2e' order by started_at desc limit $1`, [limit]);

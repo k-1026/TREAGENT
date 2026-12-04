@@ -165,3 +165,17 @@ test('쿠키: 이름으로 값을 읽고, 속성은 HttpOnly·SameSite=Strict·/
   assert.match(sessionCookie('tok', { maxAgeS: 60, secure: true }), /; Secure/);
   assert.match(clearedCookie({ secure: false }), /Max-Age=0/);
 });
+
+test('전체가 잠겨도 전에 로그인한 기기(이 서버가 서명한 쿠키, 만료돼도 기간 안)는 맞는 비밀번호로 들어온다', async () => {
+  const { auth, clock } = makeAuth();
+  const { token } = await auth.login({ username: 'admin', password: PASSWORD, client: 'me' });
+  clock.t += ADMIN_LOGIN_LIMITS.sessionMs + 1000; // 세션은 만료
+  for (let i = 0; i < ADMIN_LOGIN_LIMITS.allMax; i += 1) await auth.login({ username: 'admin', password: 'wrong password!!', client: `c${i}` });
+  assert.equal((await auth.login({ username: 'admin', password: PASSWORD, client: 'new' })).reason, 'LOCKED');
+  assert.equal((await auth.login({ username: 'admin', password: PASSWORD, client: 'me', priorToken: token })).ok, true);
+  const [exp, nonce] = token.split('.');
+  assert.equal((await auth.login({ username: 'admin', password: PASSWORD, client: 'x', priorToken: `${exp}.${nonce}.forged` })).reason, 'LOCKED'); // 고친 값은 안 된다
+  clock.t += ADMIN_LOGIN_LIMITS.trustedMs; // 기간이 지나면 다시 전체 잠금을 따른다
+  for (let i = 0; i < ADMIN_LOGIN_LIMITS.allMax; i += 1) await auth.login({ username: 'admin', password: 'wrong password!!', client: `d${i}` });
+  assert.equal((await auth.login({ username: 'admin', password: PASSWORD, client: 'me', priorToken: token })).reason, 'LOCKED');
+});

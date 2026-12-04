@@ -18,6 +18,7 @@ const COOKIE_PATH = '/admin';
 // [결정 D-19] 임시값: 팀이 정한다
 export const ADMIN_LOGIN_LIMITS = Object.freeze({
   sessionMs: 8 * 60 * 60 * 1000, // 로그인 유지 시간
+  trustedMs: 30 * 24 * 60 * 60 * 1000, // 전에 로그인한 기기로 보는 기간 (세션 만료 뒤 이만큼까지) [확인 필요: 팀 결정 D-19]
   perClientMax: 5, // 같은 곳에서 이만큼 틀리면 잠근다
   allMax: 20, // 전체에서 이만큼 틀리면 잠근다 (여러 곳에서 돌려 가며 시도하는 경우)
   lockMs: 15 * 60 * 1000, // 잠그는 시간 (틀린 횟수를 기억하는 시간도 같다)
@@ -103,6 +104,16 @@ export function createAdminAuth({ username, passwordHash, secret, secure = false
   }
 
   const sign = (payload) => b64(crypto.createHmac('sha256', secret).update(payload).digest());
+  // 서명이 맞고, 만료 시각이 지났더라도 trustedMs 안이면 true
+  function signedWithin(token, t) {
+    if (typeof token !== 'string') return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const [exp, nonce, sig] = parts;
+    const expected = sign(`${exp}.${nonce}`);
+    if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return false;
+    return Number(exp) * 1000 + (limits.trustedMs ?? 0) > t;
+  }
 
   return {
     configured,
@@ -111,10 +122,13 @@ export function createAdminAuth({ username, passwordHash, secret, secure = false
 
     // 성공: { ok: true, token }, 실패: { ok: false, reason: 'INVALID' | 'LOCKED', retryAfterS? }
     // 시도는 확인하기 전에 먼저 센다. 동시에 많이 보내도 제한을 넘기지 못하게 하려는 것이다.
-    async login({ username: u, password, client = 'unknown' } = {}) {
+    // priorToken: 이 브라우저에 남아 있던 관리자 쿠키. 이 서버가 서명한 값이면(만료됐어도 trustedMs 안) 전에 로그인한 기기로 보고
+    //   전체 잠금(ALL)을 비켜 간다. 밖에서 아무 값으로 20번 틀려 관리자를 계속 잠가 두는 것을 막으려는 것이다. 곳별 잠금은 그대로 건다.
+    async login({ username: u, password, client = 'unknown', priorToken = null } = {}) {
       if (!configured) return { ok: false, reason: 'INVALID' };
       const t = now();
-      const wait = Math.max(lockedFor(client, t), lockedFor(ALL, t));
+      const trusted = signedWithin(priorToken, t);
+      const wait = Math.max(lockedFor(client, t), trusted ? 0 : lockedFor(ALL, t));
       if (wait > 0) return { ok: false, reason: 'LOCKED', retryAfterS: Math.ceil(wait / 1000) };
       bump(client, limits.perClientMax, t);
       bump(ALL, limits.allMax, t);

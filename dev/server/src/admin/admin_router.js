@@ -6,11 +6,12 @@ import { SCENARIOS, runScenario, DEMO_DELAY_MS } from './scenarios.js';
 import { checkConsistency } from './run_reader.js';
 import { computeStats, parseRange, sinceOf } from './stats.js';
 import { computeE2eStats, readE2eLive, readE2eSets } from './e2e_stats.js';
-import { readHarnessLive, readHarnessRuns, readRalphState, summarizeHarness } from './harness_stats.js';
+import { laneOf, readHarnessLive, readHarnessRuns, readRalphState, summarizeHarness } from './harness_stats.js';
+import { MISSION_LIMITS } from '../agents/mission/rules.js';
 import { mergeByKey } from './check_results.js';
 import { describeUsers, restoreUsersFromRuns, DEMO_PREFIX } from './user_status.js';
 import { sameOriginOnly } from './admin_guard.js';
-import { sessionCookie, clearedCookie } from './admin_session.js';
+import { sessionCookie, clearedCookie, readCookie, COOKIE_NAME } from './admin_session.js';
 import { isPlaceId, isPlaceStatus, OPERATOR } from './place_status.js';
 import { readRounds, MAX_ROUNDS } from '../agents/orchestrator/eval/store.js';
 import { readLive, readSummary } from '../agents/eval/agent_eval.js';
@@ -28,6 +29,7 @@ const PUBLIC_DIR = fileURLToPath(new URL('./public/', import.meta.url));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ACTIVE = 5; // 동시에 돌릴 수 있는 시나리오 수
 const STALE_MARGIN_MS = 10_000; // 호출 예산의 전체 시간 상한 + 이만큼 지나도 끝 줄이 없으면 "중단됨"으로 본다
+const E2E_RUNS_LIMIT = 5000; // /api/e2e가 세트 단계에 이어 붙일 실행 기록 상한
 
 const DEMO_USERS = ['A', 'B', 'C']; // 시나리오를 돌릴 때 번갈아 쓰는 시연 유저 (가짜)
 
@@ -37,7 +39,9 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
   let demoSeq = 0;
   const staleAfterMs = limits.deadlineMs + STALE_MARGIN_MS;
 
-  const viewOf = (run) => (GRAPHS[run.agent] ? describeRun(run, GRAPHS[run.agent], { now: now(), staleAfterMs }) : null);
+  // 미션 실행은 출제(start)에 열리고 이용자가 제출할 때 닫히므로, 티켓이 살아 있는 동안은 진행 중으로 본다.
+  const staleFor = (agent) => (String(agent ?? '').startsWith('mission_') ? MISSION_LIMITS.ticketTtlMs + STALE_MARGIN_MS : staleAfterMs);
+  const viewOf = (run) => (GRAPHS[run.agent] ? describeRun(run, GRAPHS[run.agent], { now: now(), staleAfterMs: staleFor(run.agent) }) : null);
   // actorKey(해시 키)는 응답에 넣지 않는다. 시연 실행인지만 알려 준다.
   const present = ({ actorKey, ...run }) => ({ ...run, demo: Boolean(actorKey?.startsWith(DEMO_PREFIX)), view: viewOf(run) });
   // 실행 목록용 요약: 단계 내용은 빼고, 단계 수와 LLM 호출 수·토큰 합만 계산해서 보낸다 (토큰을 모르면 null)
@@ -72,7 +76,7 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
       return;
     }
     const { username, password } = req.body ?? {};
-    const result = await auth.login({ username, password, client: clientOf(req) });
+    const result = await auth.login({ username, password, client: clientOf(req), priorToken: readCookie(req.headers.cookie, COOKIE_NAME) });
     if (result.ok) {
       res.set('Set-Cookie', sessionCookie(result.token, { maxAgeS: auth.maxAgeS, secure: auth.secure }));
       res.json({ ok: true });
@@ -236,7 +240,7 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
   router.get('/api/stats', async (req, res) => {
     const range = parseRange(req.query.range);
     const runs = await reader.listForStats({ since: sinceOf(range, now()), limit: 1000 });
-    const stats = computeStats(runs, { now: now(), range, limits, staleAfterMs });
+    const stats = computeStats(runs, { now: now(), range, limits, staleAfterMs: staleFor });
     res.json({ ...stats, capped: runs.length >= 1000, store: storeKind });
   });
 
@@ -249,8 +253,9 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
     const sets = mergeByKey(fromFiles.sets, dbSets, (s) => `${s.runId}#${s.setNo}`).sort((a, b) => String(a.startedAt).localeCompare(String(b.startedAt))).slice(-500);
     const { badLines, files } = fromFiles;
     const since = sets[0]?.startedAt ?? null;
-    const runs = since ? await reader.listForStats({ since, limit: 1000 }) : [];
-    res.json({ dir: e2eDir ? 'set' : null, files, badLines, db: Boolean(checkReader), dbSets: sets.filter((s) => s.source === 'db').length, live: await readE2eLive(e2eDir, { now: now() }), ...computeE2eStats(sets, { runs }) });
+    const runs = since ? await reader.listForStats({ since, limit: E2E_RUNS_LIMIT }) : [];
+    // 최신순으로 잘리므로, 상한에 닿으면 오래된 세트의 단계에 실행 기록이 빠질 수 있다 (runsCapped로 알린다)
+    res.json({ dir: e2eDir ? 'set' : null, files, badLines, db: Boolean(checkReader), dbSets: sets.filter((s) => s.source === 'db').length, runsCapped: runs.length >= E2E_RUNS_LIMIT, live: await readE2eLive(e2eDir, { now: now() }), ...computeE2eStats(sets, { runs }) });
   });
 
   // 하네스(전체 점검): scripts/harness.mjs가 harnessDir에 남긴 실행 기록과 ralph-loop 상태 파일을 읽는다 (읽기만).
@@ -265,7 +270,7 @@ export function createAdminRouter({ guard, auth, reader, recorder, loggedStore, 
       badFiles: bad,
       live: await readHarnessLive(harnessDir, { now: now() }),
       ralph: await readRalphState(ralphStateFile),
-      runs: runs.map((r) => ({ runId: r.runId, label: r.label ?? null, source: r.source ?? 'file', startedAt: r.startedAt, endedAt: r.endedAt, ms: r.ms, allPass: Boolean(r.allPass), checks: r.checks })),
+      runs: runs.map((r) => ({ runId: r.runId, lane: laneOf(r), label: r.label ?? null, source: r.source ?? 'file', startedAt: r.startedAt, endedAt: r.endedAt, ms: r.ms, allPass: Boolean(r.allPass), checks: r.checks })),
       ...summarizeHarness(runs),
     });
   });
