@@ -23,7 +23,8 @@ export const MISSION_LIMITS = Object.freeze({
   imageMaxChars: 6_000_000, // base64 문자열 길이 상한 (약 4.5MB)
   answerMaxChars: 100,
   ticketTtlMs: 30 * 60 * 1000,
-  ticketMax: 500,
+  ticketMax: 500, // 전체 티켓 상한. 꽉 차면 남의 티켓을 지우지 않고 새 미션을 받지 않는다
+  ticketMaxPerUser: 5, // 한 이용자가 들고 있을 수 있는 티켓 수. 넘으면 그 이용자의 가장 오래된 티켓을 지운다
 });
 
 // 인증샷 포즈 후보 20개 (창작, 팀 확정 전 [결정 필요]). 얼굴이 나오지 않게 손·물건·그림자 위주로 골랐다.
@@ -61,21 +62,36 @@ export function quizFor(place, random = Math.random) {
   return list.length === 0 ? null : pickOne(list, random);
 }
 
-// 시각 답 읽기: "18", "18시", "오후 6시", "18:00" → 18. 모르면 null.
+// 시각 답 읽기: "18", "18시", "오후 6시", "18:00" → { hour: 18, marked }. 모르면 null.
+//   marked: 오전·오후 같은 말이 붙었는가. 없으면 12시간제 답("6시")일 수 있어 채점에서 h와 h+12를 둘 다 본다 (2026-12-04 점검 루프).
 function readHour(text) {
   const s = String(text ?? '').replace(/\s+/g, '');
   const m = s.match(/(\d{1,2})(?::\d{2})?/);
   if (!m) return null;
   let h = Number(m[1]);
-  if (/(오후|저녁|밤)/.test(s) && h < 12) h += 12;
-  if (/(오전|아침|새벽)/.test(s) && h === 12) h = 0;
-  return h;
+  const pm = /(오후|저녁|밤)/.test(s);
+  const am = /(오전|아침|새벽)/.test(s);
+  if (pm && h < 12) h += 12;
+  if (am && h === 12) h = 0;
+  return { hour: h, marked: pm || am };
 }
 
-// 요일 답 읽기: "월", "월요일", "월요일이요" → 1. 요일이 둘 이상이거나 없으면 null.
+function hourMatches(text, want) {
+  const r = readHour(text);
+  if (!r) return false;
+  if (r.hour === want) return true;
+  return !r.marked && r.hour >= 1 && r.hour <= 11 && r.hour + 12 === want;
+}
+
+// 요일 답 읽기: "월", "월요일", "월요일이요", "화요일 휴무일", "화요일일걸요" → 요일 번호. 요일이 둘 이상이거나 없으면 null.
+//   "X요일"이 있으면 그것만 본다. 없으면 '일'이 든 흔한 말(휴무일·휴일 등)을 지운 뒤 요일 글자가 하나일 때만 인정한다.
+const DAY_WORDS = /(휴무일|휴관일|휴업일|정기휴일|공휴일|휴일|쉬는날|일걸요|일거예요|일껄요|일거에요|일까요|일듯)/g;
 function readWeekday(text) {
-  const s = String(text ?? '').replace(/\s+/g, '').replace(/요일/g, '');
-  const found = [...s].filter((ch) => WEEKDAYS.includes(ch));
+  const s = String(text ?? '').replace(/\s+/g, '');
+  const named = new Set([...s.matchAll(/([일월화수목금토])요일/g)].map((m) => m[1]));
+  if (named.size > 0) return named.size === 1 ? WEEKDAYS.indexOf([...named][0]) : null;
+  const rest = s.replace(DAY_WORDS, '');
+  const found = [...rest].filter((ch) => WEEKDAYS.includes(ch));
   return found.length === 1 ? WEEKDAYS.indexOf(found[0]) : null;
 }
 
@@ -104,14 +120,23 @@ export function checkMadeQuiz(draft, evidence, { placeName = '' } = {}) {
   return { ok: true, quiz: { type: 'made', answer, task: question } };
 }
 
+// 정답 앞뒤에 붙어도 되는 말 (plain을 거친 뒤라 띄어쓰기·문장부호는 없다)
+const ANSWER_PREFIXES = ['', '정답은', '정답', '답은', '답'];
+const ANSWER_SUFFIXES = ['', '이요', '요', '입니다', '이에요', '예요', '이다', '다', '임', '이죠', '죠', '인가요', '일까요', '같아요', '인것같아요', '아닐까요', '이지요', '지요'];
+const wrapsAnswer = (got, want) => ANSWER_PREFIXES.some((pre) => got.startsWith(pre) && ANSWER_SUFFIXES.some((suf) => got.slice(pre.length) === want + suf));
+
 export function gradeQuiz(quiz, answer) {
   if (quiz.type === 'made') {
     const want = plain(quiz.answer);
     const got = plain(answer);
-    return got.length > 0 && (got === want || (want.length >= 2 && got.includes(want))); // "한약재요"처럼 말끝이 붙어도 맞다
+    if (got.length === 0) return false;
+    if (got === want) return true;
+    // "한약재요", "정답은 한약재입니다"처럼 앞뒤 말만 붙은 것은 맞다. 후보 여러 개를 이어 붙인 답은 맞지 않다 (2026-12-04 점검 루프).
+    if (want.length < 2) return false;
+    return wrapsAnswer(got, want);
   }
   if (quiz.type === 'closed_day') return readWeekday(answer) === quiz.answer;
-  return readHour(answer) === quiz.answer;
+  return hourMatches(answer, quiz.answer);
 }
 
 const COUNT = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];

@@ -102,10 +102,16 @@ export function createMissionAgent({
   random = Math.random,
 }) {
   const tickets = new Map();
+  // 티켓 넣기. 한 이용자가 많이 받으면 그 이용자의 가장 오래된 것만 지운다.
+  // 전체가 꽉 차면 남의 티켓을 지우지 않고 false를 돌려준다 (2026-12-04 점검 루프: 한 계정이 남의 티켓을 밀어내지 못하게).
+  const perUserMax = mlimits.ticketMaxPerUser ?? MISSION_LIMITS.ticketMaxPerUser;
   const putTicket = (t) => {
     for (const [id, v] of tickets) if (now() - v.at >= mlimits.ticketTtlMs) tickets.delete(id);
-    if (tickets.size >= mlimits.ticketMax) tickets.delete(tickets.keys().next().value);
+    const mine = [...tickets.values()].filter((v) => v.userKey === t.userKey);
+    for (const old of mine.slice(0, Math.max(0, mine.length - perUserMax + 1))) tickets.delete(old.id);
+    if (tickets.size >= mlimits.ticketMax) return false;
     tickets.set(t.id, t);
+    return true;
   };
   const getTicket = (id) => {
     const t = tickets.get(id);
@@ -198,11 +204,16 @@ export function createMissionAgent({
       },
     ];
 
+    const ticketsFull = (ticket) => {
+      ticket.run.finish({ outcome: 'fallback', fallbackReason: 'TICKETS_FULL' });
+      return { ok: false, reason: 'TICKETS_FULL' };
+    };
+
     const putQuizFallback = (code) => {
       // 퀴즈 출제 AI가 실패했다: DB 값 문제 틀로 낸다 (낼 문제가 없으면 퀴즈를 뽑지 않았을 것이다)
       const quiz = quizFor(place, random);
       const ticket = { id: newId(), at: now(), run: run.bind(KIND_AGENT.quiz), kind: 'quiz', place, userKey, position, task: quiz.task, quiz, pose: null, game: null, submits: 0, hints: 0, budget, fallbackReason: code };
-      putTicket(ticket);
+      if (!putTicket(ticket)) return ticketsFull(ticket);
       return { ok: true, status: 'waiting', mission: publicMission(ticket), fallback: true };
     };
 
@@ -214,7 +225,7 @@ export function createMissionAgent({
       }
       const s = res.state;
       const ticket = { id: newId(), at: now(), run: run.bind(KIND_AGENT[s.kind]), kind: s.kind, place, userKey, position, task: s.task, quiz: s.quiz ?? null, pose: s.pose ?? null, game: s.game ?? null, submits: 0, hints: 0, budget };
-      putTicket(ticket);
+      if (!putTicket(ticket)) return ticketsFull(ticket);
       return { ok: true, status: 'waiting', mission: publicMission(ticket) };
     } catch (err) {
       if (picked === 'quiz') return putQuizFallback(errorCode(err));
@@ -228,6 +239,18 @@ export function createMissionAgent({
     const t = getTicket(ticketId);
     if (!t || t.userKey !== userKey) return { ok: false, reason: 'NO_TICKET' };
     if (t.done) return { ok: false, reason: 'ALREADY_DONE' };
+    // 한 티켓의 제출은 하나씩만 채점한다. 동시에 여러 답을 내 제출 횟수 상한을 넘기지 못하게 한다 (2026-12-04 점검 루프).
+    if (t.busy) return { ok: false, reason: 'SUBMIT_IN_PROGRESS' };
+    if (t.submits >= mlimits.maxSubmits) return { ok: false, reason: 'ATTEMPTS_EXHAUSTED' };
+    t.busy = true;
+    try {
+      return await submitOnce(t, { submission, userKey });
+    } finally {
+      t.busy = false;
+    }
+  }
+
+  async function submitOnce(t, { submission, userKey }) {
     t.submits += 1;
     const attempt = t.submits;
     const position = submission?.position ?? t.position;
