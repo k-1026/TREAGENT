@@ -26,6 +26,7 @@ export const BGM = {
   sacheon: require('../../../assets/games/bgm_sacheon_v1.wav'),
   card_flip: require('../../../assets/games/bgm_card_flip_v1.wav'),
   solitaire: require('../../../assets/games/bgm_solitaire_v1.wav'),
+  chat: require('../../../assets/bgm/chat_theme_v3.mp3'), // 하랑이와 대화하기 (게임 아님, 화면 배경음악)
 } as const;
 
 // 배경음악 크기 (효과음보다 작게). 0~1
