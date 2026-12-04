@@ -316,6 +316,10 @@ export function createMissionAgent({
     // 개발용 걷기 시뮬레이션: 서버가 허락했을 때만 포즈 사진을 AI에 보내지 않고 통과시킨다 (사진 형식 점검·GPS·도장 확인은 그대로)
     const simNode = { id: 'judge', kind: 'code', summary: () => ({ kind: 'photo', sim: true }), run: () => ({ ok: true, output: { taskCode: null }, patch: { taskCode: null } }) };
     const judgeNode = t.kind === 'photo' && simPhoto && submission?.sim === true ? simNode : verifyNode;
+    // 개발 모드 시연(서버 MISSION_SIM_ALLOWED=1 + 앱 sim:true): 도착 위치만 확인하고 도장은 DB에 쓰지 않는다.
+    //   이미 받은 장소·같은 사진 확인도 하지 않아 같은 장소를 몇 번이든 다시 할 수 있다 (2026-12-04 사용자 결정, 팀 확인 전).
+    //   앱은 이 도장을 그 여행 안에서만 메모리에 둔다 (dev/app/src/lib/dev_stamps.ts).
+    const devRun = simPhoto && submission?.sim === true;
 
     const nodes = [
       submitCheck,
@@ -325,7 +329,9 @@ export function createMissionAgent({
         kind: 'code',
         run: async (s) => {
           if (s.taskCode) return { ok: false, code: s.taskCode };
-          const r = await confirmStamp({ kind: t.kind, position, place: t.place, userKey, imageHash: s.imageHash, store, radiusM: mlimits.arriveRadiusM });
+          const r = devRun
+            ? checkArrival({ position, place: t.place, radiusM: mlimits.arriveRadiusM })
+            : await confirmStamp({ kind: t.kind, position, place: t.place, userKey, imageHash: s.imageHash, store, radiusM: mlimits.arriveRadiusM });
           return r.ok ? { ok: true } : { ok: false, code: r.code };
         },
       },
@@ -333,6 +339,7 @@ export function createMissionAgent({
         id: 'stamp',
         kind: 'code',
         run: async () => {
+          if (devRun) return { ok: true, patch: { stamp: { stampId: null, dev: true } } }; // 개발 모드 시연: DB에 쓰지 않는다
           const stamp = await store.addStamp({ userKey, placeId: t.place.id, kind: t.kind, ticketId: t.id });
           return { ok: true, patch: { stamp } };
         },
