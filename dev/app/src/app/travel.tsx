@@ -2,7 +2,7 @@
 // 내 위치는 처음 경로를 받을 때와 "새 경로 보기"를 누를 때만 서버로 보낸다. 걷는 동안의 위치는 기기 안에서만 쓴다.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Vibration, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Vibration, View } from 'react-native';
 import { Text } from '../components/app_text';
 import { CoursePlacesCard } from '../components/course_places_card';
 import { CONTENT } from '../components/phone_column';
@@ -249,9 +249,14 @@ export default function TravelScreen() {
   );
   // 대화 미션: 끝나면(도장·보류·나중에) 도장 장부를 다시 읽고 대화를 닫는다
   // (게임 미션은 게임 화면에서 돌아와 [미션 완료]를 누르면 인증한다. 저절로 내지 않는다, 2026-12-04 사용자 결정)
-  const endMission = useCallback(() => {
+  // 도장을 받았으면 대화창에서 도장이 찍히는 모습을 2.5초 보여 준 뒤 닫는다 (바로 닫으면 도장이 보이지 않는다)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
+  const endMission = useCallback((got: boolean) => {
     void refreshStamps();
-    setTalkOpen(false);
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    if (!got) return setTalkOpen(false);
+    closeTimer.current = setTimeout(() => setTalkOpen(false), 2500);
   }, [refreshStamps, setTalkOpen]);
   // 생각 과정: 서버가 보내 주는 단계를 기다리는 말풍선에 보인다 (lib/use_thinking.ts)
   const think = useThinking();
@@ -764,7 +769,7 @@ export default function TravelScreen() {
     else if (intent.type === 'question') void ask(intent.text);
   };
   const renderTalkCard = (card: TalkCard) => {
-    if (card.type === 'stamp') return <Image source={require('../../assets/stamp_nungeum.webp')} style={{ width: 96, height: 96 }} resizeMode="contain" accessibilityLabel="도장" />;
+    if (card.type === 'stamp') return <StampCard />;
     if (card.type === 'route') return <RouteBriefCard route={card.route} />;
     if (card.type === 'image') return <Image source={{ uri: `data:${card.mime};base64,${card.base64}` }} style={{ width: 200, height: 200, borderWidth: 1.5, borderColor: COLOR.ink }} resizeMode="cover" accessibilityLabel="하랑이 카드" />;
     return null;
@@ -1078,5 +1083,18 @@ export default function TravelScreen() {
         </View>
       ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+// 도장 카드: 1.6배 크기에서 제자리로 내려오며 진해진다 (components/live_mission.tsx와 같은 연출)
+function StampCard() {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: 450, easing: Easing.out(Easing.back(2)), useNativeDriver: true }).start();
+  }, [v]);
+  return (
+    <Animated.View style={{ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }] }}>
+      <Image source={require('../../assets/stamp_nungeum.webp')} style={{ width: 120, height: 120 }} resizeMode="contain" accessibilityLabel="도장" />
+    </Animated.View>
   );
 }

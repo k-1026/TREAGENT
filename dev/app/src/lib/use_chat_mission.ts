@@ -10,6 +10,7 @@
  *    게임은 [게임 하기]로 서버가 고른 게임 화면을 열고, 돌아와서 [미션 완료]를 누르면 제출한다.
  *    2026-12-04 사용자 결정 (팀 확인 전): 서버는 순위표(깬 판)를 보지 않고, 도착 위치만 확인해 도장을 준다.
  *  - 개발용 걷기 시뮬레이션 중이면 위치는 시뮬레이션 위치이고(lib/location.ts), 사진은 시뮬레이션 제출(sim)로 표시한다.
+ *    2026-12-04 사용자 결정 (팀 확인 전, 시연 촬영용): 개발 모드(__DEV__)에서도 사진을 sim으로 내고, 미션 종류를 퀴즈 → 사진 → 게임 차례로 요청한다.
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -77,7 +78,10 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
       return;
     }
     think?.begin();
-    const r = await missionStartByAgent(placeId, pos, placeIds, think?.onStep); // 지휘자의 미션 도구 (꺼져 있으면 미션 API)
+    // 개발 모드(시연 촬영)에서는 장소 순서대로 퀴즈 → 사진 → 게임을 차례로 요청한다.
+    //   서버가 MISSION_SIM_ALLOWED=1일 때만 따르고, 그 장소에서 낼 수 없는 종류면 무작위로 고른다.
+    const devKind = __DEV__ ? (['quiz', 'photo', 'game'] as const)[placeIndex % 3] : undefined;
+    const r = await missionStartByAgent(placeId, pos, placeIds, think?.onStep, devKind); // 지휘자의 미션 도구 (꺼져 있으면 미션 API)
     thinkEnd();
     if (stale(seq)) return;
     if (!r.ok) {
@@ -162,7 +166,10 @@ export function useChatMission(o: { placeIds: string[]; courseTitle: string; the
       return;
     }
     think?.begin();
-    const r = await submitMissionAnswer(m.ticketId, { imageBase64: b64, ...(isSimLocation() ? { sim: true } : {}) }, context, pos, think?.onStep);
+    // 개발 모드(__DEV__, Expo 개발 서버로 연 앱)나 걷기 시뮬레이션이면 시뮬레이션 사진으로 표시한다.
+    //   실제 통과 여부는 서버가 MISSION_SIM_ALLOWED=1일 때만 정한다 (AI 판정 없이 통과).
+    const simPhoto = __DEV__ || isSimLocation();
+    const r = await submitMissionAnswer(m.ticketId, { imageBase64: b64, ...(simPhoto ? { sim: true } : {}) }, context, pos, think?.onStep);
     thinkEnd();
     if (stale(m.seq)) return;
     settle(r);

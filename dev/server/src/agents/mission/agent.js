@@ -83,8 +83,10 @@ function createDeferredRun(recorder, actorKey) {
 // random: 종류·문제·포즈를 고르는 난수 (테스트에서 고정한다)
 // evidence: 공통 근거 조회 (agents/common/place_evidence.js). 퀴즈 출제에만 쓴다.
 // 게임 미션은 순위표 기록을 보지 않는다 (2026-12-04 사용자 결정, 팀 확인 전). [미션 완료]를 내면 과제를 한 것으로 본다.
-// simPhoto: true면 앱이 sim:true로 낸 사진을 AI 판정 없이 통과시킨다 (개발용 걷기 시뮬레이션).
-//   서버 환경변수 MISSION_SIM_ALLOWED=1일 때만 켠다. 배포 서버(Railway)에는 넣지 않는다.
+// simPhoto: true면 앱이 sim:true로 낸 사진을 AI 판정 없이 통과시키고, 앱이 원한 미션 종류(preferKind)를 고른다
+//   (개발용 걷기 시뮬레이션·개발 모드 시연 촬영). 서버 환경변수 MISSION_SIM_ALLOWED=1일 때만 켠다.
+//   2026-12-04 사용자 결정 (팀 확인 전): 시연 촬영을 위해 배포 서버(Railway)에도 켰다. 켜 두는 동안은 요청을 꾸며
+//   sim:true를 보내면 사진 판정 없이 도장을 받을 수 있으므로, 시연이 끝나면 끈다.
 export function createMissionAgent({
   llms,
   store,
@@ -121,10 +123,12 @@ export function createMissionAgent({
   const publicMission = (t) => ({ ticketId: t.id, kind: t.kind, game: t.game ? { id: t.game.id, mode: t.game.mode, name: t.game.name } : null, explanation: arrivalLine(t.place), task: t.task, submitsLeft: mlimits.maxSubmits - t.submits });
 
   // ---------- 1단계: 도착부터 과제까지 (코드만) ----------
-  async function start({ place, position, allowedKinds = null, userKey, actorKey = null }) {
+  async function start({ place, position, allowedKinds = null, preferKind = null, userKey, actorKey = null }) {
     if (!userKey) return { ok: false, reason: 'NO_USER' };
     const requested = Array.isArray(allowedKinds) && allowedKinds.length > 0 ? allowedKinds.filter((k) => MISSION_KINDS.includes(k)) : null;
-    const kinds = kindsFor(place, requested);
+    const all = kindsFor(place, requested);
+    // 개발 스위치(simPhoto)가 켜져 있을 때만 앱이 원한 종류를 고른다 (시연 촬영용). 이 장소에서 낼 수 없으면 무시한다.
+    const kinds = simPhoto && preferKind && all.includes(preferKind) ? [preferKind] : all;
     if (kinds.length === 0) return { ok: false, reason: 'NO_KIND' };
     const run = createDeferredRun(recorder, actorKey);
     const budget = makeBudget();

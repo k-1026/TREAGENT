@@ -332,6 +332,20 @@ test('mission: 시뮬레이션 사진은 서버가 허락했을 때만 AI 판정
   assert.equal((await far.agent.submit({ ticketId: s3.mission.ticketId, submission: { imageBase64: 'R', sim: true, position: FAR }, userKey: 'u1' })).code, 'GPS_OUT');
 });
 
+test('mission: 앱이 원한 종류(preferKind)는 서버가 허락했을 때만, 낼 수 있는 종류일 때만 따른다', async () => {
+  // random 0이면 원래는 퀴즈가 나온다
+  const on = missionSetup({ simPhoto: true });
+  assert.equal((await on.agent.start(START({ preferKind: 'game' }))).mission.kind, 'game');
+  assert.equal((await on.agent.start(START({ preferKind: 'photo', userKey: 'u2' }))).mission.kind, 'photo');
+  // 허락하지 않은 서버는 무시하고 무작위로 고른다
+  const off = missionSetup();
+  assert.equal((await off.agent.start(START({ preferKind: 'game' }))).mission.kind, 'quiz');
+  // 이 장소에서 낼 수 없는 종류(퀴즈 근거 없음)면 무시한다
+  const noQuiz = missionSetup({ simPhoto: true });
+  const s = await noQuiz.agent.start(START({ place: { ...MP(), openHour: null, closeHour: null, closedWeekdays: [] }, preferKind: 'quiz' }));
+  assert.notEqual(s.mission.kind, 'quiz');
+});
+
 test('mission: 판정 확인(코드)이 거부권을 가진다 — 맞혀도 GPS 밖이면 도장 없음, 이미 받은 장소도 없음', async () => {
   const { agent, stamps } = missionSetup();
   const s = await agent.start(START());
