@@ -15,15 +15,18 @@ export function createWalkTime({ getRoute = getWalkingRoute, env = process.env, 
     const hit = memo.get(key);
     if (hit && now() - hit.at < ttlMs) return hit.min;
     let min = null;
+    let failed = false;
     try {
       const r = await getRoute(a, b);
       if (Number.isFinite(r?.time)) min = Math.ceil(r.time / 60); // T맵의 time은 초
     } catch {
       min = null; // 원본 에러는 버린다 (좌표가 섞일 수 있음)
+      failed = true;
     }
     // 오래된 항목을 지워 기억이 쌓이지 않게 한다.
     for (const [k, v] of memo) if (now() - v.at >= ttlMs) memo.delete(k);
-    memo.set(key, { at: now(), min });
+    // 호출 실패(타임아웃·429·5xx 등 일시 오류)는 기억하지 않는다. 다음 요청 때 다시 부른다.
+    if (!failed) memo.set(key, { at: now(), min });
     return min;
   };
 }
