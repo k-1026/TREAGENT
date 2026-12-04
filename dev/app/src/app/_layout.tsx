@@ -28,6 +28,7 @@ import { Redirect, Stack, useSegments } from 'expo-router';
 import type { Href } from 'expo-router';
 import { Pressable, SafeAreaView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { installWebScrollbar } from '../lib/web_scrollbar';
 import { Text } from '../components/app_text';
 import { AccountProvider, useAccount } from '../lib/account_context';
 import { AuthProvider, useAuth } from '../lib/auth_context';
@@ -127,6 +128,8 @@ function Gate() {
     </>
   );
 }
+
+installWebScrollbar(); // 웹의 모든 스크롤바를 갈색으로 (앱에서는 아무 일도 안 함)
 
 export default function RootLayout() {
   return (

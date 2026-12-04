@@ -26,7 +26,7 @@ export const BGM = {
   sacheon: require('../../../assets/games/bgm_sacheon_v1.wav'),
   card_flip: require('../../../assets/games/bgm_card_flip_v1.wav'),
   solitaire: require('../../../assets/games/bgm_solitaire_v1.wav'),
-  chat: require('../../../assets/bgm/chat_theme_v3.mp3'), // 하랑이와 대화하기 (게임 아님, 화면 배경음악)
+  chat: require('../../../assets/bgm/chat_theme_loop.wav'), // 하랑이와 대화하기 (게임 아님, 화면 배경음악). WAV 반복용 (2026-12-04)
 } as const;
 
 // 배경음악 크기 (효과음보다 작게). 0~1
@@ -65,7 +65,8 @@ export function useGameSound() {
 }
 
 // ---- 배경음악 ----
-export function useGameBgm(song: keyof typeof BGM, playing: boolean) {
+// fadeInMs: 켤 때 0에서 올라가는 시간(ms). 0이면 바로 최대 음량 (기본)
+export function useGameBgm(song: keyof typeof BGM, playing: boolean, fadeInMs = 0) {
   const { sound } = useGameSound();
   const focused = useIsFocused();
   const go = playing && sound && focused;
@@ -100,6 +101,23 @@ export function useGameBgm(song: keyof typeof BGM, playing: boolean) {
     if (!p) return;
     if (go) {
       try {
+        if (fadeInMs > 0) {
+          // 켤 때 0에서 올린다 (반복 곡 앞부분이 갑자기 들리지 않게)
+          p.volume = 0;
+          p.play();
+          const steps = Math.max(1, Math.round(fadeInMs / STEP_MS));
+          let n = 0;
+          const up = setInterval(() => {
+            n += 1;
+            try {
+              p.volume = BGM_VOLUME * Math.min(1, n / steps);
+            } catch {
+              // 무시
+            }
+            if (n >= steps) clearInterval(up);
+          }, STEP_MS);
+          return () => clearInterval(up);
+        }
         p.volume = BGM_VOLUME;
         p.play();
       } catch {
@@ -126,7 +144,7 @@ export function useGameBgm(song: keyof typeof BGM, playing: boolean) {
       }
     }, STEP_MS);
     return () => clearInterval(timer);
-  }, [go, song]);
+  }, [go, song, fadeInMs]);
 }
 
 // ---- 소리 버튼 ----
