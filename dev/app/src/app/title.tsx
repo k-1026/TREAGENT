@@ -24,7 +24,7 @@
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, LayoutChangeEvent, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TOP_EDGE } from '../components/phone_column';
 import { Text } from '../components/app_text';
@@ -36,6 +36,11 @@ const BOOK_H = 210;
 const BOOK_W = Math.round((BOOK_H * 516) / 529);
 // 능금 그림(assets/apple_pixel.png)은 원본 그대로 쓴다. 화면에서의 크기만 여기서 정한다.
 const APPLE_SIZE = 162; // 300% 키움 (기존 54)
+// 장부·능금·로고 묶음의 원래 크기. 화면이 이보다 작으면 묶음 전체를 같은 비율로 줄인다 (폰마다 겹치지 않게).
+// 세로 439 = 위 여백 20 + 장부 210 + 능금이 튀어나온 45 + 간격 10 + 로고 154
+const STAGE_W = 360;
+const STAGE_H = 20 + BOOK_H + 45 + 10 + 154;
+const MIN_SCALE = 0.55; // 이보다 작게는 줄이지 않는다 (글자가 너무 작아짐)
 
 // 애니메이션 값은 화면이 처음 그려질 때 한 번만 만든다 (렌더 중 ref 접근을 피한다).
 function createMotion() {
@@ -59,6 +64,14 @@ function createMotion() {
 
 export default function TitleScreen() {
   const [motion] = useState(createMotion);
+  const [scale, setScale] = useState(1);
+
+  // 묶음 자리(stage)의 실제 크기를 재서, 원래 크기가 들어가도록 배율을 정한다.
+  // 폰을 돌리거나 브라우저 주소창이 접혀 크기가 바뀌면 다시 계산된다.
+  const onStageLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setScale(Math.max(MIN_SCALE, Math.min(1, height / STAGE_H, width / STAGE_W)));
+  };
 
   useEffect(() => {
     // 바람선: 한 번 지나감. 줄마다 0.2초씩 늦게 시작한다.
@@ -107,29 +120,38 @@ export default function TitleScreen() {
         ))}
       </View>
 
-      <View style={styles.scene}>
-        <View style={styles.bookWrap}>
-          <Image
-            source={require('../../assets/ledger_closed_sprite_v1.png')}
-            style={{ width: BOOK_W, height: BOOK_H }}
-            resizeMode="contain"
-            accessibilityLabel="바람 장부"
-          />
-          <Animated.View
-            style={[
-              styles.applePos,
-              {
-                transform: [{ translateX: motion.appleX }, { rotate: motion.appleRot }, { translateY: motion.appleY }],
-              },
-            ]}
-          >
-            <Image source={require('../../assets/apple_pixel.png')} style={{ width: APPLE_SIZE, height: APPLE_SIZE }} resizeMode="contain" />
-          </Animated.View>
-        </View>
-      </View>
+      {/* 장부·능금·로고 묶음: 원래 크기로 그린 뒤 화면에 맞춰 통째로 줄인다 */}
+      <View style={styles.stage} onLayout={onStageLayout}>
+        {/* 줄인 만큼 위아래 여백을 음수로 빼서, 화면에서 차지하는 높이가 줄어든 크기와 같게 한다 (버튼과 겹치지 않음) */}
+        <View
+          style={[
+            styles.stageInner,
+            { transform: [{ scale }], marginTop: -(STAGE_H * (1 - scale)) / 2, marginBottom: -(STAGE_H * (1 - scale)) / 2 },
+          ]}
+        >
+          <View style={styles.scene}>
+            <View style={styles.bookWrap}>
+              <Image
+                source={require('../../assets/ledger_closed_sprite_v1.png')}
+                style={{ width: BOOK_W, height: BOOK_H }}
+                resizeMode="contain"
+                accessibilityLabel="바람 장부"
+              />
+              <Animated.View
+                style={[
+                  styles.applePos,
+                  {
+                    transform: [{ translateX: motion.appleX }, { rotate: motion.appleRot }, { translateY: motion.appleY }],
+                  },
+                ]}
+              >
+                <Image source={require('../../assets/apple_pixel.png')} style={{ width: APPLE_SIZE, height: APPLE_SIZE }} resizeMode="contain" />
+              </Animated.View>
+            </View>
+          </View>
 
-      <View style={styles.info}>
-        <Image source={require('../../assets/title_logo.webp')} style={styles.logo} resizeMode="contain" accessibilityLabel="대프리카 히든 퀘스트" />
+          <Image source={require('../../assets/title_logo.webp')} style={styles.logo} resizeMode="contain" accessibilityLabel="대프리카 히든 퀘스트" />
+        </View>
       </View>
 
       <View style={styles.actions}>
@@ -149,6 +171,8 @@ export default function TitleScreen() {
           <Text style={[styles.buttonSmall, { color: COLOR.ink }]}>가입</Text>
         </Pressable>
       </View>
+      {/* 아래 여백: 화면이 낮으면 함께 줄어든다 */}
+      <View style={styles.bottomSpace} />
     </SafeAreaView>
   );
 }
@@ -160,20 +184,24 @@ const styles = StyleSheet.create({
   // 바람선: 목업 .wind (흰색 3px 줄)
   wind: { position: 'absolute', left: 0, height: 3, backgroundColor: '#fff' },
 
-  // 장면: 남은 세로 공간의 가운데에 장부를 둔다
-  scene: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 }, // 책·사과 위치 (paddingTop 80)
+  // 묶음 자리: 버튼과 아래 여백을 뺀 나머지 세로 공간 전부
+  stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'flex-end' },
+  // 묶음 본체: 늘 원래 크기로 그리고, transform scale로 가운데를 기준으로 줄인다
+  stageInner: { width: STAGE_W, height: STAGE_H, alignItems: 'center' },
+  // 장면: 위 여백 20 + 장부 210 + 능금이 장부 아래로 튀어나온 45
+  scene: { paddingTop: 20, height: 20 + BOOK_H + 45, alignItems: 'center' },
   bookWrap: { width: BOOK_W, height: BOOK_H },
   // 능금: 장부 오른쪽 바닥 모서리에 살짝 걸쳐 멈춘다. 굴러올 때는 오른쪽에서 들어온다.
   applePos: { position: 'absolute', left: Math.round(BOOK_W * 0.5) - 15, bottom: -45 }, // 책갈피 오른쪽, 장부 아래쪽 (장부 가로의 50% 지점)
 
-  // 제목과 소개 (장면 아래, 40px 위로 올림: 장부 자리는 그대로)
-  info: { alignItems: 'center', paddingHorizontal: 30, marginTop: -45 }, // 로고를 아래로 (-55 → -45)
   // 로고 그림(assets/title_logo.webp, 원본 1807x870): 가로 320에 맞춘다
   // marginLeft 14: 로고 그림의 보이는 중심을 책+능금 묶음의 보이는 중심(약 x=487)에 맞춘다 (약 7px 오른쪽)
-  logo: { width: 320, height: 154, marginLeft: 14 },
+  logo: { width: 320, height: 154, marginTop: -30, marginBottom: -30, marginLeft: 14 }, // marginTop -30: 장면 아래 여백을 줄임 (로고 그림 위쪽 빈 부분이 겹쳐 붙는다)
 
   // 버튼 (아래쪽 고정)
-  actions: { paddingHorizontal: 24, paddingTop: 28, paddingBottom: 150, gap: 14 }, // 아래 여백 150: 버튼을 조금 더 위로 (120 → 150)
+  actions: { paddingHorizontal: 24, paddingTop: 0, paddingBottom: 24, gap: 14 },
+  // 아래 여백: 남는 공간의 1/6만 갖고 최대 126. 나머지는 묶음 자리가 가져간다
+  bottomSpace: { flexGrow: 0.2, flexBasis: 0, maxHeight: 126 },
   button: { paddingVertical: 13, paddingHorizontal: 14, alignItems: 'center' },
   pressed: { opacity: 0.85 },
   buttonMain: { color: '#fff', fontSize: 19, fontWeight: '800' }, // 120% (기존 16)
