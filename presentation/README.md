@@ -13,8 +13,8 @@
 | `20261118/` | 2026-11-18 이어서 발표 | [20261118_pitch_followup_v3.html](20261118/20261118_pitch_followup_v3.html) (이전 v1·v2) | 지난 발표 이후 결정, 구현 화면, 피치 7장 답변. 대본 [최종](20261118/20261118_pitch_script_final_v1.md), [예상 질문](20261118/20261118_pitch_qa_v1.md), [SOM 시나리오](20261118/20261118_pitch_som_scenarios_v1.md) |
 | `20261118/` | 피치 7장 (발표일 `[확인 필요]`) | [20261118_pitch_v1.html](20261118/20261118_pitch_v1.html) | 문제·해결·시장·BM·MVP·팀·요청사항 7장, [개요](20261118/pitch_outline_v1.md) |
 | `20261127/` | 2026-11-27 에이전트 발표 | `20261127_agent_pitch_v4.pptx` ([pdf](20261127/20261127_agent_pitch_v4.pdf), [html](20261127/20261127_agent_pitch_v4.html)) | 에이전트 6개 구현, 관리자 화면, 대화·여행 카드·일기 목업 15장. 대본은 슬라이드 노트 |
+| `20261204/` | 2026-12-04 설계 결과 발표 | [20261204_plan_design_result_v27.pdf](20261204/20261204_plan_design_result_v27.pdf) ([밝은 배경판](20261204/20261204_plan_design_result_light_v27.pdf)) | 본문 `20261204_plan_design_result_main_v26.pptx`, 부록 `20261204_plan_design_appendix_v5.pptx`. v27 pptx 원본은 125MB라 GitHub 파일 크기 제한(100MB)으로 올리지 않음. 중간 버전도 올리지 않음 |
 
-- 2026-12-04 데모데이 발표 자료는 아직 저장소에 없습니다 `[확인 필요]`.
 - 12/03 설계서(html·PDF 5개·pptx)는 발표 자료가 아니라서 [plan/spec/treagent_design_docs_v1.html](../plan/spec/treagent_design_docs_v1.html)로 옮겼습니다 (#559). 설명은 [plan/README.md](../plan/README.md) "설계서"를 봅니다.
 
 ## 폴더 규칙
