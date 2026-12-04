@@ -90,7 +90,8 @@ const SPRITE_DELAY = 800;
 // 열쇠가 나타나기까지 기다리는 시간 (ms). 대사가 끝난 뒤에 페이드인
 const KEY_DELAY = 1300;
 // 대사 고정 높이
-const DIALOG_H = 120;
+// 대사창은 항상 이 높이 (대사 길이와 상관없이 크기가 바뀌지 않는다). 이름표 + 3줄 + 다음 버튼이 들어가는 높이
+const DIALOG_H = 160;
 // 장면이 검게 됐다가 바뀐 뒤 대사를 띄우기까지 기다리는 시간 (ms). 화면이 밝아지는 동안 기다린다
 const BLACK_TO_DIALOG_MS = 2000;
 
@@ -740,8 +741,8 @@ export function FirstMeetTutorial({
         // 그늘 배경은 한 단계 키워서 하랑이가 상대적으로 작아 보이게 한다 (가운데 기준)
         <Image
           source={bg === 'shade' ? BG_SHADE : BG_ALLEY}
-          // 그늘: 1.6배로 키우고, 예전과 같은 부분(그림 높이의 65.6% 지점)이 화면 바닥에 오게 한다
-          style={bg === 'shade' ? bgFit(BG_SIZE.shade, W, H, 1.6, 1.05 / 1.6) : bgFit(BG_SIZE.alley, W, H)}
+          // 그늘: 1.6배로 키우고, 그림의 맨 아래(바닥 길)가 화면 바닥에 오게 한다. 바닥이 잘리지 않게 아래에 맞춘다
+          style={bg === 'shade' ? bgFit(BG_SIZE.shade, W, H, 1.6) : bgFit(BG_SIZE.alley, W, H)}
           resizeMode="stretch"
         />
       )}
@@ -1142,8 +1143,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10, marginTop: 6 },
   half: { flex: 1 },
   dialogWrap: { position: 'absolute', left: 12, right: 12 },
-  // 높이는 최소값만 둔다. 글자를 키우면 대사창이 위로 길어져서 대사와 버튼이 겹치지 않는다
-  dialog: { minHeight: DIALOG_H, padding: 14, paddingBottom: 12 },
+  // 높이는 고정 (DIALOG_H). 대사가 길어도 창 크기는 그대로다
+  dialog: { height: DIALOG_H, padding: 14, paddingBottom: 12 },
   nameTag: { alignSelf: 'flex-start', backgroundColor: COLOR.red, paddingHorizontal: 10, paddingVertical: 2, borderRadius: 6, marginBottom: 6 },
   nameText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   text: { fontSize: 15, lineHeight: 23, color: COLOR.ink, minHeight: 23 },
