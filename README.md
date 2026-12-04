@@ -47,7 +47,7 @@
 | ▶ [게임형 홍보 영상 v2](storyboard/game_ad/game_ad_v2.mp4) | 오늘의 길·미션을 하랑이 대화로 | 29.9초 |
 | ▶ [하랑이 캐릭터 소개](storyboard/harangi_video/harangi_intro_v1.mp4) | 캐릭터 소개 | 18.1초 |
 | ▶ [하랑이 광고 (FABLE)](storyboard/harangi_video/harangi_ad_fable_v1.mp4) · [SONNET A](storyboard/harangi_video/harangi_ad_sonnet_a_v1.mp4) · [SONNET B](storyboard/harangi_video/harangi_ad_sonnet_b_v1.mp4) | 캐릭터 광고 3종 | 27.6~29.9초 |
-| ▶ [캐릭터 광고 v59](storyboard/character_ad/character_ad_v59.mp4) | 코드로 렌더한 캐릭터 광고, BGM v6 | `[확인 필요]` |
+| ▶ [캐릭터 광고 v59](storyboard/character_ad/character_ad_v59.mp4) | 코드로 렌더한 캐릭터 광고, BGM v6 | 25.5초 |
 | ▶ [하랑이 파자마 파티 춤](storyboard/harangi_video/harangi_pajama_party_v1.mp4) | 짧은 춤 영상. **주의**: 다른 사람의 쇼츠 안무를 참고했고 음악이 들어 있어 원작 사용 허가 확인 전 `[확인 필요]` | 12.5초 |
 
 - 파자마 파티 춤(404×720)과 실기기 화면 녹화 2편(1080×2340)을 빼면 모두 1080×1920 세로 영상입니다 ([영상 목록](storyboard/harangi_video/README.md), `storyboard/game_ad/README.md`).
