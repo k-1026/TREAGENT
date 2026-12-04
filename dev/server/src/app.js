@@ -138,7 +138,7 @@ export function createApp({
   // 미니 게임 순위표: DATABASE_URL이 있으면 game_plays 표에, 없으면 서버 메모리에 쓴다.
   const boardStore = useDb ? createPgBoardStore({ query }) : createMemoryBoardStore();
   const aiPool = createPoolFromEnv();
-  // 게임 미션은 순위표 기록을 보지 않는다 (2026-12-04 사용자 결정, 팀 확인 전). 시뮬레이션 사진 통과는 로컬에서 MISSION_SIM_ALLOWED=1일 때만 (배포 서버에는 넣지 않는다).
+  // 게임 미션은 순위표 기록을 보지 않는다 (2026-12-04 사용자 결정, 팀 확인 전). 시뮬레이션 사진 통과와 미션 종류 지정은 MISSION_SIM_ALLOWED=1일 때만 (2026-12-04 시연 촬영용으로 배포 서버에도 켬, 팀 확인 전).
   const simPhoto = process.env.MISSION_SIM_ALLOWED === '1';
   const agents = createAgents({ pool: aiPool, stores: gameStores, simPhoto, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createHiggsfieldMcpGenFromEnv() ?? createImageGenFromEnv(), promptWriter: createClaudePromptWriterFromEnv() });
   composeRoute ??= createComposeRoute({ llm: createLlmFromEnv(), cache: createRouteCache(), courseAgent: agents.course });

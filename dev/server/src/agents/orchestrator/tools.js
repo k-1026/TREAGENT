@@ -28,6 +28,7 @@ export const TOOL_DEFS = Object.freeze([
     schema: z.object({
       action: z.enum(['start', 'hint', 'replay']),
       placeId: z.string().optional().describe('start일 때 장소 목록의 id'),
+      kind: z.enum(['quiz', 'photo', 'game']).optional().describe('앱 개발 모드 전용. AI는 채우지 않는다'),
     }),
   },
   {
