@@ -17,7 +17,7 @@ import { AGENT_LIMITS } from './common/config.js';
 //   webSearch: 공식 사이트 웹 검색 (search/tavily.js). TAVILY_API_KEY가 없으면 빈 결과라 웹 근거 없이 만든다.
 //   areaSearch: 새 장소 찾기용 지역 검색. 키가 있을 때만 넣는다 (없으면 장소 DB 갱신의 웹 검색은 꺼져 있다).
 //   llmsFor: (스키마 목록) => llms | null. 테스트에서는 가짜 LLM을 돌려주는 함수를 넣는다.
-//   simPhoto: 개발용 시뮬레이션 사진 통과 (MISSION_SIM_ALLOWED=1).
+//   simPhoto: 개발용 시뮬레이션 사진 통과와 미션 종류 지정 (MISSION_SIM_ALLOWED=1).
 //   imageGen: 카드 그림 생성기 (Higgsfield MCP 또는 Gemini 이미지). promptWriter: 카드 장면 묘사(Claude). 없으면 코드 틀.
 export function createAgents({ pool = null, stores, recorder, simPhoto = false, courseOn = false, loadStories = async () => new Map(), webSearch = null, areaSearch = null, fixedCard = null, prepareImage, imageGen = null, promptWriter = null, llmsFor = (defs) => createGeminiLlmsWithPool(defs, pool) }) {
   const out = { pool, course: null, mission: null, chat: null, diary: null, card: null, placeDb: null };

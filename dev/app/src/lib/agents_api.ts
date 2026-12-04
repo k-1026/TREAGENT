@@ -161,8 +161,8 @@ export async function sayToHarangi(text: string, context: TalkContext, position?
 // 미션 제출: 지휘자의 submission(코드 판정)으로 보내고, 꺼져 있으면 미션 API로 보낸다. 결과 모양은 미션 API와 같다.
 export async function submitMissionAnswer(
   ticketId: string,
-  // 게임은 낼 것이 없어서 빈 값({}). sim: 개발용 걷기 시뮬레이션 사진 (서버가 허락할 때만 의미가 있다)
-  payload: { answer: string } | { imageBase64: string; sim?: boolean } | Record<string, never>,
+  // 게임은 낼 것이 없어서 빈 값({}). sim: 개발용 걷기 시뮬레이션·개발 모드 시연 제출 (서버가 허락할 때만 의미가 있다)
+  payload: { answer: string; sim?: boolean } | { imageBase64: string; sim?: boolean } | { sim?: boolean },
   context: TalkContext,
   position?: Position,
   onStep?: OnStep,
@@ -211,8 +211,9 @@ export async function routesByAgent(o: { theme: string; companion: string; posit
 }
 
 // 미션 도구 (start·hint·replay). 결과 모양은 미션 API와 같게 맞춘다. 지휘자가 꺼져 있으면 미션 API로.
-export async function missionStartByAgent(placeId: string, position: Position, routePlaceIds: string[], onStep?: OnStep): Promise<AgentResult<MissionStart>> {
-  const r = await runCommand('mission', { action: 'start', placeId }, { step: 'mission', placeIds: routePlaceIds.includes(placeId) ? routePlaceIds : [placeId, ...routePlaceIds] }, position, 45000, onStep);
+// kind: 개발 모드에서 원하는 미션 종류 (시연 촬영용). 서버가 MISSION_SIM_ALLOWED=1일 때만 따른다.
+export async function missionStartByAgent(placeId: string, position: Position, routePlaceIds: string[], onStep?: OnStep, kind?: 'quiz' | 'photo' | 'game'): Promise<AgentResult<MissionStart>> {
+  const r = await runCommand('mission', { action: 'start', placeId, ...(kind ? { kind } : {}) }, { step: 'mission', placeIds: routePlaceIds.includes(placeId) ? routePlaceIds : [placeId, ...routePlaceIds] }, position, 45000, onStep);
   if (r === 'off') return startMission(placeId, position);
   if (!r.ok) return r;
   const d = r.data.data as { mission?: Mission; place?: { id: string; name: string } } | null;

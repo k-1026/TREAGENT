@@ -2,11 +2,12 @@
 // 내 위치는 처음 경로를 받을 때와 "새 경로 보기"를 누를 때만 서버로 보낸다. 걷는 동안의 위치는 기기 안에서만 쓴다.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Vibration, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Linking, Platform, Pressable, Vibration, View } from 'react-native';
 import { Text } from '../components/app_text';
 import { CoursePlacesCard } from '../components/course_places_card';
 import { CONTENT } from '../components/phone_column';
 import { ScreenHead } from '../components/screen_head';
+import { StampSlam } from '../components/stamp_slam';
 import { NowLine, RouteBriefCard, TalkBar, TalkControls, TalkLog } from '../components/talk_panel';
 import { TmapView } from '../components/tmap_view';
 import { ArrivedSheet, ArriveFailKind, ArriveFailSheet, DoneCardSheet } from '../components/travel_sheets';
@@ -22,6 +23,8 @@ import { useThinking } from '../lib/use_thinking';
 import type { TodayRoute } from '../lib/server_api';
 import { getCurrentLocation, setSimLocation } from '../lib/location';
 import { takeReplanRequest } from '../lib/replan_request';
+import { takeGameMissionDone } from '../lib/game_mission_request';
+import { addDevStamp, devStamps } from '../lib/dev_stamps';
 import { MODE_LABEL } from '../lib/labels';
 import { usePlace } from '../lib/place_context';
 import { getPlaceStatus, getWalk, getWeatherMode, PlaceStatus, WalkPlace, WalkResult } from '../lib/server_api';
@@ -221,10 +224,17 @@ export default function TravelScreen() {
   const [stampsRead, setStampsRead] = useState(false); // 한 번이라도 읽어 보았는가 (완주 대사는 그 뒤에 말한다)
   const refreshStamps = useCallback(async () => {
     if (!routeIds) return;
-    const r = await getStamps();
-    setStampsRead(true);
-    if (!r.ok) return;
-    const have = new Set(r.data.stamps.map((s) => s.placeId));
+    // 개발 모드: DB 도장은 보지 않고 이 여행(tripRef)에서 받은 도장만 쓴다 (시연용, lib/dev_stamps.ts)
+    let have: ReadonlySet<string>;
+    if (__DEV__) {
+      setStampsRead(true);
+      have = new Set(devStamps(tripRef));
+    } else {
+      const r = await getStamps();
+      setStampsRead(true);
+      if (!r.ok) return;
+      have = new Set(r.data.stamps.map((s) => s.placeId));
+    }
     setStamped(have);
     let n = 0;
     for (const id of routeIds.split('|')) {
@@ -232,7 +242,7 @@ export default function TravelScreen() {
       n += 1;
     }
     if (n > 0) markReached(routeIds, n);
-  }, [routeIds, markReached]);
+  }, [routeIds, markReached, tripRef]);
   // 화면에 돌아올 때마다 다시 읽는다. 완주 카드에서 [하랑이와 계속 이야기]로 왔으면 대화를 연다.
   useFocusEffect(
     useCallback(() => {
@@ -249,13 +259,24 @@ export default function TravelScreen() {
   );
   // 대화 미션: 끝나면(도장·보류·나중에) 도장 장부를 다시 읽고 대화를 닫는다
   // (게임 미션은 게임 화면에서 돌아와 [미션 완료]를 누르면 인증한다. 저절로 내지 않는다, 2026-12-04 사용자 결정)
-  const endMission = useCallback(() => {
+  // 도장을 받았으면 화면 가운데에 쾅쾅 연출(components/stamp_slam.tsx)을 보인 뒤 대화창을 닫는다. 못 받았으면 바로 닫는다.
+  const [slam, setSlam] = useState(false);
+  const endMission = useCallback((got: boolean, placeId?: string) => {
+    if (got && placeId) addDevStamp(tripRef, placeId); // 개발 모드에서만 남는다 (lib/dev_stamps.ts)
     void refreshStamps();
+    if (got) setSlam(true);
+    else setTalkOpen(false);
+  }, [refreshStamps, setTalkOpen, tripRef]);
+  const slamDone = useCallback(() => {
+    setSlam(false);
     setTalkOpen(false);
-  }, [refreshStamps, setTalkOpen]);
+  }, [setTalkOpen]);
   // 생각 과정: 서버가 보내 주는 단계를 기다리는 말풍선에 보인다 (lib/use_thinking.ts)
   const think = useThinking();
   const chatMission = useChatMission({ placeIds: route?.places.map((p) => p.id) ?? [], courseTitle: route?.title ?? '', theme: today.prefs?.theme, onEnd: endMission, think });
+  // 게임 끝 화면에서 [미션 완료]를 눌렀으면, 여행 화면으로 돌아왔을 때 바로 게임 미션 완료를 낸다 (lib/game_mission_request.ts)
+  const { gameCheck } = chatMission;
+  useFocusEffect(useCallback(() => { if (takeGameMissionDone()) void gameCheck(); }, [gameCheck]));
 
   // 처음 경로 받기: 내 위치를 한 번 읽어 서버에 보낸다. 위치를 못 읽으면 첫 장소부터 경로를 잡는다.
   useEffect(() => {
@@ -764,7 +785,7 @@ export default function TravelScreen() {
     else if (intent.type === 'question') void ask(intent.text);
   };
   const renderTalkCard = (card: TalkCard) => {
-    if (card.type === 'stamp') return <Image source={require('../../assets/stamp_nungeum.webp')} style={{ width: 96, height: 96 }} resizeMode="contain" accessibilityLabel="도장" />;
+    if (card.type === 'stamp') return <StampCard />;
     if (card.type === 'route') return <RouteBriefCard route={card.route} />;
     if (card.type === 'image') return <Image source={{ uri: `data:${card.mime};base64,${card.base64}` }} style={{ width: 200, height: 200, borderWidth: 1.5, borderColor: COLOR.ink }} resizeMode="cover" accessibilityLabel="하랑이 카드" />;
     return null;
@@ -1077,6 +1098,21 @@ export default function TravelScreen() {
           </Text>
         </View>
       ) : null}
+      {/* 도장 받기 연출: 다른 화면 위에 덮인다 */}
+      {slam ? <StampSlam onDone={slamDone} /> : null}
     </KeyboardAvoidingView>
+  );
+}
+
+// 도장 카드: 1.6배 크기에서 제자리로 내려오며 진해진다 (components/live_mission.tsx와 같은 연출)
+function StampCard() {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: 450, easing: Easing.out(Easing.back(2)), useNativeDriver: true }).start();
+  }, [v]);
+  return (
+    <Animated.View style={{ opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }] }}>
+      <Image source={require('../../assets/stamp_nungeum.webp')} style={{ width: 120, height: 120 }} resizeMode="contain" accessibilityLabel="도장" />
+    </Animated.View>
   );
 }

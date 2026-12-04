@@ -72,7 +72,7 @@ export function createRunners({ agents, stores, weatherService, composeRoute = n
       return ok({ mode, ...routes[0], routes });
     },
 
-    async mission({ action, placeId }, request) {
+    async mission({ action, placeId, kind }, request) {
       const agent = agents.mission;
       if (!agent) return fail('AGENT_OFF');
       if (action === 'start') {
@@ -80,7 +80,8 @@ export function createRunners({ agents, stores, weatherService, composeRoute = n
         if (!place) return fail('NEED_PLACE');
         if (!request.position) return fail('NEED_POSITION');
         // 종류는 미션 에이전트가 장소 값으로 정하고 무작위로 고른다 (코드).
-        const r = await agent.start({ place, position: request.position, userKey: request.userKey });
+        // kind: 앱 개발 모드(시연 촬영)가 원한 종류. 에이전트는 개발 스위치(MISSION_SIM_ALLOWED=1)가 켜져 있을 때만 따른다.
+        const r = await agent.start({ place, position: request.position, userKey: request.userKey, preferKind: kind ?? null });
         return r.ok ? ok({ action, mission: r.mission, place: { id: place.id, name: place.name } }) : fail(r.reason);
       }
       const ticketId = request.context?.ticketId;
