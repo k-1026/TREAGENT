@@ -69,7 +69,7 @@ export default function GameGuideScreen() {
         <View style={[CONTENT, styles.empty]}>
           <Text style={styles.text}>어떤 게임인지 찾지 못했어요.</Text>
           <Pressable accessibilityRole="button" onPress={() => router.replace('/games')} style={[pxBox(), styles.btn2]}>
-            <Text style={styles.btn2Text}>게임 주머니로 가기</Text>
+            <Text style={styles.btn2Text}>게임으로 가기</Text>
           </Pressable>
         </View>
       </View>

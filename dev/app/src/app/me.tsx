@@ -15,7 +15,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '../components/app_text';
-import { BottomTab } from '../components/bottom_tab';
 import { Chip } from '../components/chip';
 import { DeleteAccountForm } from '../components/delete_account_form';
 import { PasswordForm } from '../components/password_form';
@@ -91,8 +90,7 @@ export default function MeScreen() {
 
   return (
     <View style={styles.safe}>
-      {/* 하단 탭 화면이라 뒤로 버튼은 없다 (목업 #v-me) */}
-      <ScreenHead title="내 정보" sub="계정과 안내" />
+      <ScreenHead title="내 정보" sub="계정과 안내" backLabel="‹ 뒤로" onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <ScrollView testID="me-scroll" contentContainerStyle={[CONTENT, styles.scroll]}>
         {/* 호칭: 한 줄. 누르면 팝업에서 확인한다 (정했으면 잠김) */}
         <Text style={styles.h3}>호칭</Text>
@@ -280,7 +278,6 @@ export default function MeScreen() {
         </View>
       )}
 
-      <BottomTab current="me" />
     </View>
   );
 }

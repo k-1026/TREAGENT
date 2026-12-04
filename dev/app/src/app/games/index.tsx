@@ -58,7 +58,7 @@ export default function GamesScreen() {
 
   return (
     <View style={[styles.safe, { paddingBottom: nav }]}>
-      <ScreenHead title="게임 주머니" sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} />
+      <ScreenHead title="게임" sub="하랑이와 잠깐 쉬어 가요" backLabel="‹ 뒤로" onBack={goBack} />
       <ScrollView contentContainerStyle={[CONTENT, styles.list]}>
         {GAMES.map((g) => (
           <Pressable
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLOR.cream },
   // 정사각형 카드 2열. 목록이 화면보다 짧으면 세로 가운데에 놓고, 홀수 개면 마지막 카드는 가운데에 온다
   // 위 여백(paddingTop)을 늘려 카드 묶음을 살짝 아래로 (2026-12-03 사용자 요청. 가운데 놓기라 늘린 만큼의 반이 내려간다)
-  list: { padding: 16, paddingTop: 56, gap: 12, flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center' },
+  list: { padding: 16, paddingTop: 16, gap: 12, flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center' },
   // 카드: 아이콘 위, 이름·설명 아래 가운데 정렬 (2026-12-02 사용자 요청, 팀 확인 전 [확인 필요])
   // 높이는 글자 크기에 따라 늘어난다 (정사각형 고정이면 큰 글자가 아이콘을 덮는다). 같은 줄 카드는 높이를 맞춘다
   item: { width: '47%', minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 6 },

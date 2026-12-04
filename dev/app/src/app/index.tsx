@@ -63,7 +63,7 @@ const BADGE_IMAGE: Record<string, number> = {
 
 // 말풍선 꼬리 7x7 (K 잉크 테두리, F 종이색 속)
 const BUBBLE_TAIL = ['KFFFFFK', 'KFFFFK.', 'KFFFK..', 'KFFK...', 'KFK....', 'KK.....', 'K......'];
-const BUBBLE_SHOW_MS = 5000; // 말풍선이 떠 있는 시간 (5초 뒤 사라짐)
+const BUBBLE_SHOW_MS = 4000; // 말풍선이 떠 있는 시간 (4초 뒤 사라짐)
 const BADGE_H = 44;
 
 // 출발 대사의 길 이름: "근대골목길"처럼 이름이 '길'로 끝나면 '길'을 또 붙이지 않는다
@@ -280,7 +280,7 @@ export default function HomeScreen() {
       onPress: findWay,
     },
     { key: 'ledger', label: '장부', sub: '방 안 탁자 위 책을 눌러도 열려요', icon: require('../../assets/ledger_closed_sprite_v1.png'), onPress: () => router.push('/ledger') },
-    { key: 'games', label: '게임주머니', sub: '방 안 게임 상자를 눌러도 열려요', icon: require('../../assets/icon_game_box_v1.png'), onPress: () => router.push('/games') },
+    { key: 'games', label: '게임', sub: '방 안 게임 상자를 눌러도 열려요', icon: require('../../assets/icon_game_box_v1.png'), onPress: () => router.push('/games') },
     { key: 'chat', label: '하랑이와 대화', icon: require('../../assets/harangi_face_v2.webp'), onPress: () => router.push('/chat') },
     // 2026-12-03 사용자 요청: '주머니' 칸은 메뉴에서 뺐다 (게임주머니와 아이콘이 같았음). /pouch 화면 자체는 그대로 있다
     // 오늘 페이지 아이콘은 펼친 장부 그림 (첫 만남 안내에서 쓰는 그림을 다시 씀)
