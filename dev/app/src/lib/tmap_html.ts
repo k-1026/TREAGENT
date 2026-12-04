@@ -35,7 +35,9 @@ export function buildTmapHtml(appKey: string, center: LatLng, zoom = 15): string
 (function () {
   var map = new Tmapv2.Map('map', {
     center: new Tmapv2.LatLng(${center.lat}, ${center.lng}),
-    width: '100%', height: '100%', zoom: ${zoom}
+    width: '100%', height: '100%', zoom: ${zoom},
+    // 바탕 지도 그림(타일)을 https로 받는다. 기본값은 http인데, APK(정식 빌드)는 http 통신을 막아서 바탕이 회색으로 나왔다 (2026-12-04)
+    httpsMode: true
   });
   var markers = [], line = null, dotted = null, meMarker = null;
   var arrows = [], arrowKey = '', stepMarks = [], stepKey = '';
