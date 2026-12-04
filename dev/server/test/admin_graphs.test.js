@@ -82,12 +82,12 @@ test('도움말: 퀴즈는 힌트, 포즈 촬영·게임은 다시 보기이고 
   }
 });
 
-test('종류마다 과제 확인이 다르다: 퀴즈는 코드 채점, 포즈 촬영은 Gemini 사진 판정, 게임은 깬 판 조회(코드)', () => {
+test('종류마다 과제 확인이 다르다: 퀴즈는 코드 채점, 포즈 촬영은 Gemini 사진 판정, 게임은 [미션 완료] 확인(코드)', () => {
   const node = (k, id) => GRAPHS[k].nodes.find((n) => n.id === id);
   assert.match(node('mission_photo', 'submit_check').note, /EXIF/);
   assert.deepEqual([node('mission_quiz', 'grade').kind, node('mission_photo', 'judge').kind, node('mission_game', 'game_check').kind], ['code', 'llm', 'code']);
   assert.match(node('mission_photo', 'judge').note, /포즈/);
-  assert.match(node('mission_game', 'game_check').note, /깬 판/);
+  assert.match(node('mission_game', 'game_check').note, /미션 완료/);
 });
 
 test('미션의 되돌이는 모두 폴백으로 소진되고, 판정 확인 불통과는 다시 제출로 돌아간다', () => {

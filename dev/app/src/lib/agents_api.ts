@@ -294,7 +294,7 @@ export const submitQuizAnswer = (ticketId: string, answer: string, position?: Po
   call<MissionSubmit>('/mission/submit', { ticketId, answer, ...(position ? { position } : {}) }, 'POST', 45000);
 export const submitPhoto = (ticketId: string, imageBase64: string, position?: Position, sim?: boolean) =>
   call<MissionSubmit>('/mission/submit', { ticketId, imageBase64, ...(position ? { position } : {}), ...(sim ? { sim: true } : {}) }, 'POST', 60000);
-// 게임 미션: 낼 것 없이 "다 했어요"만 보낸다. 깬 판이 있는지는 서버가 순위표 기록에서 찾는다.
+// 게임 미션: 낼 것 없이 [미션 완료]만 보낸다. 서버는 순위표를 보지 않고 도착 위치만 확인한다 (2026-12-04 사용자 결정, 팀 확인 전).
 export const submitGameDone = (ticketId: string, position?: Position) =>
   call<MissionSubmit>('/mission/submit', { ticketId, ...(position ? { position } : {}) }, 'POST', 45000);
 export const askHint = (ticketId: string) => call<{ hint: string }>('/mission/hint', { ticketId });

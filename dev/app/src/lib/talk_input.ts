@@ -194,13 +194,14 @@ export function joinErrorText(error: string, labels: Record<string, string>): st
 export type MissionKind = 'quiz' | 'photo' | 'game';
 export const KIND_LABEL: Record<MissionKind, string> = { photo: '포즈 촬영', quiz: '퀴즈', game: '게임' };
 // locIssue: 위치를 못 읽어서 멈췄을 때의 이유 (location_help.ts의 LocationIssue와 같은 값)
-export type MissionView = { status: 'preparing' | 'ready' | 'checking' | 'error' | 'lost'; kind?: MissionKind; submitsLeft?: number; locIssue?: 'ask' | 'settings' | 'browser' | 'off' };
+// played: 게임 미션에서 [게임 하기]로 게임 화면에 다녀왔는가 (다녀왔으면 [미션 완료]를 앞에 둔다)
+export type MissionView = { status: 'preparing' | 'ready' | 'checking' | 'error' | 'lost'; kind?: MissionKind; submitsLeft?: number; played?: boolean; locIssue?: 'ask' | 'settings' | 'browser' | 'off' };
 
 export function travelNow(o: { loading: boolean; reached: number; total: number; mission: MissionView | null }): { stage: string; text: string; working: boolean } {
   const m = o.mission;
   if (m) {
     if (m.status === 'preparing') return { stage: '미션', text: '미션 준비 중', working: true };
-    if (m.status === 'checking') return { stage: '미션', text: m.kind === 'quiz' ? '답 확인 중' : m.kind === 'game' ? '게임 기록 확인 중' : '사진 확인 중', working: true };
+    if (m.status === 'checking') return { stage: '미션', text: m.kind === 'quiz' ? '답 확인 중' : m.kind === 'game' ? '미션 인증 중' : '사진 확인 중', working: true };
     if (m.status === 'ready' && m.kind) return { stage: '미션', text: `미션 중 · ${KIND_LABEL[m.kind]}${m.submitsLeft !== undefined ? ` · 남은 기회 ${m.submitsLeft}번` : ''}`, working: false };
     return { stage: '미션', text: '미션을 이어 갈 수 없어요', working: false };
   }
@@ -239,13 +240,19 @@ export function missionChoices(m: MissionView): TalkChoice[] {
   if (m.status === 'error') return [{ id: 'retry', label: '다시 시도', match: /다시/, primary: true }, later];
   if (m.status === 'lost') return [{ id: 'retry', label: '미션 다시 받기', match: /다시/, primary: true }, later];
   if (m.kind === 'quiz') return [{ id: 'hint', label: '힌트 보기', match: /힌트/, aliases: ['힌트'] }, { id: 'ask', label: '질문하기', aliases: ['질문'] }, later];
-  // 게임: [게임 하기]로 게임 화면을 열고, 돌아오면 저절로 결과를 낸다. 저절로 안 됐으면 [게임 결과 내기]
-  if (m.kind === 'game') return [
-    { id: 'game', label: '게임 하기', match: /게임\s*(하|시작)|시작/, primary: true },
-    { id: 'game:check', label: '게임 결과 내기', match: /결과|깼|다\s*했/ },
-    { id: 'task', label: '과제 다시 보기', match: /과제/ },
-    later,
-  ];
+  // 게임: [게임 하기]로 게임 화면을 열고, 돌아와서 [미션 완료]를 누르면 서버가 인증한다 (순위표는 보지 않는다, 2026-12-04 사용자 결정, 팀 확인 전)
+  //   [미션 완료]는 게임 화면에 한 번 다녀온 뒤에만 보인다
+  if (m.kind === 'game') return m.played
+    ? [
+        { id: 'game:check', label: '미션 완료', match: /완료|다\s*했/, primary: true },
+        { id: 'game', label: '게임 다시 하기', match: /게임\s*(하|시작)|다시\s*하/ },
+        later,
+      ]
+    : [
+        { id: 'game', label: '게임 하기', match: /게임\s*(하|시작)|시작/, primary: true },
+        { id: 'task', label: '과제 다시 보기', match: /과제/ },
+        later,
+      ];
   return [
     { id: 'camera', label: '사진 찍기', match: /사진|찍/, primary: true },
     { id: 'library', label: '갤러리에서 고르기', match: /갤러리|앨범/ },

@@ -248,7 +248,7 @@ export default function TravelScreen() {
     }, [routeIds, refreshStamps, takeOpenRequest, setTalkOpen, pushTalk]),
   );
   // 대화 미션: 끝나면(도장·보류·나중에) 도장 장부를 다시 읽고 대화를 닫는다
-  // (게임 미션은 아래 chatMission 다음에서, 게임 화면에서 돌아오면 저절로 결과를 낸다)
+  // (게임 미션은 게임 화면에서 돌아와 [미션 완료]를 누르면 인증한다. 저절로 내지 않는다, 2026-12-04 사용자 결정)
   const endMission = useCallback(() => {
     void refreshStamps();
     setTalkOpen(false);
@@ -256,16 +256,6 @@ export default function TravelScreen() {
   // 생각 과정: 서버가 보내 주는 단계를 기다리는 말풍선에 보인다 (lib/use_thinking.ts)
   const think = useThinking();
   const chatMission = useChatMission({ placeIds: route?.places.map((p) => p.id) ?? [], courseTitle: route?.title ?? '', theme: today.prefs?.theme, onEnd: endMission, think });
-  // 게임 미션: [게임 하기]로 게임 화면에 갔다가 이 화면으로 "돌아왔을 때"만 저절로 결과를 낸다 (깬 판인지는 서버가 본다)
-  // played를 켜는 순간에는 아직 이 화면이 보이고 있어서(onScreen=true), 화면을 떠난 적이 있는지를 따로 기억한다
-  const leftForGame = useRef(false);
-  const gamePending = talk.mission?.kind === 'game' && talk.mission.played === true && talk.mission.status === 'ready';
-  const { gameCheck } = chatMission;
-  useEffect(() => {
-    if (!gamePending) { leftForGame.current = false; return; }
-    if (!onScreen) { leftForGame.current = true; return; }
-    if (leftForGame.current) { leftForGame.current = false; void gameCheck(); }
-  }, [gamePending, onScreen, gameCheck]);
 
   // 처음 경로 받기: 내 위치를 한 번 읽어 서버에 보낸다. 위치를 못 읽으면 첫 장소부터 경로를 잡는다.
   useEffect(() => {
@@ -309,10 +299,14 @@ export default function TravelScreen() {
     return gps ? { lat: gps.lat, lng: gps.lng } : null;
   }, [sim, simAlong, simOff, track, gps]);
   // 시뮬레이션 위치를 위치 읽기(lib/location.ts)에 넣는다: 미션 시작·제출과 게임 시작이 "그 장소에 도착한 것"으로 진행된다.
+  // 미션 중이면 경로 위의 점 대신 그 장소 좌표를 그대로 넣어 "거기 도착한 것"으로 본다 (2026-12-04 사용자 결정, 팀 확인 전).
+  //   도보 경로는 길 위에서 끝나서 장소 좌표와 100m 넘게 떨어질 수 있다 (서버 도착 반경 mission/rules.js arriveRadiusM).
   // 화면을 떠나도 걷기 시뮬레이션은 그대로 두어서, 게임 화면에서도 같은 위치를 쓴다. 시뮬레이션을 끄거나 이 화면이 닫히면 지운다.
+  const missionSpot = sim && talk.mission ? all?.find((p) => p.id === talk.mission?.placeId) : undefined;
   useEffect(() => {
-    setSimLocation(sim && me ? { latitude: me.lat, longitude: me.lng } : null);
-  }, [sim, me]);
+    if (missionSpot) setSimLocation({ latitude: missionSpot.lat, longitude: missionSpot.lng });
+    else setSimLocation(sim && me ? { latitude: me.lat, longitude: me.lng } : null);
+  }, [sim, me, missionSpot]);
   useEffect(() => () => setSimLocation(null), []);
   useEffect(() => {
     if (!sim || !track || simHolding) return;
@@ -611,6 +605,9 @@ export default function TravelScreen() {
   const openMission = (i: number) => {
     const p = route.places[i];
     if (!p || inMission) return;
+    // 시뮬레이션 중이면 미션 시작 전에 위치를 그 장소 좌표로 바로 넣는다 (시작은 화면이 다시 그려지기 전에 위치를 읽는다)
+    const spot = sim ? all?.find((x) => x.id === p.id) : undefined;
+    if (spot) setSimLocation({ latitude: spot.lat, longitude: spot.lng });
     setArrivedAt(null);
     setFull(false);
     setTalkOpen(true);

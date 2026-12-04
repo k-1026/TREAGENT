@@ -138,10 +138,9 @@ export function createApp({
   // 미니 게임 순위표: DATABASE_URL이 있으면 game_plays 표에, 없으면 서버 메모리에 쓴다.
   const boardStore = useDb ? createPgBoardStore({ query }) : createMemoryBoardStore();
   const aiPool = createPoolFromEnv();
-  // 게임 미션: 미션을 받은 뒤 그 장소에서 깬 판을 순위표 기록에서 찾는다. 시뮬레이션 사진 통과는 로컬에서 MISSION_SIM_ALLOWED=1일 때만 (배포 서버에는 넣지 않는다).
-  const gameClears = (userId, placeId, since, game) => boardStore.hasClear({ userId, placeId, since, game });
+  // 게임 미션은 순위표 기록을 보지 않는다 (2026-12-04 사용자 결정, 팀 확인 전). 시뮬레이션 사진 통과는 로컬에서 MISSION_SIM_ALLOWED=1일 때만 (배포 서버에는 넣지 않는다).
   const simPhoto = process.env.MISSION_SIM_ALLOWED === '1';
-  const agents = createAgents({ pool: aiPool, stores: gameStores, gameClears, simPhoto, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createHiggsfieldMcpGenFromEnv() ?? createImageGenFromEnv(), promptWriter: createClaudePromptWriterFromEnv() });
+  const agents = createAgents({ pool: aiPool, stores: gameStores, simPhoto, recorder: createRecorder({ store: loggedStore }), courseOn: isCourseAgentOn(), loadStories: createStoryLoader({ query }), webSearch: createPlaceWebSearch(), areaSearch: process.env.TAVILY_API_KEY ? createAreaWebSearch() : null, prepareImage, imageGen: createHiggsfieldMcpGenFromEnv() ?? createImageGenFromEnv(), promptWriter: createClaudePromptWriterFromEnv() });
   composeRoute ??= createComposeRoute({ llm: createLlmFromEnv(), cache: createRouteCache(), courseAgent: agents.course });
   // 하랑이 대사와 오늘의 길 브리핑: 키와 모델이 없으면 makeModel이 null이라 고정 문장만 쓴다.
   harangiLine ??= createHarangiLine({ makeModel: createHarangiFactoryFromEnv(), cache: createRouteCache() });
