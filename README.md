@@ -33,6 +33,8 @@
 | 영상 | 내용 | 길이 |
 |---|---|---|
 | ▶ [전체 게임 영상 최종본 v2](storyboard/harangi_video/game_full_v2.mp4) | 앱 전체 흐름 시연 (대표, 가입·방 꾸미기·능금도장 메뉴 포함, 이전 [v1](storyboard/harangi_video/game_full_v1.mp4) 44.4초) | 51.8초 |
+| ▶ [실기기 시연: 가입과 첫 이야기](storyboard/harangi_video/app_demo_signup_v1.mp4) | 폰 화면 녹화. 회원가입·이메일 인증 → 하랑이 첫 이야기 (아이디·이메일은 `***`로 가림) | 95.4초 |
+| ▶ [실기기 시연: 여행 한 번](storyboard/harangi_video/app_demo_trip_v1.mp4) | 폰 화면 녹화. 하랑이 대화로 오늘의 길 → 여행 지도 도보 경로 → 도장 → 미니 게임 → 여행 카드 → 3D 방 | 4분 15초 |
 | ▶ [길찾기 시뮬레이션](storyboard/harangi_video/route_sim_v1.mp4) | 길찾기 과정 시뮬레이션 | 33.0초 |
 | ▶ [게임 화면 영상](storyboard/harangi_video/game_screen_v1.mp4) | 실제 앱 화면 | 39.9초 |
 
@@ -48,7 +50,7 @@
 | ▶ [캐릭터 광고 v59](storyboard/character_ad/character_ad_v59.mp4) | 코드로 렌더한 캐릭터 광고, BGM v6 | `[확인 필요]` |
 | ▶ [하랑이 파자마 파티 춤](storyboard/harangi_video/harangi_pajama_party_v1.mp4) | 짧은 춤 영상. **주의**: 다른 사람의 쇼츠 안무를 참고했고 음악이 들어 있어 원작 사용 허가 확인 전 `[확인 필요]` | 12.5초 |
 
-- 파자마 파티 춤(404×720)을 빼면 모두 1080×1920 세로 영상입니다 ([영상 목록](storyboard/harangi_video/README.md), `storyboard/game_ad/README.md`).
+- 파자마 파티 춤(404×720)과 실기기 화면 녹화 2편(1080×2340)을 빼면 모두 1080×1920 세로 영상입니다 ([영상 목록](storyboard/harangi_video/README.md), `storyboard/game_ad/README.md`).
 - GitHub README는 저장소 안 mp4를 바로 재생하지 않습니다. 화면에서 재생하려면 GitHub 웹 편집기에서 mp4를 끌어다 놓아 생긴 주소로 링크를 바꿉니다.
 - 외부 공개 허가 범위는 팀 확인 전입니다 `[확인 필요]`.
 
@@ -243,4 +245,4 @@ TREAGENT/
 - 기술 스택: `dev/app/package.json`, `dev/server/package.json`, `dev/server/.env.example`, `.github/workflows/`
 - 실행 방법: `dev/README.md`, `dev/app/.env.example`, `dev/server/package.json`
 - 팀: `plan/team_roles_v1.md`, `dev/dev_log_v1.md` (2026-12-04 조회), `git log origin/dev`
-- 영상: `storyboard/harangi_video/README.md`, `storyboard/game_ad/README.md`
+- 영상: `storyboard/harangi_video/README.md`, `storyboard/game_ad/README.md`, 실기기 시연 영상 2편 (2026-12-04 팀 전달, 길이·해상도는 ffprobe로 확인)
