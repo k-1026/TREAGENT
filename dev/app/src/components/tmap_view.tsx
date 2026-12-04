@@ -24,11 +24,12 @@ export function TmapView({ appKey, center, state }: TmapViewProps) {
     } catch {}
   };
 
+  // baseUrl: 지도 페이지의 기준 주소. 예전 자리 표시 글자('등록한 주소')는 주소 형식이 아니라 https 주소로 바꿨다 (2026-12-04)
   return (
     <WebView
       ref={ref}
       originWhitelist={['*']}
-      source={{ html, baseUrl: '등록한 주소' }}
+      source={{ html, baseUrl: 'https://localhost' }}
       onMessage={onMessage}
       javaScriptEnabled
       style={{ flex: 1 }}
