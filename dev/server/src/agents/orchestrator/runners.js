@@ -128,7 +128,7 @@ export function createRunners({ agents, stores, weatherService, composeRoute = n
       const stamps = await stampsOf(request);
       const visits = places.map((p) => {
         const s = stamps.find((x) => x.placeId === p.id);
-        return { placeName: p.name, stamped: Boolean(s), quizPassed: s ? s.kind === 'quiz' : null };
+        return { placeName: p.name, stamped: Boolean(s), quizPassed: s?.kind === 'quiz' ? true : null };
       });
       const courseTitle = request.context?.courseTitle ?? '오늘의 길';
       const r = await agents.diary({ courseTitle, date: kstDate(), visits, places }); // 걸은 장소의 근거로 쓴다 (RAG)

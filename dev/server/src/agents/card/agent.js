@@ -64,7 +64,13 @@ export function buildCardFacts({ courseTitle, courseTheme, date, places, result 
 // "no text", "without letters" 같은 금지 문장은 허용한다.
 const BANNED_WORDS = /유일|최초|최고/;
 const TEXT_ASK = /\b(text|letters?|captions?|signs?|signboards?|logos?|watermarks?|typography)\b/i;
-const TEXT_NEGATED = /\b(no|without|never|free of|avoid(?:ing)?)\s+(?:any\s+)?(?:visible\s+)?(?:text|letters?|captions?|signs?|signboards?|logos?|watermarks?|typography)(?:\s*(?:,|or|and)\s*(?:text|letters?|captions?|signs?|signboards?|logos?|watermarks?|typography))*/gi;
+const TEXT_TERM = String.raw`(?:text|letters?|captions?|signs?|signboards?|logos?|watermarks?|typography)`;
+const TEXT_MOD = String.raw`(?:[a-z-]+\s+){0,2}`; // 'readable text', 'shop sign' 같은 꾸밈말 2개까지
+const TEXT_NEGATED = new RegExp(
+  String.raw`\b(?:no|without|never|free of|avoid(?:ing)?)\s+(?:any\s+)?${TEXT_MOD}${TEXT_TERM}` +
+  String.raw`(?:\s*(?:,\s*(?:(?:or|and|nor)\s+)?|\s+(?:or|and|nor)\s+)${TEXT_MOD}${TEXT_TERM})*`,
+  'gi',
+);
 export function checkScenePrompt(text, limits = CARD_LIMITS) {
   if (typeof text !== 'string') return { ok: false, code: 'NOT_TEXT' };
   const t = text.trim();
