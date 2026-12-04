@@ -39,6 +39,7 @@ import { Room3D, ROOM_3D_SUPPORTED } from '../components/room_3d';
 import { RoomEditBar } from '../components/room_edit_bar';
 import { StarMenu, type StarMenuItem } from '../components/star_menu';
 import { findDistrict } from '../lib/districts';
+import { pickTouchLine, touchLinesFor } from '../lib/talk_lines';
 import { BADGE_TONE, HOME_STATES, HomeGo, pickBubble, ROOM_IMAGE, TIP_ICON } from '../lib/home_state';
 import { usePlace } from '../lib/place_context';
 import { displayName } from '../lib/profile';
@@ -202,8 +203,18 @@ export default function HomeScreen() {
     setNote(s.cta.title);
   };
 
+  // 하랑이를 누르면 무작위 대사를 말풍선에 잠깐 보인다. 출발 걸음 중에는 무시한다
+  const touchLast = useRef<string | null>(null);
+  const touchHarangi = () => {
+    if (depart !== 'idle') return;
+    const text = pickTouchLine(touchLinesFor(hw.stateKey, new Date().getHours()), touchLast.current);
+    touchLast.current = text;
+    setNote(text.replace('{name}', name));
+  };
+
   const onRoomEvent = (e: RoomEvent) => {
     if (e.type === 'door') findWay();
+    else if (e.type === 'harangi') touchHarangi();
     else if (e.type === 'book') router.push('/ledger');
     else if (e.type === 'game') router.push('/games');
     else if (e.type === 'departed') {
@@ -231,14 +242,17 @@ export default function HomeScreen() {
   const shownText = note ?? (bubbleMode === 'depart' ? departText : bubbleText.replace('{name}', name));
   const bubbleKey = `${bubbleMode}|${shownText}`;
   const [hiddenKey, setHiddenKey] = useState<string | null>(null);
+  // 기본 말풍선(날씨 안내 문구)은 이 화면에서 한 번만 보인다. 하랑이를 눌러 뜬 대사는 그때마다 보인다.
+  const [introDone, setIntroDone] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => {
       setHiddenKey(bubbleKey);
       setNote(null);
+      if (bubbleMode === 'main') setIntroDone(true);
     }, BUBBLE_SHOW_MS);
     return () => clearTimeout(id);
   }, [bubbleKey]);
-  const bubbleShown = (note !== null || bubbleMode !== 'none') && hiddenKey !== bubbleKey;
+  const bubbleShown = (note !== null || (bubbleMode !== 'none' && !(bubbleMode === 'main' && introDone))) && hiddenKey !== bubbleKey;
   const bubbleW = 172 * k;
   const head = use3D ? anchors.head : null;
   // 말풍선 자리: 3D 방이면 하랑이 머리 위, 아니면 목업 자리. 배지와 겹치지 않게 배지 아래로는 내리지 않는다.

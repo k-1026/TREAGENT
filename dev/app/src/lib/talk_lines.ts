@@ -65,3 +65,65 @@ export const LINES: Record<LineKey, (v: LineVars) => readonly [string, string]> 
 export function line(key: LineKey, v: LineVars = {}): string {
   return LINES[key](v)[0];
 }
+
+// 홈에서 하랑이를 눌렀을 때 말풍선에 뜨는 무작위 대사 (창작, 팀 승인 전). {name}은 닉네임으로 바뀐다.
+// 금칙어(유일·최초·최고·가장·최대)는 쓰지 않는다.
+export const HARANGI_TOUCH_LINES: readonly string[] = [
+  '{name} 님, 콕 찔러 주셨어요? 저 여기 있어요!',
+  '헤헤, 간지러워요! 오늘도 같이 걸어요.',
+  '{name} 님, 오늘 물 챙겼어요? 길 걸을 때 꼭 챙겨요!',
+  '장부 넘기는 게 제일 좋아요. {name} 님도 같이 볼래요?',
+  '길 고르면 불러 주세요. 여기서 기다릴게요!',
+  '같이 걸으니까 발걸음이 가벼워요!',
+  // 바람 도사 견습생 설정 (harangi_character.md 1-8절)
+  '아직 견습생이지만 언젠가 진짜 바람 도사가 될 거예요, 후훗!',
+  // 포쉐트 설정 (harangi_character.md 6절: 납작만두 포쉐트)
+  '제 납작만두 가방 안엔 항상 능금이 들어 있어요. 배고프면 같이 나눠 먹어요!',
+  '오늘 바람이 살랑살랑해요. 좋은 길 냄새가 나는데요?',
+  // 능금 설정 (harangi_character.md 음식 항목, 6절 발끈 규칙)
+  '{name} 님, 능금 한 알이면 기분이 좋아져요. 하나 드실래요?',
+  '능금을 놀리면 저 삐칠 거예요! 흥, 흥!',
+];
+
+// 날씨·시간대별 추가 대사 (창작, 팀 승인 전). 항목마다 후보 2개씩이다.
+// 폭염·호우 대사는 날씨 상태(HomeStateKey heat·storm)일 때만 섞는다. 시간대는 기기 시계 기준.
+export const HARANGI_HEAT_LINES: readonly string[] = [
+  '{name} 님, 오늘은 밖이 많이 더워요. 그늘에서 물 자주 마셔요!',
+  '햇볕이 세요. 오늘은 쉬어 가도 괜찮아요, 저도 지금은 좀 쉬어야겠어요.',
+];
+export const HARANGI_STORM_LINES: readonly string[] = [
+  '{name} 님, 비가 많이 와요. 오늘은 실내에서 쉬어요.',
+  '바람이랑 비가 세요. 우산 챙기고 안전한 곳에 계세요!',
+];
+export const HARANGI_TIME_LINES: Record<'morning' | 'afternoon' | 'evening' | 'night', readonly string[]> = {
+  morning: ['{name} 님, 좋은 아침이에요! 오늘은 어떤 길이 좋을까요?', '아침 공기가 상쾌해요. 오늘도 같이 걸어요!'],
+  afternoon: ['해가 한창이네요. 물 챙기고 그늘 길로 걸어 봐요!', '{name} 님, 오후에도 같이 쉬엄쉬엄 걸어요!'],
+  evening: ['{name} 님, 하루 잘 보내셨어요? 저녁 길도 괜찮아요!', '저녁 바람이 선선해요. 산책하기 좋은 시간이에요!'],
+  night: ['{name} 님, 늦은 시간이네요. 편하게 쉬어요, 저는 여기 있을게요.', '밤에는 조심해서 걸어요. 내일 길도 같이 골라요!'],
+};
+
+// 해·바람·선선함처럼 맑은 날씨를 전제로 한 대사. 폭염·호우·날씨를 못 읽은 때는 빼고 쓴다.
+const CLEAR_SKY_ONLY: readonly string[] = [
+  '해가 한창이네요. 물 챙기고 그늘 길로 걸어 봐요!',
+  '오늘 바람이 살랑살랑해요. 좋은 길 냄새가 나는데요?',
+  '아침 공기가 상쾌해요. 오늘도 같이 걸어요!',
+  '저녁 바람이 선선해요. 산책하기 좋은 시간이에요!',
+];
+// 날씨를 알고 맑거나 흐린 상태 (home_state.ts의 none·active·notice·outside·empty)
+const SKY_KNOWN_STATES = ['none', 'active', 'notice', 'outside', 'empty'];
+
+// 지금 상태와 시각에 맞는 대사 목록. 기본 대사와 시간대 대사를 합쳐, 날씨에 맞지 않는 것은 뺀다.
+export function touchLinesFor(stateKey: string, hour: number): readonly string[] {
+  const part = hour >= 5 && hour <= 11 ? 'morning' : hour >= 12 && hour <= 17 ? 'afternoon' : hour >= 18 && hour <= 20 ? 'evening' : 'night';
+  const pool = [...HARANGI_TOUCH_LINES, ...HARANGI_TIME_LINES[part]];
+  const sky = SKY_KNOWN_STATES.includes(stateKey) ? pool : pool.filter((l) => !CLEAR_SKY_ONLY.includes(l));
+  const weather = stateKey === 'heat' ? HARANGI_HEAT_LINES : stateKey === 'storm' ? HARANGI_STORM_LINES : [];
+  return [...sky, ...weather];
+}
+
+// 목록에서 하나를 고른다. 직전에 뜬 대사(last)와 같은 것은 연속으로 고르지 않는다.
+export function pickTouchLine(list: readonly string[], last: string | null): string {
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && list[i] === last) i = (i + 1) % list.length;
+  return list[i];
+}
