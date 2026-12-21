@@ -1,6 +1,6 @@
 # TREAGENT 개발 로그 v1
 
-대프리카 히든 퀘스트(가칭) 저장소에서 한 작업을 날짜순으로 정리한 기록입니다. 개발뿐 아니라 리서치·기획·브랜드·발표 작업도 포함합니다.
+대프리카 히든 퀘스트 저장소에서 한 작업을 날짜순으로 정리한 기록입니다. 개발뿐 아니라 리서치·기획·브랜드·발표 작업도 포함합니다.
 
 - 기간: 2026-11-03 ~ 2026-12-04 (한국 시간)
 - 기준: 2026-12-04 조회, `origin/dev` `72776e1` (이 로그를 올리는 PR은 제외)
@@ -137,7 +137,7 @@
 ### 2026-11-12 (목)
 
 - GitHub Flow 협업 규칙·PR 양식·커밋 스킬 도입, 경쟁 서비스 조사
-- 서비스 이름을 대프리카 히든 퀘스트(가칭)로 변경, 세계관·캐릭터·게임 컨셉 분리, 스탬프 투어 방향 반영
+- 서비스 이름을 대프리카 히든 퀘스트로 변경, 세계관·캐릭터·게임 컨셉 분리, 스탬프 투어 방향 반영
 - Expo 앱 데모(코스 A), 크리에이티브 초안 7종, 고객 전략 v1, 발표 v10
 
 | 커밋 | 담당 | 내용 |
@@ -159,7 +159,7 @@
 | [2](https://github.com/k-1026/TREAGENT/pull/2) | 소정 | `main` | rename/research: valuechain과 reviews를 research 아래로 옮기고 참조 경로 갱신 |
 | [3](https://github.com/k-1026/TREAGENT/pull/3) | 소정 | `main` | docs/research: 이벤터스·큐알스탬프·퀘스투어 경쟁 서비스 조사와 research 목차 추가 |
 | [4](https://github.com/k-1026/TREAGENT/pull/4) | 소정 | `main` | chore/설정: 로컬 미리보기용 정적 서버 설정(launch.json) 추가 |
-| [5](https://github.com/k-1026/TREAGENT/pull/5) | 소형 | `main` | docs/기획: 서비스 이름을 대프리카 히든 퀘스트(가칭)로 변경 |
+| [5](https://github.com/k-1026/TREAGENT/pull/5) | 소형 | `main` | docs/기획: 서비스 이름을 대프리카 히든 퀘스트로 변경 |
 | [7](https://github.com/k-1026/TREAGENT/pull/7) | 소정 | `main` | feat/app: 대프리카 Expo 앱 데모(코스 A)와 app-web 미리보기 설정 추가 |
 | [6](https://github.com/k-1026/TREAGENT/pull/6) | 민지 | `main` | docs/기획: 크리에이티브 트랙 초안 7종 추가 |
 | [8](https://github.com/k-1026/TREAGENT/pull/8) | 소정 | `main` | docs/기획: 고객 전략 v1 문서와 시각화 HTML 추가 |
