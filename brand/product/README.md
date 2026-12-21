@@ -18,7 +18,7 @@
 
 - `woori_nungeum_juice_reference.jpg`: 출처 URL과 이미지 사용 허가 범위 `[확인 필요]`. 외부 상품 사진이라 발표·공개 전에 확인합니다.
 - 시안 이미지 생성에 쓴 프롬프트가 있으면 `brand/character/prompts.md`에 기록합니다 `[확인 필요]`.
-- 상품 시안 속 문구(능금에이드, 대프리카 히든 퀘스트)는 가칭입니다.
+- 상품 시안 속 문구 중 "능금에이드"는 가칭입니다.
 - 인형 시안(`harangi_plush_mockup.webp`)의 캐릭터가 하랑이인지 `[확인 필요]`. 외형상 하랑이 3D 시안과 같은지 팀이 확인합니다.
 - 굿즈 3종 이미지(`harangi_crossbody_bag_mockup.webp`, `harangi_plush_mockup.webp`, `harangi_monitor_figure_mockup.webp`)의 제작 방식(AI 생성 여부, 프롬프트)을 `[확인 필요]`. 프롬프트는 `brand/character/prompts.md`에 기록합니다.
 
